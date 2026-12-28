@@ -50,4 +50,34 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		}
 		return &pb.HeroAwakenResponse{Hero: hero}, nil
 	})
+
+	// HomeHandler.activate (1500002)
+	r.Register(&pb.HomeBuildingActivateRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.HomeBuildingActivateRequest)
+		b, storeLv, producer, err := svc.HomeActivate(context.Background(), ctx.Sess.PlayerID(), req.GetBuildingId())
+		if err != nil {
+			return nil, err
+		}
+		return &pb.HomeBuildingActivateResponse{Building: b, StoreLv: storeLv, Producer: producer}, nil
+	})
+
+	// HomeHandler.levelUp (1500003)
+	r.Register(&pb.HomeProducerLevelUpRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.HomeProducerLevelUpRequest)
+		p, err := svc.HomeProducerLevelUp(context.Background(), ctx.Sess.PlayerID(), req.GetBuildingId())
+		if err != nil {
+			return nil, err
+		}
+		return &pb.HomeProducerLevelUpResponse{Producer: p}, nil
+	})
+
+	// HomeHandler.take (1500004)
+	r.Register(&pb.HomeTakeProduceRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.HomeTakeProduceRewardRequest)
+		p, err := svc.HomeTake(context.Background(), ctx.Sess.PlayerID(), req.GetBuildingId())
+		if err != nil {
+			return nil, err
+		}
+		return &pb.HomeTakeProduceRewardResponse{Producer: p}, nil
+	})
 }

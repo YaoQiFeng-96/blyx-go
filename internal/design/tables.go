@@ -25,6 +25,7 @@ type Tables struct {
 	HeroLevel       *HeroLevelTable
 	SkillLevel      *SkillLevelTable
 	HeroAwaken      *HeroAwakenTable
+	NpcBuilding     *NpcBuildingTable
 }
 
 // LoadTables loads all tables needed by the game server from csvPath.
@@ -56,6 +57,7 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"HeroLevel", func(t *Tables, raw *Table) { t.HeroLevel = newHeroLevelTable(raw) }},
 		{"SkillLevel", func(t *Tables, raw *Table) { t.SkillLevel = newSkillLevelTable(raw) }},
 		{"HeroAwaken", func(t *Tables, raw *Table) { t.HeroAwaken = newHeroAwakenTable(raw) }},
+		{"NpcBuilding", func(t *Tables, raw *Table) { t.NpcBuilding = newNpcBuildingTable(raw) }},
 	}
 	for _, l := range loaders {
 		path, err := FindTableFile(csvPath, l.name)

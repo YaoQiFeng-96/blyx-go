@@ -97,6 +97,7 @@
 - ✅ 英雄升级 `HeroLevelUpRequest/Response(700002)`：校验英雄存在、取 `HeroLevel(identity, level+1)` 消耗（材料 + 本体碎片）走 `ThingCost`，升级后重算属性
 - ✅ 英雄觉醒 `HeroAwakenRequest/Response(700004)`：本体碎片 / 素材英雄品质与碎片校验（700005/700007/700008/700009）、消耗走 `ThingCost`、觉醒等级 +1 重算属性
 - ✅ `HeroService.calculateAttr`：团队属性变化时重算全部英雄，否则只重算当前英雄；`HeroFightingChangeMessage(700003)` 推送；`FormationService.listen(SomeHeroFightingChangeEvent)` 同步编队战力并推 `FormationChangeMessage(1000002)`
+- ✅ 家园交互 handler：`HomeBuildingActivateRequest(1500002)`（建筑解锁交付 `checkSceneOpening` 累计支付，产出池/仓库解锁）、`HomeProducerLevelUpRequest(1500003)`、`HomeTakeProduceRewardRequest(1500004)`（仓库上限截断、`ThingAdd` 领取）；新增 `NpcBuilding` 建筑表、`ThingEnough`/`ThingCount`
 - 下一步：`TrainingCampAttrService`/`HandbookFightingService`/`EquipAttrService`/`EvilAttrService` 四个属性系统；`HeroLogger` 战力日志（x1_4_log）；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
 - 后续：`equip`（装备背包/穿戴/强化）、`bag` 使用道具/快捷购买、`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
 - 后续：`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）

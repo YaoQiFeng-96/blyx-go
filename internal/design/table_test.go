@@ -116,6 +116,14 @@ func TestLoadTables(t *testing.T) {
 			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
 			"\"序号\",\"英雄品质\",\"觉醒等级\",\"消耗材料\",\"消耗本体数量\",\"指定英雄碎片品质\",\"数量\",\"属性加成\"\n"+
 			"\"1\",\"3\",\"1\",\"2000009#25\",\"100\",\"4\",\"200\",\"205#500|206#500\"\n")
+	writeCSV(t, dir, "J建筑物表_NpcBuilding.csv",
+		"\"#name NpcBuilding\",\"#unique id\"\n"+
+			"\"id\",\"type\",\"preBuildingId\",\"functionId\",\"openCondition\",\"costThing\",\"level\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int\",\"cost[]\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"建筑物ID\",\"建筑类型\",\"前置建筑ID\",\"功能表id\",\"开启条件\",\"解锁消耗道具\",\"建筑等级\"\n"+
+			"\"200\",\"2\",\"0\",\"10021\",\"0\",\"4#10\",\"0\"\n"+
+			"\"301\",\"3\",\"0\",\"10068\",\"0\",\"4#300\",\"1\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -217,6 +225,13 @@ func TestLoadTables(t *testing.T) {
 	}
 	if fl := tb.BattleConst.Floats("fighting_factor"); len(fl) != 11 {
 		t.Fatalf("fighting_factor = %v", fl)
+	}
+	nb := tb.NpcBuilding.Get(200)
+	if nb == nil || nb.Type != 2 || nb.PreBuildingID != 0 || nb.CostThing[0].Item != 4 || nb.CostThing[0].Num != 10 {
+		t.Fatalf("npc building = %+v", nb)
+	}
+	if nb301 := tb.NpcBuilding.Get(301); nb301 == nil || nb301.Type != 3 || nb301.Level != 1 {
+		t.Fatalf("npc building 301 = %+v", nb301)
 	}
 }
 

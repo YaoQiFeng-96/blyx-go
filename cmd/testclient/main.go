@@ -30,6 +30,9 @@ func main() {
 	moreInfo := flag.Bool("moreinfo", false, "send PlayerMoreInfoRequest after login")
 	levelUp := flag.Int("levelup", 0, "hero identity to level up (optional, sends HeroLevelUpRequest)")
 	awaken := flag.String("awaken", "", `hero awaken "identity:item@num,..." (optional, sends HeroAwakenRequest)`)
+	homeActivate := flag.Int("homeactivate", 0, "building id to activate (optional, sends HomeBuildingActivateRequest)")
+	homeLevelUp := flag.Int("homelevelup", 0, "producer building id to level up (optional, sends HomeProducerLevelUpRequest)")
+	homeTake := flag.Int("hometake", 0, "producer building id to take reward (optional, sends HomeTakeProduceRewardRequest)")
 	flag.Parse()
 
 	c, _, err := websocket.DefaultDialer.Dial(*url, nil)
@@ -153,6 +156,38 @@ func main() {
 				fmt.Printf("   HeroAwakenResponse: identity=%d level=%d fighting=%d fragment=%d awaken=%d maxHp=%d atk=%d\n",
 					h.GetIdentity(), h.GetLevel(), h.GetFighting(), h.GetFragment(), h.GetAwakenLevel(),
 					h.GetPanelAttr().GetMaxHp(), h.GetPanelAttr().GetAtk())
+			}
+		case 1500002:
+			r := &pb.HomeBuildingActivateResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				b := r.GetBuilding()
+				fmt.Printf("   HomeBuildingActivateResponse: building={id=%d active=%v pay=%d} storeLv=%d producer=%v\n",
+					b.GetId(), b.GetActive(), len(b.GetOpening().GetPay()), r.GetStoreLv(),
+					func() string {
+						if r.GetProducer() == nil {
+							return "nil"
+						}
+						p := r.GetProducer()
+						return fmt.Sprintf("{id=%d lv=%d start=%d produce=%d}", p.GetId(), p.GetLevel(), p.GetStartTime(), p.GetProduce())
+					}())
+			}
+		case 1500003:
+			r := &pb.HomeProducerLevelUpResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				p := r.GetProducer()
+				fmt.Printf("   HomeProducerLevelUpResponse: producer={id=%d lv=%d start=%d produce=%d}\n",
+					p.GetId(), p.GetLevel(), p.GetStartTime(), p.GetProduce())
+			}
+		case 1500004:
+			r := &pb.HomeTakeProduceRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				p := r.GetProducer()
+				if p == nil {
+					fmt.Println("   HomeTakeProduceRewardResponse: producer=nil")
+				} else {
+					fmt.Printf("   HomeTakeProduceRewardResponse: producer={id=%d lv=%d start=%d produce=%d}\n",
+						p.GetId(), p.GetLevel(), p.GetStartTime(), p.GetProduce())
+				}
 			}
 		case 1500001:
 			r := &pb.HomeInfoResponse{}
@@ -323,6 +358,24 @@ func main() {
 			if !readUntil(700004) {
 				os.Exit(1)
 			}
+		}
+	}
+	if *homeActivate != 0 {
+		send(&pb.HomeBuildingActivateRequest{BuildingId: int32(*homeActivate)})
+		if !readUntil(1500002) {
+			os.Exit(1)
+		}
+	}
+	if *homeLevelUp != 0 {
+		send(&pb.HomeProducerLevelUpRequest{BuildingId: int32(*homeLevelUp)})
+		if !readUntil(1500003) {
+			os.Exit(1)
+		}
+	}
+	if *homeTake != 0 {
+		send(&pb.HomeTakeProduceRewardRequest{BuildingId: int32(*homeTake)})
+		if !readUntil(1500004) {
+			os.Exit(1)
 		}
 	}
 	if *moreInfo {

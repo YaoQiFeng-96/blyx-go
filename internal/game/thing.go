@@ -203,6 +203,44 @@ func (s *Service) ThingCost(ctx context.Context, pid int64, items []design.Item,
 	return receipt, nil
 }
 
+// ThingEnough ports ThingService.isEnough: true when every item can be paid.
+func (s *Service) ThingEnough(ctx context.Context, pid int64, items []design.Item) (bool, error) {
+	if len(items) == 0 {
+		return true, nil
+	}
+	merged := mergeItems(items)
+	groups, err := s.groupThings(merged)
+	if err != nil {
+		return false, err
+	}
+	for _, g := range groups {
+		for _, it := range g.items {
+			cnt, err := g.st.getCount(ctx, s, pid, it.Item)
+			if err != nil {
+				return false, err
+			}
+			if cnt < it.Num {
+				return false, nil
+			}
+		}
+	}
+	return true, nil
+}
+
+// ThingCount returns the current count of one item via its storer (Java
+// thingService.getStorer(...).getCount).
+func (s *Service) ThingCount(ctx context.Context, pid int64, itemID int32) (int64, error) {
+	row := s.tables.Item.Get(itemID)
+	if row == nil {
+		return 0, bizerr.New(bizerr.DesignNotFound)
+	}
+	st := s.storer(row.Kind)
+	if st == nil {
+		return 0, fmt.Errorf("storer for item kind %d (item %d) is not migrated yet", row.Kind, itemID)
+	}
+	return st.getCount(ctx, s, pid, itemID)
+}
+
 // playerPushFunc delivers an async push to an online player (Java
 // playerContextManager.push); wired by cmd/gameserver to the gateway.
 type playerPushFunc func(playerID int64, msg proto.Message)

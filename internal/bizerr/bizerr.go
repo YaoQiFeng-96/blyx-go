@@ -38,6 +38,13 @@ const (
 	HeroQualityNotMatch    int32 = 700007
 	HeroSameHeroPiece      int32 = 700008
 	HeroSubFragmentLack    int32 = 700009
+
+	HomeProduceLevelLack            int32 = 1500001
+	HomeBuildingActivated           int32 = 1500002
+	HomeProduceUnactivated          int32 = 1500003
+	HomeProduceEmpty                int32 = 1500005
+	HomeProduceNotOpenPrecondition  int32 = 1500006
+	HomeProduceMaxUp                int32 = 1500010
 )
 
 var texts = map[int32]string{
@@ -69,6 +76,12 @@ var texts = map[int32]string{
 	HeroQualityNotMatch:    "素材英雄的品质不符合要求",
 	HeroSameHeroPiece:      "相同英雄不能作为两种素材",
 	HeroSubFragmentLack:    "素材英雄碎片不足",
+	HomeProduceLevelLack:           "开启家园产出池等级不足",
+	HomeBuildingActivated:          "家园建筑已激活",
+	HomeProduceUnactivated:         "家园产出池未激活",
+	HomeProduceEmpty:               "当前没有资源可以领取",
+	HomeProduceNotOpenPrecondition: "该建筑未完成前置条件",
+	HomeProduceMaxUp:               "家园资源池已满级",
 }
 
 // Error is a business error with a tips code and params.
