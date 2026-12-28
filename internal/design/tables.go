@@ -65,6 +65,7 @@ type Tables struct {
 	HeroPrizedraw       *HeroPrizedrawTable
 	DrawRate            *DrawRateTable
 	HeroRecruitSpecial  *HeroRecruitSpecialTable
+	TreasureHouse       *TreasureHouseTable
 	PrivilegeBoost      *PrivilegeBoostTable
 	PrivilegeBoostType  *PrivilegeBoostTypeTable
 	TrainingGeneralCamp *TrainingGeneralCampTable
@@ -150,6 +151,7 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"HeroPrizedraw", func(t *Tables, raw *Table) { t.HeroPrizedraw = newHeroPrizedrawTable(raw) }},
 		{"DrawRate", func(t *Tables, raw *Table) { t.DrawRate = newDrawRateTable(raw) }},
 		{"HeroRecruitSpecial", func(t *Tables, raw *Table) { t.HeroRecruitSpecial = newHeroRecruitSpecialTable(raw) }},
+		{"TreasureHouse", func(t *Tables, raw *Table) { t.TreasureHouse = newTreasureHouseTable(raw) }},
 		{"PrivilegeBoost", func(t *Tables, raw *Table) { t.PrivilegeBoost = newPrivilegeBoostTable(raw) }},
 		{"PrivilegeBoostType", func(t *Tables, raw *Table) { t.PrivilegeBoostType = newPrivilegeBoostTypeTable(raw) }},
 		{"TrainingGeneralCamp", func(t *Tables, raw *Table) { t.TrainingGeneralCamp = newTrainingGeneralCampTable(raw) }},

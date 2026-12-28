@@ -209,6 +209,10 @@ const (
 	RecruitOpenMultiple         int32 = 1600010
 	RecruitSeeAdEmpty           int32 = 1600011
 	RecruitNoNeed               int32 = 1600012
+
+	TreasureBuyConditionSatisfy int32 = 3000001
+	TreasureBuyLimit            int32 = 3000002
+	TreasureChooseWrong         int32 = 3000003
 )
 
 var texts = map[int32]string{
@@ -391,6 +395,9 @@ var texts = map[int32]string{
 	RecruitOpenMultiple:              "累计召唤10次后开放多倍召唤功能",
 	RecruitSeeAdEmpty:                "广告刷新次数已经用完",
 	RecruitNoNeed:                    "不需要进行这种类型的招募刷新",
+	TreasureBuyConditionSatisfy:      "未满足购买条件",
+	TreasureBuyLimit:                 "到达购买上限",
+	TreasureChooseWrong:              "未选择自选商品",
 }
 
 // Error is a business error with a tips code and params.

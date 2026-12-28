@@ -93,6 +93,7 @@ type Service struct {
 	recruitPointsLogs    *store.RecruitPointsLogRepo
 	recruitPrizeDrawLogs *store.RecruitPrizeDrawLogRepo
 	recruitRefreshLogs   *store.RecruitRefreshLogRepo
+	treasures            *store.TreasureRepo
 
 	rechargeOrderings map[int32]rechargeOrderingService
 
@@ -193,6 +194,7 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		recruitPointsLogs:    store.NewRecruitPointsLogRepo(logDB),
 		recruitPrizeDrawLogs: store.NewRecruitPrizeDrawLogRepo(logDB),
 		recruitRefreshLogs:   store.NewRecruitRefreshLogRepo(logDB),
+		treasures:            store.NewTreasureRepo(db),
 		chat:                 chatState{cds: map[int64]map[int32]int64{}},
 		events:               eventbus.New(),
 		battleCtxs:           map[int64]*battleContext{},

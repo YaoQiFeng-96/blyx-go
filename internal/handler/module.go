@@ -466,4 +466,12 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.RecruitRefreshRequest)
 		return svc.RecruitRefresh(context.Background(), ctx.Sess.PlayerID(), req.GetCostType())
 	})
+
+	// ---------- TreasureHandler (珍宝阁) ----------
+
+	// takeReward (3000003)
+	r.Register(&pb.TreasureTakeRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.TreasureTakeRewardRequest)
+		return svc.TreasureTakeReward(context.Background(), ctx.Sess.PlayerID(), req.GetShopId(), req.GetRewardId())
+	})
 }

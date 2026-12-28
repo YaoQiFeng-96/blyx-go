@@ -71,6 +71,8 @@ const (
 	GameCauseRecruit        int32 = 1600001
 	GameCauseRecruitRefresh int32 = 1600002
 	GameCauseRecruitActive  int32 = 1600003
+
+	GameCauseTreasureFreeReward int32 = 3000001
 )
 
 var gameCauseTexts = map[int32]string{
@@ -124,6 +126,7 @@ var gameCauseTexts = map[int32]string{
 	GameCauseRecruit:                    "招募",
 	GameCauseRecruitRefresh:             "招募刷新",
 	GameCauseRecruitActive:              "招募解锁",
+	GameCauseTreasureFreeReward:         "珍宝阁免费奖励",
 }
 
 func gameCauseText(code int32) string {

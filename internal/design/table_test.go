@@ -573,6 +573,17 @@ func TestLoadTables(t *testing.T) {
 			"\"0\",\"1040001#0|1020001#10000\"\n"+
 			"\"2\",\"1020001#0|1040001#10000\"\n")
 
+	writeCSV(t, dir, "Z珍宝阁_TreasureHouse.csv",
+		"\"#name TreasureHouse\",\"#unique id\",\"#index type period rechargeId\",\"#collector type period\",\"#index type period rewardId\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"type\",\"period\",\"rechargeId\",\"rewardId\",\"condition\",\"limitType\",\"limitNum\",\"reward\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int\",\"keyv[]\",\"int\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"类型\",\"期数\",\"充值商品表ID\",\"是否为免费商品\",\"限制条件\",\"限购类型\",\"限购数量\",\"商品内容\"\n"+
+			"\"1\",\"10005\",\"1\",\"5501\",\"0\",\"2#1\",\"0\",\"0\",\"2#30\"\n"+
+			"\"2\",\"10007\",\"1\",\"0\",\"1\",\"2#1\",\"1\",\"1\",\"2#10|1#50\"\n"+
+			"\"3\",\"10007\",\"1\",\"5601\",\"0\",\"2#1|4#2\",\"2\",\"2\",\"\"\n"+
+			"\"4\",\"10009\",\"2\",\"16001\",\"0\",\"2#1\",\"1\",\"2\",\"1#5\"\n")
+
 	tb, err := LoadTables(dir)
 	if err != nil {
 		t.Fatalf("LoadTables: %v", err)
@@ -1233,6 +1244,31 @@ func TestLoadTables(t *testing.T) {
 	}
 	if _, ok := tb.HeroRecruitSpecial.GetInIDIndex(1); ok || len(tb.HeroRecruitSpecial.All()) != 2 {
 		t.Fatalf("hero recruit special rows = %d", len(tb.HeroRecruitSpecial.All()))
+	}
+	th1, ok := tb.TreasureHouse.GetInTypePeriodRechargeIdIndex(10005, 1, 5501)
+	if !ok || th1.ID != 1 || th1.Type != 10005 || th1.Period != 1 || th1.LimitType != 0 || th1.LimitNum != 0 ||
+		len(th1.Condition) != 1 || th1.Condition[0].Key != 2 || th1.Condition[0].Value != 1 ||
+		len(th1.Reward) != 1 || th1.Reward[0].Item != 2 || th1.Reward[0].Num != 30 {
+		t.Fatalf("treasure house 5501 = %+v ok=%v", th1, ok)
+	}
+	if th := tb.TreasureHouse.FindInTypePeriodRechargeIdIndex(10007, 1, 5601); th == nil || th.LimitType != 2 || th.LimitNum != 2 || len(th.Condition) != 2 || th.Condition[1].Key != 4 || th.Condition[1].Value != 2 || len(th.Reward) != 0 {
+		t.Fatalf("treasure house 5601 = %+v", th)
+	}
+	if _, ok := tb.TreasureHouse.GetInTypePeriodRechargeIdIndex(10007, 1, 9999); ok {
+		t.Fatalf("treasure house 9999 should be missing")
+	}
+	rw, ok := tb.TreasureHouse.GetInTypePeriodRewardIdIndex(10007, 1, 1)
+	if !ok || rw.ID != 2 || rw.LimitType != 1 || rw.LimitNum != 1 || len(rw.Reward) != 2 || rw.Reward[0].Item != 2 || rw.Reward[0].Num != 10 || rw.Reward[1].Item != 1 || rw.Reward[1].Num != 50 {
+		t.Fatalf("treasure house reward 1 = %+v ok=%v", rw, ok)
+	}
+	if rw, ok := tb.TreasureHouse.GetInTypePeriodRewardIdIndex(10009, 2, 0); !ok || rw.ID != 4 || rw.LimitType != 1 || rw.LimitNum != 2 || len(rw.Reward) != 1 || rw.Reward[0].Item != 1 || rw.Reward[0].Num != 5 {
+		t.Fatalf("treasure house 10009/2 reward 0 = %+v ok=%v", rw, ok)
+	}
+	if rows := tb.TreasureHouse.FindInTypePeriodCollector(10007, 1); len(rows) != 2 || rows[0].ID != 2 || rows[1].ID != 3 {
+		t.Fatalf("treasure house collector 10007/1 = %+v", rows)
+	}
+	if rows := tb.TreasureHouse.FindInTypePeriodCollector(10005, 2); rows != nil || len(tb.TreasureHouse.All()) != 4 {
+		t.Fatalf("treasure house collector 10005/2 = %+v rows=%d", rows, len(tb.TreasureHouse.All()))
 	}
 }
 

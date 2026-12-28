@@ -1002,6 +1002,30 @@ func main() {
 					r.GetRefreshTime(), r.GetMultiple(), r.GetAdFreeNum(), r.GetStage(), r.GetStageNum(),
 					printRecruitSlots(r.GetSlots()))
 			}
+		case 3000001:
+			r := &pb.TreasureInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				shops := make([]string, 0, len(r.GetRechargeShops()))
+				for _, s := range r.GetRechargeShops() {
+					prods := make([]string, 0, len(s.GetProduct()))
+					for _, p := range s.GetProduct() {
+						prods = append(prods, fmt.Sprintf("%d:%d", p.GetKey(), p.GetValue()))
+					}
+					shops = append(shops, fmt.Sprintf("{shopId=%d period=%d resetTime=%d product=[%s]}",
+						s.GetShopId(), s.GetPeriod(), s.GetResetTime(), strings.Join(prods, ",")))
+				}
+				fmt.Printf("   TreasureInfoResponse: serverOpenDay=%d recharge_shops=[%s]\n", r.GetServerOpenDay(), strings.Join(shops, ","))
+			}
+		case 3000002:
+			r := &pb.TreasureBuyMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   TreasureBuyMessage: shopId=%d product=%d:%d\n", r.GetShopId(), r.GetProduct().GetKey(), r.GetProduct().GetValue())
+			}
+		case 3000003:
+			r := &pb.TreasureTakeRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   TreasureTakeRewardResponse: shopId=%d product=%d:%d\n", r.GetShopId(), r.GetProduct().GetKey(), r.GetProduct().GetValue())
+			}
 		}
 		return true
 	}
@@ -1398,6 +1422,18 @@ func main() {
 			case "recruitrefresh": // recruitrefresh:<costType>
 				req = &pb.RecruitRefreshRequest{CostType: int32(atoi(1))}
 				stop = 1600003
+			case "treasuretake": // treasuretake:<shopId>:<rewardId>
+				req = &pb.TreasureTakeRewardRequest{ShopId: int32(atoi(1)), RewardId: int32(atoi(2))}
+				stop = 3000003
+			case "torder": // torder:<productId>:<shopId>:<chooseReward>
+				req = &pb.RechargeOrderRequest{ProductId: int32(atoi(1)), ProductData: fmt.Sprintf(`{"shopId":%d,"chooseReward":%d}`, atoi(2), atoi(3))}
+				stop = 1900002
+			case "torderraw": // torderraw:<productId>:<rawProductData>
+				req = &pb.RechargeOrderRequest{ProductId: int32(atoi(1)), ProductData: arg(2)}
+				stop = 1900002
+			case "tvorder": // tvorder:<productId>:<shopId>:<chooseReward>
+				req = &pb.RechargeVoucherOrderRequest{ProductId: int32(atoi(1)), ProductData: fmt.Sprintf(`{"shopId":%d,"chooseReward":%d}`, atoi(2), atoi(3))}
+				stop = 1900003
 			case "recv": // recv:<ms>: print pushes arriving during the window
 				end := time.Now().Add(time.Duration(atoi(1)) * time.Millisecond)
 				for {
