@@ -32,6 +32,10 @@ message MessageWrapper {
 | `Z主线场景任务表_MainlineTask` | 主线任务（首个 `preTask=0` 为当前任务，其余进 `parallelTasks`） |
 | `Z主线场景表_MainlineScene` | 主线场景（首行 id 为首个主线场景） |
 | `Y英雄类型表_HeroType` | 英雄类型列表 |
+| `1道具表_Item` | 道具/资源定义（`kind` 决定 Storer：1 金币…7 VIP、100 英雄、200 道具、300 装备…） |
+| `Y英雄等级表_HeroLevel` | 英雄各等级属性/技能/全局属性（团队属性） |
+| `2技能表_SkillLevel` | 技能等级属性（`nailAttr`）与战力 |
+| `Y英雄觉醒表_HeroAwaken` | 英雄觉醒等级属性 |
 | `M名字随机_NameRandom` | 随机昵称（失败回退内置字库） |
 
 复合单元格用 `#` 分隔字段、`|` 分隔对象（对应 Java `X1SeparatorDesignParser`：`reward`/`cost`/`keyv`/`attr` 为 `item#num|item#num`，`int[]` 为 `1#1#1`）。
@@ -115,13 +119,16 @@ client ──binary frame──▶ gorilla/websocket
 2. 在 `internal/handler/module.go` 的 `RegisterModules` 写 handler：`r.Register(&pb.XxxRequest{}, needLogin, fn)`；返回响应消息，需要紧跟响应后的推送用 `ctx.AfterResponse(...)`。
 3. 登录推送：在 `NewService` → `registerModulePushes()` 中 `RegisterPush(PriorityBase|PriorityDetail, order, name, fn)`，fn 返回该模块的消息；`handleLogin` 在响应后依次推 BASE 消息 + `PlayerPushEndMessage`，`PlayerMoreInfoRequest(200010)` 推 DETAIL 消息 + `PlayerMoreInfoEndMessage(200011)`。单个模块出错只记日志跳过（对齐 Java 每 handler try/catch）。
 4. 模块行数据（`formation`/`home`/`open_function`/`mainline_player`/`mainline_scene`）按 Java `createWhenNull` 语义懒建行；JSON 列（`positions`、`producers`、`building_opening`、`function_ids`、`guides`、`task`、`parallel_tasks`、opening 等）字段名与 Java 实体一致，未修改的列原样写回。
-5. 创号事件：`createPlayer` 成功后调用 `onPlayerCreate`（Java `PlayerCreateEvent`：主线首场景 + `mainline_player.curr_scene=1000`；英雄赠送/首编队在 bag/hero 模块迁入后补上）。
-6. 定时/事件：后续提供 `internal/schedule`、`internal/eventbus`。
+5. 创号事件：`createPlayer` 成功后调用 `onPlayerCreate`（Java `PlayerCreateEvent`：先 `ThingAdd(hero_on_create)` 赠送默认英雄 1020001，再创建主线编队 + 主线首场景 + `mainline_player.curr_scene=1000`，顺序与 Java 一致）。
+6. 道具/货币统一走 `ThingAdd`/`ThingCost`（`internal/game/thing.go`，对应 Java `ThingService`）：按 `Item.kind` 分组到 `thingStorer`，不足时返回对应 TipsCode（金币/钻石/木/肉/矿/背包道具/英雄碎片缺失）；改动后推 `ThingChangeMessage(500002)` 到在线会话（`cmd/gameserver` 启动时通过 `svc.SetPusher` 注入）。
+7. 英雄属性：`heroFightingSystem` 对应 Java 各 `AbstractHeroFightingSystem`（当前仅 `HeroFightingService` 完整，训练营/图鉴/装备/邪物为占位），`settleAttr` + `calculateFighting` 用 float32 运算对齐 Java，`hero.panel_attr` 存 `PbBattleAttr` 的 JSON（键为 proto 字段名）。
+8. 定时/事件：后续提供 `internal/schedule`、`internal/eventbus`。
 
 ## 6. 已知差异 / TODO
 
 - 同一账号的并发消息目前按“会话”串行，尚未按 `playerID` 归并 actor（Java 为每玩家一个 actor）；同号两个连接同时操作时靠 `lockPlayer` 兜底。
-- 尚未实现：渠道登录校验、维护白名单、`bag`（ThingService）、`hero`（BASE 推送、创号送英雄 `hero_on_create`、未激活英雄默认数据）、`player_detail`、`equip`、`LanguageTips`、各类玩法 handler（home 激活/升级/领取、mainline 交互均需 `ThingService`）。
+- 尚未实现：渠道登录校验、维护白名单、英雄升级/觉醒 handler、训练营/图鉴/装备/邪物属性系统、`equip`、`player_detail`、`LanguageTips`、各类玩法 handler（home 激活/升级/领取、mainline 交互等），以及创号时其余关联表建行。
+- `BagInfoResponse.equips` 暂为空（待装备模块）；资源类 `ItemType` 中招募/村庄/炼狱/日常/周常/成就积分通过 `ResourceRepo` 读取对应模块表。
 - `OpenFunction` 的副本条件（type 5）待副本模块迁入；`onFunctionOpen` 回调未接。
-- 改名：敏感词、非首次消耗未接入。
+- 改名：敏感词待接入；非首次消耗已接入（`ThingCost` 改名卡）。
 - `gaming-agent` 热更能力不复刻。

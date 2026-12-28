@@ -3,6 +3,8 @@ package design
 import (
 	"fmt"
 	"log/slog"
+	"strconv"
+	"strings"
 )
 
 // Tables holds the design tables used by the Go game server. Table file names
@@ -19,6 +21,10 @@ type Tables struct {
 	MainlineTask    *MainlineTaskTable
 	MainlineScene   *MainlineSceneTable
 	HeroType        *HeroTypeTable
+	Item            *ItemTable
+	HeroLevel       *HeroLevelTable
+	SkillLevel      *SkillLevelTable
+	HeroAwaken      *HeroAwakenTable
 }
 
 // LoadTables loads all tables needed by the game server from csvPath.
@@ -46,6 +52,10 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"MainlineTask", func(t *Tables, raw *Table) { t.MainlineTask = newMainlineTaskTable(raw) }},
 		{"MainlineScene", func(t *Tables, raw *Table) { t.MainlineScene = newMainlineSceneTable(raw) }},
 		{"HeroType", func(t *Tables, raw *Table) { t.HeroType = newHeroTypeTable(raw) }},
+		{"Item", func(t *Tables, raw *Table) { t.Item = newItemTable(raw) }},
+		{"HeroLevel", func(t *Tables, raw *Table) { t.HeroLevel = newHeroLevelTable(raw) }},
+		{"SkillLevel", func(t *Tables, raw *Table) { t.SkillLevel = newSkillLevelTable(raw) }},
+		{"HeroAwaken", func(t *Tables, raw *Table) { t.HeroAwaken = newHeroAwakenTable(raw) }},
 	}
 	for _, l := range loaders {
 		path, err := FindTableFile(csvPath, l.name)
@@ -125,16 +135,21 @@ func (b *BattleConstTable) Ints(key string) []int64 {
 	return r.Ints("valueCol")
 }
 
-// Floats returns a float[] const.
+// Floats returns a float[] const ("4#1#0.5#...").
 func (b *BattleConstTable) Floats(key string) []float64 {
 	r := b.Row(key)
 	if r == nil {
 		return nil
 	}
-	kvs := parseKeyvs(r.Str("valueCol"))
-	out := make([]float64, 0, len(kvs))
-	for _, kv := range kvs {
-		out = append(out, float64(kv.Value))
+	raw := r.Str("valueCol")
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, "#")
+	out := make([]float64, 0, len(parts))
+	for _, p := range parts {
+		f, _ := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		out = append(out, f)
 	}
 	return out
 }

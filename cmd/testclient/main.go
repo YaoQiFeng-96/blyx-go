@@ -170,6 +170,29 @@ func main() {
 			}
 		case 200010:
 			fmt.Println("   PlayerMoreInfoResponse")
+		case 500001:
+			r := &pb.BagInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				grids := make([]string, 0, len(r.GetGrids()))
+				for _, g := range r.GetGrids() {
+					grids = append(grids, fmt.Sprintf("%d x%d", g.GetItem(), g.GetNum()))
+				}
+				res := make([]string, 0, len(r.GetResources()))
+				for _, g := range r.GetResources() {
+					res = append(res, fmt.Sprintf("%d=%d", g.GetItem(), g.GetNum()))
+				}
+				fmt.Printf("   BagInfoResponse: grids=[%s] resources=[%s] equips=%d\n",
+					strings.Join(grids, ","), strings.Join(res, ","), len(r.GetEquips()))
+			}
+		case 500002:
+			r := &pb.ThingChangeMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				things := make([]string, 0, len(r.GetThings()))
+				for _, t := range r.GetThings() {
+					things = append(things, fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum()))
+				}
+				fmt.Printf("   ThingChangeMessage: showType=%d things=[%s]\n", r.GetShowType(), strings.Join(things, ","))
+			}
 		}
 		return true
 	}

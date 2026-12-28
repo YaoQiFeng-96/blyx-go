@@ -50,7 +50,15 @@ type Service struct {
 	mainlinePlayers *store.MainlinePlayerRepo
 	mainlineScenes  *store.MainlineSceneRepo
 	heroes          *store.HeroRepo
+	heroTroops      *store.HeroTroopRepo
+	bags            *store.BagRepo
+	resources       *store.ResourceRepo
 	trainingCamp    *store.TrainingCampRepo
+
+	fightingSystems []heroFightingSystem
+	defaultHeroes   map[int32]*pb.PbHero
+	storers         map[int32]thingStorer
+	outerPush       playerPushFunc
 
 	createMu sync.Mutex
 	locks    sync.Map // playerID -> *sync.Mutex
@@ -82,8 +90,14 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		mainlinePlayers: store.NewMainlinePlayerRepo(db),
 		mainlineScenes:  store.NewMainlineSceneRepo(db),
 		heroes:          store.NewHeroRepo(db),
+		heroTroops:      store.NewHeroTroopRepo(db),
+		bags:            store.NewBagRepo(db),
+		resources:       store.NewResourceRepo(db),
 		trainingCamp:    store.NewTrainingCampRepo(db),
 	}
+	s.initFightingSystems()
+	s.registerStorers()
+	s.initDefaultHeroes()
 	s.registerModulePushes()
 	return s
 }
@@ -424,8 +438,10 @@ func (s *Service) ChangeName(ctx context.Context, playerID int64, newName string
 	}
 	// TODO: 敏感词校验（SensitiveUtil.hasSensitive + 渠道 difChannelManager.checkName）
 	if p.ChangeNameNum > 0 {
-		// TODO: 扣除改名消耗 thingService.cost(battleConstCache.player_renick_cost, GameCause.PLAYER_CHANGE_NAME)
-		return nil, bizerr.WithText(bizerr.RequestFailed, "改名消耗暂未接入（首次免费改名可用）")
+		// 非首次改名消耗（Java: thingService.cost(player_renick_cost, PLAYER_CHANGE_NAME)）
+		if _, err := s.ThingCost(ctx, playerID, s.tables.BattleConst.Items("player_renick_cost"), NoticeSilent); err != nil {
+			return nil, err
+		}
 	}
 	p.Nick = newName
 	p.ChangeNameNum++

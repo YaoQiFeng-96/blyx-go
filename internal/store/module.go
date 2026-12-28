@@ -430,6 +430,157 @@ type HeroRepo struct{ db *sql.DB }
 
 func NewHeroRepo(db *sql.DB) *HeroRepo { return &HeroRepo{db: db} }
 
+// GetByPidAndIdentity returns the hero of (pid, identity) or (nil, nil).
+func (r *HeroRepo) GetByPidAndIdentity(ctx context.Context, pid int64, identity int32) (*Hero, error) {
+	h := &Hero{}
+	err := r.db.QueryRowContext(ctx, `SELECT id, pid, identity, COALESCE(name,''), level,
+		COALESCE(awaken_level,0), COALESCE(fragment,0), COALESCE(his_fragment,0), COALESCE(fighting,0),
+		COALESCE(equip_fighting,0), COALESCE(relic_fighting,0), COALESCE(panel_attr,'{}')
+		FROM hero WHERE pid = ? AND identity = ? LIMIT 1`, pid, identity).
+		Scan(&h.ID, &h.Pid, &h.Identity, &h.Name, &h.Level,
+			&h.AwakenLevel, &h.Fragment, &h.HisFragment, &h.Fighting,
+			&h.EquipFighting, &h.RelicFighting, &h.PanelAttrJSON)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return h, nil
+}
+
+// Insert inserts a hero row and fills h.ID.
+func (r *HeroRepo) Insert(ctx context.Context, h *Hero) error {
+	now := time.Now()
+	res, err := r.db.ExecContext(ctx, `INSERT INTO hero
+		(insert_time, update_time, pid, identity, name, level, awaken_level, fragment, his_fragment,
+		 fighting, equip_fighting, relic_fighting, panel_attr)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		nullTime(now), nullTime(now), h.Pid, h.Identity, h.Name, h.Level, h.AwakenLevel, h.Fragment, h.HisFragment,
+		h.Fighting, h.EquipFighting, h.RelicFighting, h.PanelAttrJSON)
+	if err != nil {
+		return err
+	}
+	if id, err := res.LastInsertId(); err == nil {
+		h.ID = id
+	}
+	return nil
+}
+
+// Update persists the mutable fields of a hero row.
+func (r *HeroRepo) Update(ctx context.Context, h *Hero) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE hero SET
+		update_time=?, level=?, awaken_level=?, fragment=?, his_fragment=?, fighting=?,
+		equip_fighting=?, relic_fighting=?, panel_attr=? WHERE id=?`,
+		nullTime(time.Now()), h.Level, h.AwakenLevel, h.Fragment, h.HisFragment, h.Fighting,
+		h.EquipFighting, h.RelicFighting, h.PanelAttrJSON, h.ID)
+	return err
+}
+
+// ---------- hero_troop ----------
+
+// HeroTroop mirrors the `hero_troop` table (Java HeroTroop).
+type HeroTroop struct {
+	Pid           int64
+	TroopAttrJSON string
+}
+
+// HeroTroopRepo provides CRUD for the hero_troop table.
+type HeroTroopRepo struct{ db *sql.DB }
+
+func NewHeroTroopRepo(db *sql.DB) *HeroTroopRepo { return &HeroTroopRepo{db: db} }
+
+// Get returns the row of a player or (nil, nil).
+func (r *HeroTroopRepo) Get(ctx context.Context, pid int64) (*HeroTroop, error) {
+	t := &HeroTroop{}
+	err := r.db.QueryRowContext(ctx, "SELECT pid, COALESCE(troop_attr,'{}') FROM hero_troop WHERE pid = ? LIMIT 1", pid).
+		Scan(&t.Pid, &t.TroopAttrJSON)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
+// Insert inserts a hero_troop row.
+func (r *HeroTroopRepo) Insert(ctx context.Context, t *HeroTroop) error {
+	now := time.Now()
+	_, err := r.db.ExecContext(ctx, `INSERT INTO hero_troop (insert_time, update_time, pid, troop_attr) VALUES (?,?,?,?)`,
+		nullTime(now), nullTime(now), t.Pid, t.TroopAttrJSON)
+	return err
+}
+
+// Update persists troop_attr of a hero_troop row.
+func (r *HeroTroopRepo) Update(ctx context.Context, t *HeroTroop) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE hero_troop SET update_time=?, troop_attr=? WHERE pid=?`,
+		nullTime(time.Now()), t.TroopAttrJSON, t.Pid)
+	return err
+}
+
+// ---------- bag ----------
+
+// Bag mirrors the `bag` table (Java module.bag.model.Bag). IDGridMapJSON is
+// the map itemId -> {itemId, num}.
+type Bag struct {
+	Pid           int64
+	IDGridMapJSON string
+}
+
+// BagRepo provides CRUD for the bag table.
+type BagRepo struct{ db *sql.DB }
+
+func NewBagRepo(db *sql.DB) *BagRepo { return &BagRepo{db: db} }
+
+// Get returns the row of a player or (nil, nil).
+func (r *BagRepo) Get(ctx context.Context, pid int64) (*Bag, error) {
+	b := &Bag{}
+	err := r.db.QueryRowContext(ctx, "SELECT pid, COALESCE(id_grid_map,'{}') FROM bag WHERE pid = ? LIMIT 1", pid).
+		Scan(&b.Pid, &b.IDGridMapJSON)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// Insert inserts a bag row.
+func (r *BagRepo) Insert(ctx context.Context, b *Bag) error {
+	now := time.Now()
+	_, err := r.db.ExecContext(ctx, `INSERT INTO bag (insert_time, update_time, pid, id_grid_map) VALUES (?,?,?,?)`,
+		nullTime(now), nullTime(now), b.Pid, b.IDGridMapJSON)
+	return err
+}
+
+// Update persists id_grid_map of a bag row.
+func (r *BagRepo) Update(ctx context.Context, b *Bag) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE bag SET update_time=?, id_grid_map=? WHERE pid=?`,
+		nullTime(time.Now()), b.IDGridMapJSON, b.Pid)
+	return err
+}
+
+// ---------- misc numeric resource columns ----------
+
+// ResourceRepo reads single numeric columns of player-owned tables that are
+// not migrated yet (recruit points, daily/weekly points, ...).
+type ResourceRepo struct{ db *sql.DB }
+
+func NewResourceRepo(db *sql.DB) *ResourceRepo { return &ResourceRepo{db: db} }
+
+// IntField returns COALESCE(column,0) of the player's row in table, or 0 when
+// the row (or table) does not exist. table/column must be internal constants.
+func (r *ResourceRepo) IntField(ctx context.Context, table, column string, pid int64) (int64, error) {
+	var v int64
+	err := r.db.QueryRowContext(ctx, "SELECT COALESCE("+column+",0) FROM "+table+" WHERE pid = ? LIMIT 1", pid).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return v, err
+}
+
 // ListByPid returns all heroes of a player.
 func (r *HeroRepo) ListByPid(ctx context.Context, pid int64) ([]*Hero, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT id, pid, identity, COALESCE(name,''), level,

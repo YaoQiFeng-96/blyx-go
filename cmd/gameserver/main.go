@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/YaoQiFeng-96/blyx-go/internal/config"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
 	"github.com/YaoQiFeng-96/blyx-go/internal/game"
@@ -66,6 +68,13 @@ func main() {
 		slog.Error("start gateway failed", "addr", srv.Addr(), "err", err)
 		os.Exit(1)
 	}
+	// Async pushes from game services (ThingChangeMessage, ...) go to the
+	// online session of the player (Java: playerContextManager.push).
+	svc.SetPusher(func(playerID int64, msg proto.Message) {
+		if sess := srv.OnlineSession(playerID); sess != nil {
+			sess.SendPush(msg)
+		}
+	})
 	slog.Info("gameserver (go) started",
 		"port", cfg.Port,
 		"serverID", cfg.GameServerID,

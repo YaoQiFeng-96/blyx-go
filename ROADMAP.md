@@ -55,7 +55,7 @@
 - 渠道登录校验 `difChannelManager.checkLogin`（`channel.identity=other` 时为无操作）
 - 创号事件 `PlayerCreateEvent` / 登录事件 `PlayerLoginEvent`（涉及首充、新手背包、主线等模块）
 - 登录后各模块 BASE 数据推送（目前只推 `PlayerPushEndMessage`）
-- 改名：敏感词校验（`SensitiveUtil` / 渠道 `checkName`）、非首次改名的消耗（`thingService.cost`）
+- 改名：敏感词校验（`SensitiveUtil` / 渠道 `checkName`）；非首次改名的消耗（改名卡）已在 M3-B 接入
 - `PlayerOneToOneService` 的关联表建行（`player_detail`、`bag` 等）
 - 玩家 actor 按 playerID 维度归并（目前是“每会话一个 worker”，同号并发登录瞬间由 `lockPlayer` 兜底；后续模块共享玩家内存态时再引入按 playerID 的 actor/mailbox）
 
@@ -79,11 +79,26 @@
   - `PlayerMoreInfoRequest(200010)`：推 DETAIL 模块 + `PlayerMoreInfoEndMessage(200011)`
 - 创号初始化：`onPlayerCreate`（主线首个场景 + `mainline_player`）
 
-#### M3-B 道具/背包 + 英雄（下一步）
-- `bag`（`ThingService`：道具增删查、货币 Storer、`bag` 表）
-- `hero`：`HeroListResponse(700001)`（含未激活英雄默认数据 `HeroService.start()` 预计算）、`hero_on_create` 创号送英雄、升级/觉醒、属性战力计算（`HeroFightingService` + 各 `AbstractHeroFightingSystem`）
-- `player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）、`equip`、`trainingCamp`、`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
-- 验收：Go 服 + 现有客户端能完成创号 → 进主界面 → 基础日常操作。
+#### M3-B 道具/货币 + 英雄 ✅
+- `internal/design`：新增 `Item`（道具/资源类型）、`HeroLevel`（等级属性/技能/全局属性）、`SkillLevel`（技能属性/战力）、`HeroAwaken`（觉醒属性）
+- `internal/game/thing.go`：`ThingService` 语义（`ThingAdd`/`ThingCost`，合并道具、按 `Item.kind` 分组到 Storer，不足抛对应 TipsCode）：
+  - 资源 Storer：金币/钻石（`player.gold/diamond`，含后台上报）、木/肉/矿（`home` 字段 + `HomeStoreHouse` 容量上限 + 露营高级仓库加成）、英雄碎片（新建英雄行/已有英雄加碎片，附带首获 `PbHero`）、背包道具（`bag.id_grid_map`）
+  - `ThingChangeMessage(500002)` 推送（接入网关在线会话 `SetPusher`）
+  - `PushBag`：`BagInfoResponse(500001)`（DETAIL 推送；背包格子 + 按 `ItemType` 顺序的 12 种货币，装备列表待 equip 模块）
+  - 改名非首次消耗 `player_renick_cost`（改名卡，`ThingCost`）
+- `internal/game/hero.go` + `battleattr.go`：
+  - 属性 ID → `PbBattleAttr` 映射、`settleBaseAttr`/`settleAttr` 结算、`calculateFighting`（`fighting_factor`，float32 运算对齐 Java）、技能战力、`buildAttrCalculator`
+  - `heroFightingSystem` 体系：`HeroFightingService` 已移植（等级属性 + 技能 + 觉醒 + 全局团队属性），训练营/图鉴/装备/邪物属性暂为占位（各自模块迁入后补）
+  - `HeroListResponse(700001)`（BASE 推送；拥有英雄 + 未激活英雄默认数据，对齐 `HeroService.start()` 预计算）
+  - 创号事件：`hero_on_create`（默认 1020001）+ 主线编队初始化 + 主线首场景
+- 验收（已 e2e 验证）：现有玩家登录推送英雄列表/背包；新号创号自动获得英雄 1020001（战力 540，面板属性与 Java 一致）、11 个编队全部初始化；二次改名因缺改名卡返回 Tips 500001。
+
+#### M3-C 英雄养成 + 装备/训练营（下一步）
+- 英雄升级 `HeroLevelUpRequest(700002)`、觉醒 `HeroAwakenRequest(700004)`、战力变化推送 `HeroFightingChangeMessage(700003)`
+- `TrainingCampAttrService`/`HandbookFightingService`/`EquipAttrService`/`EvilAttrService` 四个属性系统
+- `equip`（装备背包/穿戴/强化）、`bag` 使用道具/快捷购买、`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
+- `Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
+- 创号补齐各 `PlayerOneToOneService` 关联表行（`training_camp`、`equip_wear` 等）
 
 ### M4 玩法模块逐个迁移
 按客户端功能面板逐模块移植（achievement/arena/chat/dailyWeekly/dayRecharge/dungeon/evil/firstRecharge/friend/goldenpig/handbook/home/loginsign/mail/mainline/openFunction/privilege/promotion/purgatory/rank/recharge/recruit/shop/task/tower/trainingCamp/treasure/village/vip 等）。

@@ -26,7 +26,8 @@ func TestLoadTables(t *testing.T) {
 			"\"3\",\"troop_init_num\",\"int\",\"3\"\n"+
 			"\"4\",\"multi_reward\",\"reward[]\",\"1#10|2#20\"\n"+
 			"\"5\",\"hero_init_attr\",\"attr[]\",\"210#800|209#10000\"\n"+
-			"\"6\",\"final_skill_factor\",\"int[]\",\"1#1\"\n")
+			"\"6\",\"final_skill_factor\",\"int[]\",\"1#1\"\n"+
+			"\"7\",\"fighting_factor\",\"float[]\",\"4#1#0.5#0.25#0.5#0.5#0.5#0.05#0.25#0.25#0.25\"\n")
 	writeCSV(t, dir, "G功能开启表_FunctionOpen.csv",
 		"\"#name FunctionOpen\",\"#unique id\"\n"+
 			"\"id\",\"openCondition\",\"hide\"\n"+
@@ -83,6 +84,38 @@ func TestLoadTables(t *testing.T) {
 			"\"标识\",\"名称\",\"种族类型\",\"职业类型\",\"品质\",\"英雄头像\",\"立绘资源\",\"头像资源\",\"模型资源id\",\"放大系数\"\n"+
 			"\"1040001\",\"昊天\",\"3\",\"3#6\",\"5\",\"1040001\",\"40001\",\"40001_hbtx\",\"40001\",\"100\"\n"+
 			"\"1020001\",\"李大侠\",\"1\",\"3#1\",\"3\",\"1020001\",\"40002\",\"40002_hbtx\",\"40002\",\"100\"\n")
+	writeCSV(t, dir, "1道具表_Item.csv",
+		"\"#name Item\",\"#unique id\"\n"+
+			"\"id\",\"name\",\"kind\",\"subType\",\"kindParam\",\"quality\",\"useType\",\"useData\"\n"+
+			"\"int\",\"lang\",\"int\",\"int\",\"int\",\"int\",\"int\",\"string\"\n"+
+			"\"*\",\"S\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"道具ID\",\"道具名称\",\"道具逻辑类型\",\"道具类型子类\",\"逻辑类型参数\",\"品质\",\"使用类型\",\"使用数据\"\n"+
+			"\"1\",\"金币\",\"1\",\"0\",\"0\",\"4\",\"0\",\"\"\n"+
+			"\"1020001\",\"李大侠\",\"100\",\"0\",\"0\",\"2\",\"0\",\"\"\n"+
+			"\"2000010\",\"改名卡\",\"200\",\"0\",\"0\",\"2\",\"3\",\"0\"\n")
+	writeCSV(t, dir, "Y英雄等级表_HeroLevel.csv",
+		"\"#name HeroLevel\",\"#unique id\"\n"+
+			"\"id\",\"heroIdentity\",\"level\",\"nextId\",\"costBody\",\"costMaterial\",\"breakLevel\",\"skills\",\"globalAttribute\",\"levelAttribute\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int\",\"cost[]\",\"int\",\"keyv[]\",\"attr[]\",\"attr[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"英雄标识\",\"等级\",\"下一级序号\",\"消耗本体数量\",\"除本体外的消耗\",\"是不是突破升级类型\",\"技能\",\"全局属性\",\"升级属性\"\n"+
+			"\"201001\",\"1020001\",\"1\",\"201002\",\"1\",\"\",\"0\",\"4201101#1|4201301#0\",\"\",\"203#35|202#400\"\n"+
+			"\"201002\",\"1020001\",\"2\",\"201003\",\"5\",\"5#5\",\"0\",\"4201101#1\",\"203#1\",\"203#38|202#435\"\n")
+	writeCSV(t, dir, "2技能表_SkillLevel.csv",
+		"\"#name SkillLevel\",\"#unique id\"\n"+
+			"\"id\",\"skillId\",\"level\",\"nailAttr\",\"passiveAttr\",\"fighting\"\n"+
+			"\"int\",\"int\",\"int\",\"attr[]\",\"attr[]\",\"long\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"技能ID\",\"技能组ID\",\"技能等级\",\"钉死属性\",\"被动属性\",\"战力\"\n"+
+			"\"4201101\",\"4201101\",\"1\",\"\",\"\",\"0\"\n"+
+			"\"4201101\",\"4201101\",\"2\",\"203#5\",\"\",\"12\"\n")
+	writeCSV(t, dir, "Y英雄觉醒表_HeroAwaken.csv",
+		"\"#name HeroAwaken\",\"#unique id\"\n"+
+			"\"id\",\"quality\",\"level\",\"cost\",\"needBody\",\"otherQuality\",\"otherBody\",\"attr\"\n"+
+			"\"int\",\"int\",\"int\",\"cost[]\",\"int\",\"int\",\"int\",\"attr[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"英雄品质\",\"觉醒等级\",\"消耗材料\",\"消耗本体数量\",\"指定英雄碎片品质\",\"数量\",\"属性加成\"\n"+
+			"\"1\",\"3\",\"1\",\"2000009#25\",\"100\",\"4\",\"200\",\"205#500|206#500\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -156,6 +189,34 @@ func TestLoadTables(t *testing.T) {
 	}
 	if len(tb.HeroType.All()) != 2 {
 		t.Fatalf("hero types = %d", len(tb.HeroType.All()))
+	}
+	if it := tb.Item.Get(2000010); it == nil || it.Kind != 200 || it.Name != "改名卡" {
+		t.Fatalf("item = %+v", it)
+	}
+	hl := tb.HeroLevel.Get(1020001, 1)
+	if hl == nil || hl.CostBody != 1 || len(hl.LevelAttribute) != 2 || hl.LevelAttribute[0].Key != 203 ||
+		len(hl.Skills) != 2 || hl.Skills[1].Value != 0 {
+		t.Fatalf("hero level = %+v", hl)
+	}
+	if lv := tb.HeroLevel.Levels(1020001); len(lv) != 2 {
+		t.Fatalf("hero levels = %d", len(lv))
+	}
+	if tb.HeroLevel.Get(1020001, 3) != nil {
+		t.Fatal("unexpected hero level 3")
+	}
+	sl := tb.SkillLevel.Get(4201101, 2)
+	if sl == nil || sl.Fighting != 12 || len(sl.NailAttr) != 1 || sl.NailAttr[0].Key != 203 || sl.NailAttr[0].Value != 5 {
+		t.Fatalf("skill level = %+v", sl)
+	}
+	aw := tb.HeroAwaken.Find(3, 1)
+	if aw == nil || len(aw.Attr) != 2 || aw.Attr[0].Key != 205 || aw.Attr[0].Value != 500 || aw.OtherQuality != 4 {
+		t.Fatalf("hero awaken = %+v", aw)
+	}
+	if tb.HeroAwaken.Find(3, 2) != nil {
+		t.Fatal("unexpected awaken level 2")
+	}
+	if fl := tb.BattleConst.Floats("fighting_factor"); len(fl) != 11 {
+		t.Fatalf("fighting_factor = %v", fl)
 	}
 }
 

@@ -68,12 +68,15 @@ func (s *Service) PushMessages(ctx context.Context, priority PushPriority, playe
 	return out
 }
 
-// registerModulePushes wires the BASE login pushes of the migrated modules.
+// registerModulePushes wires the BASE/DETAIL pushes of the migrated modules.
 func (s *Service) registerModulePushes() {
 	s.RegisterPush(PriorityBase, 10, "Formation", s.PushFormation)
 	s.RegisterPush(PriorityBase, 20, "Home", s.PushHome)
 	s.RegisterPush(PriorityBase, 30, "Mainline", s.PushMainline)
 	s.RegisterPush(PriorityBase, 40, "OpenFunction", s.PushOpenFunction)
+	s.RegisterPush(PriorityBase, 50, "Hero", s.PushHero)
+
+	s.RegisterPush(PriorityDetail, 10, "Bag", s.PushBag)
 }
 
 // jsonOr returns the raw JSON column or a fallback when it is blank.

@@ -17,7 +17,7 @@
 | M0 | 工程骨架、protobuf 生成（55 个 .proto）、配置/日志、MySQL 访问层 | ✅ 已完成 |
 | M1 | 登录链路：WebSocket 网关、`MessageWrapper` 编解码、`proto_id` 自动映射、会话邮箱(actor)模型、login/easyLogin/heartbeat/logout/changeName、`LogoutMessage` 推送、异地登录踢人、player/server_info/forbid_list 表、NameRandom CSV 昵称 | ✅ 已完成 |
 | M2 | 后台 HTTP 兼容层（服务器列表/公告/版本检查/登录打点/玩家上报）+ Go 版 `cmd/backstage`，不启 Java backstage 即可走到登录界面 | ✅ 已完成 |
-| M3 | CSV 设计表框架 + BASE 登录推送（Formation/Home/Mainline/OpenFunction）+ 创号主线初始化；下一步：bag/hero | 🚧 进行中 |
+| M3 | CSV 设计表框架 + BASE 登录推送（Formation/Home/Mainline/OpenFunction/Hero）+ DETAIL 推送（Bag）+ 道具/货币 ThingService + 英雄属性战力 + 创号送英雄；下一步：英雄升级/觉醒、其余属性系统、装备 | 🚧 进行中 |
 | M4+ | 各玩法模块、充值、后台管理、跨服 | ⏳ 待开始 |
 
 ## 目录结构
@@ -36,8 +36,8 @@ blyx-go/
 │   ├── backstage/         # 后台接口 + 玩家上报客户端
 │   ├── bizerr/            # 业务错误 + TipsCode（对应 Java BusinessException/TipsHelper）
 │   ├── config/            # properties + database.db 解析（对应 ApplicationSettings）
-│   ├── design/            # CSV 设计表加载（对应 x1-design *Cache）：BattleConst/FunctionOpen/HomeProducePool/Guide/MainlineTask/MainlineScene/HeroType/NameRandom
-│   ├── game/              # 游戏业务服务（login/formation/home/mainline/openfunction/登录推送注册表）
+│   ├── design/            # CSV 设计表加载（对应 x1-design *Cache）：BattleConst/FunctionOpen/HomeProducePool/Guide/MainlineTask/MainlineScene/HeroType/Item/HeroLevel/SkillLevel/HeroAwaken/NameRandom
+│   ├── game/              # 游戏业务服务（login/formation/home/mainline/openfunction/hero/thing(道具货币)/登录推送注册表）
 │   ├── gateway/           # WebSocket 网关 + 会话邮箱（对应 NettyHandler + PlayerActor）
 │   ├── handler/           # 协议 handler 注册表（对应 @PlayerCmd + PlayerCmdRegister）
 │   ├── logx/              # slog 初始化

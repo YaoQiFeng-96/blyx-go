@@ -237,9 +237,19 @@ func (s *Service) newMainlineScene(ctx context.Context, playerID int64, identity
 	return sc, nil
 }
 
-// onPlayerCreate runs the mainline part of PlayerCreateEvent:
-// MainlineSceneService creates the first scene and points curr_scene at it.
+// onPlayerCreate runs the PlayerCreateEvent listeners ported so far:
+//   - HeroService.listen: grant battleConst hero_on_create, create the first
+//     (MAINLINE) formation
+//   - MainlineSceneService.listen: create the first scene and set curr_scene
 func (s *Service) onPlayerCreate(ctx context.Context, playerID int64) error {
+	if items := s.tables.BattleConst.Items("hero_on_create"); len(items) > 0 {
+		if _, err := s.ThingAdd(ctx, playerID, items, NoticeNo); err != nil {
+			return err
+		}
+	}
+	if _, err := s.getFormationEntity(ctx, playerID, BattleTypeMainline); err != nil {
+		return err
+	}
 	first := s.tables.MainlineScene.First()
 	if first == nil {
 		return nil

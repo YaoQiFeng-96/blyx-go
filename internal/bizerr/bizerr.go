@@ -6,6 +6,7 @@ import "fmt"
 
 // Tips codes ported from x1-design/constant/TipsCode.java.
 const (
+	DesignNotFound         int32 = 10001
 	RequestFailed          int32 = 10002
 	ServerNotMatch         int32 = 200001
 	PlayerNotReady         int32 = 200002
@@ -15,6 +16,15 @@ const (
 	OpenIDForbid           int32 = 200012
 	PlayerNameHasSensitive int32 = 200014
 	RepeatedNick           int32 = 200015
+	GoldLack               int32 = 200006
+	DiamondLack            int32 = 200007
+
+	MeatLack int32 = 400008
+	WoodLack int32 = 400009
+	MineLack int32 = 400010
+
+	BagItemLack       int32 = 500001
+	HeroFragmentLack  int32 = 700001
 
 	BattleTypeWrong     int32 = 300001
 	BattleHeroEmpty     int32 = 300008
@@ -25,6 +35,7 @@ const (
 )
 
 var texts = map[int32]string{
+	DesignNotFound:         "配置未找到",
 	RequestFailed:          "处理请求失败",
 	ServerNotMatch:         "服务器ID不匹配",
 	PlayerNotReady:         "玩家未完成登陆",
@@ -34,6 +45,13 @@ var texts = map[int32]string{
 	OpenIDForbid:           "玩家账号被封禁",
 	PlayerNameHasSensitive: "将修改的名字中含有敏感词",
 	RepeatedNick:           "该昵称已被占用",
+	GoldLack:               "金币不足",
+	DiamondLack:            "仙玉不足",
+	MeatLack:               "肉不足",
+	WoodLack:               "木材不足",
+	MineLack:               "矿不足",
+	BagItemLack:            "道具不足",
+	HeroFragmentLack:       "英雄碎片不足",
 	BattleTypeWrong:        "战斗类型参数错误",
 	BattleHeroEmpty:        "出战英雄不能为空",
 	BattleHeroCantRepeat:   "出战英雄不能重复",
