@@ -144,6 +144,9 @@ type Server struct {
 
 	statsStopCh   chan struct{}
 	statsStopOnce sync.Once
+
+	rechargeStopCh   chan struct{}
+	rechargeStopOnce sync.Once
 }
 
 // New creates a backstage HTTP server. backlogDB is optional (x1_backlog for
@@ -168,6 +171,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	registerAdminStats(s)
 	registerAdminDotData(s)
 	registerAdminConfig(s)
+	registerAdminRecharge(s)
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := s.SyncMenus(ctx); err != nil {
@@ -226,6 +230,10 @@ func (s *Server) Start() error {
 		s.statsStopCh = make(chan struct{})
 		go s.statsTimerLoop(s.statsStopCh)
 	}
+	if s.rechargeStopCh == nil {
+		s.rechargeStopCh = make(chan struct{})
+		go s.rechargeTimerLoop(s.rechargeStopCh)
+	}
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := fixGiftCodeConfigNames(ctx, s.store.db); err != nil {
@@ -252,6 +260,9 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	}
 	if s.statsStopCh != nil {
 		s.statsStopOnce.Do(func() { close(s.statsStopCh) })
+	}
+	if s.rechargeStopCh != nil {
+		s.rechargeStopOnce.Do(func() { close(s.rechargeStopCh) })
 	}
 	if s.httpSrv == nil {
 		return nil
