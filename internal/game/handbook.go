@@ -320,7 +320,7 @@ func (s *Service) HandbookLevelUp(ctx context.Context, pid int64, bookIdentity, 
 	default:
 		// 图鉴类型 3/4：Java TODO 无操作
 	}
-	if err := s.calculateAllHeroAttr(ctx, pid); err != nil {
+	if err := s.calculateAllHeroAttr(ctx, pid, GameCauseHandbookLevelUp); err != nil {
 		return nil, err
 	}
 	return &pb.HandbookLevelUpResponse{Handbooks: []*pb.PbHandbook{buildPbHandbook(book)}}, nil
@@ -461,7 +461,7 @@ func (s *Service) HandbookSuitActive(ctx context.Context, pid int64, suitID int3
 	if err := s.handBooks.Update(ctx, handbook0); err != nil {
 		return nil, err
 	}
-	if err := s.calculateAllHeroAttr(ctx, pid); err != nil {
+	if err := s.calculateAllHeroAttr(ctx, pid, GameCauseHandbookSuit); err != nil {
 		return nil, err
 	}
 	return &pb.HandbookSuitActiveResponse{SuitId: suitCfg.ID}, nil

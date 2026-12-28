@@ -378,7 +378,7 @@ func (s *Service) EvilUpLevel(ctx context.Context, pid int64, identity int32) (*
 	if err := s.evils.Update(ctx, evil); err != nil {
 		return nil, err
 	}
-	if err := s.calculateAllHeroAttr(ctx, pid); err != nil {
+	if err := s.calculateAllHeroAttr(ctx, pid, GameCauseEvilLevelUp); err != nil {
 		return nil, err
 	}
 	return &pb.RefineEvilUpLevelResponse{Evil: buildPbEvil(evil)}, nil
@@ -567,7 +567,7 @@ func (evilCatalogStorer) doAdd(ctx context.Context, s *Service, pid int64, items
 				return nil, err
 			}
 		}
-		if err := s.calculateAllHeroAttr(ctx, pid); err != nil {
+		if err := s.calculateAllHeroAttr(ctx, pid, cause); err != nil {
 			return nil, err
 		}
 	}

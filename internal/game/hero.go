@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -337,8 +338,12 @@ func (s *Service) fillEquipRelicFighting(ctx context.Context, hero *store.Hero, 
 
 // calculateAllHeroAttr ports HeroService.calculateAllHeroAttr(playerId,
 // gameCause): always refreshes hero_troop.troop_attr then recalculates every
-// owned hero whose fighting changed (used by equip changes).
-func (s *Service) calculateAllHeroAttr(ctx context.Context, pid int64) error {
+// owned hero whose fighting changed. Java passes remark "".
+func (s *Service) calculateAllHeroAttr(ctx context.Context, pid int64, cause int32) error {
+	return s.calculateAllHeroAttrRemark(ctx, pid, cause, "")
+}
+
+func (s *Service) calculateAllHeroAttrRemark(ctx context.Context, pid int64, cause int32, remark string) error {
 	troopAttr := s.calculateTroopAttr(ctx, pid, 0, false)
 	troop, err := s.getHeroTroopEntity(ctx, pid)
 	if err != nil {
@@ -372,14 +377,21 @@ func (s *Service) calculateAllHeroAttr(ctx context.Context, pid int64) error {
 		changed = append(changed, h)
 		oldFighting[h.Identity] = old
 	}
-	return s.afterHerosFightingChange(ctx, pid, changed, oldFighting)
+	return s.afterHerosFightingChange(ctx, pid, changed, oldFighting, cause, remark)
 }
 
-// calculateAttr ports HeroService.calculateAttr(hero, gameCause, remark): when
-// the troop attr changes every owned hero is recalculated, otherwise only the
-// given hero. Changed heroes are persisted, pushed via
-// HeroFightingChangeMessage(700003) and propagated to formations.
-func (s *Service) calculateAttr(ctx context.Context, hero *store.Hero) error {
+// calculateAttr ports HeroService.calculateAttr(hero, gameCause): remark is
+// "by"+hero.identity.
+func (s *Service) calculateAttr(ctx context.Context, hero *store.Hero, cause int32) error {
+	return s.calculateAttrRemark(ctx, hero, cause, fmt.Sprintf("by%d", hero.Identity))
+}
+
+// calculateAttrRemark ports HeroService.calculateAttr(hero, gameCause, remark):
+// when the troop attr changes every owned hero is recalculated, otherwise only
+// the given hero. Changed heroes are persisted, pushed via
+// HeroFightingChangeMessage(700003), logged to HeroFightingLog and propagated
+// to formations.
+func (s *Service) calculateAttrRemark(ctx context.Context, hero *store.Hero, cause int32, remark string) error {
 	troop, err := s.getHeroTroopEntity(ctx, hero.Pid)
 	if err != nil {
 		return err
@@ -426,16 +438,13 @@ func (s *Service) calculateAttr(ctx context.Context, hero *store.Hero) error {
 		changed = append(changed, hero)
 		oldFighting[hero.Identity] = old
 	}
-	if err := s.afterHerosFightingChange(ctx, hero.Pid, changed, oldFighting); err != nil {
-		return err
-	}
-	// TODO: HeroLogger 写入 x1_4_log.HeroFightingLog（日志表未迁移）
-	return nil
+	return s.afterHerosFightingChange(ctx, hero.Pid, changed, oldFighting, cause, remark)
 }
 
 // afterHerosFightingChange ports HeroService.afterHerosFightingChange: persist
-// changed heroes, push HeroFightingChangeMessage, then notify formation.
-func (s *Service) afterHerosFightingChange(ctx context.Context, pid int64, changed []*store.Hero, oldFighting map[int32]int64) error {
+// changed heroes, push HeroFightingChangeMessage, then post
+// SomeHeroFightingChangeEvent (HeroLogger.listen + FormationService.listen).
+func (s *Service) afterHerosFightingChange(ctx context.Context, pid int64, changed []*store.Hero, oldFighting map[int32]int64, cause int32, remark string) error {
 	if len(changed) == 0 {
 		return nil
 	}
@@ -449,8 +458,37 @@ func (s *Service) afterHerosFightingChange(ctx context.Context, pid int64, chang
 		msg.Heroes = append(msg.Heroes, buildPbHero(h, false))
 	}
 	s.pushToPlayer(pid, msg)
-	// SomeHeroFightingChangeEvent: FormationService.listen + HeroLogger.listen
+	s.writeHeroFightingLogs(ctx, pid, changed, oldFighting, cause, remark)
 	return s.onSomeHeroFightingChange(ctx, pid, oldFighting)
+}
+
+// writeHeroFightingLogs ports HeroLogger.listen(SomeHeroFightingChangeEvent):
+// one row per changed hero in x1_4_log.hero_fighting_log_YYYYMM. Java does not
+// set ownerName, so the column stays NULL.
+func (s *Service) writeHeroFightingLogs(ctx context.Context, pid int64, changed []*store.Hero, oldFighting map[int32]int64, cause int32, remark string) {
+	if s.heroLogs == nil || len(changed) == 0 {
+		return
+	}
+	now := time.Now()
+	logs := make([]store.HeroFightingLog, 0, len(changed))
+	for _, h := range changed {
+		old := oldFighting[h.Identity]
+		logs = append(logs, store.HeroFightingLog{
+			HeroID:        h.ID,
+			OwnerID:       pid,
+			ThingID:       h.Identity,
+			ThingName:     h.Name,
+			Delta:         h.Fighting - old,
+			Curr:          h.Fighting,
+			GameCause:     cause,
+			GameCauseText: gameCauseText(cause),
+			Time:          now,
+			Remark:        remark,
+		})
+	}
+	if err := s.heroLogs.Insert(ctx, logs); err != nil {
+		slog.Error("hero fighting log insert failed", "playerID", pid, "err", err)
+	}
 }
 
 // onSomeHeroFightingChange ports FormationService.listen(SomeHeroFightingChangeEvent):
@@ -548,7 +586,7 @@ func (s *Service) LevelUpHero(ctx context.Context, pid int64, identity int32) (*
 		hero.HisFragment = fresh.HisFragment
 	}
 	hero.Level = level + 1
-	if err := s.calculateAttr(ctx, hero); err != nil {
+	if err := s.calculateAttr(ctx, hero, GameCauseHeroUpLevel); err != nil {
 		return nil, err
 	}
 	// HeroUpLevelEvent: HERO_UP_LEVEL + HERO_REACH_LEVEL
@@ -636,7 +674,7 @@ func (s *Service) AwakenHero(ctx context.Context, pid int64, identity int32, ite
 	}
 	awakenLevel := hero.AwakenLevel
 	hero.AwakenLevel = awakenLevel + 1
-	if err := s.calculateAttr(ctx, hero); err != nil {
+	if err := s.calculateAttr(ctx, hero, GameCauseHeroAwaken); err != nil {
 		return nil, err
 	}
 	// TODO: HeroAwakenEvent 订阅者

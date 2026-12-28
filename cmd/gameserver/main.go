@@ -19,6 +19,7 @@ import (
 	"github.com/YaoQiFeng-96/blyx-go/internal/gateway"
 	"github.com/YaoQiFeng-96/blyx-go/internal/handler"
 	"github.com/YaoQiFeng-96/blyx-go/internal/logx"
+	"github.com/YaoQiFeng-96/blyx-go/internal/schedule"
 	"github.com/YaoQiFeng-96/blyx-go/internal/session"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
 )
@@ -26,6 +27,7 @@ import (
 func main() {
 	cfgPath := flag.String("c", "configs/gameserver.properties", "path to gameserver properties")
 	logLevel := flag.String("log", "info", "log level: debug/info/warn/error")
+	cleanInterval := flag.Duration("clean-interval", 10*time.Minute, "interval of MainlineTimer cleanBattle loop (default 10m)")
 	flag.Parse()
 
 	logx.Init(*logLevel)
@@ -77,6 +79,9 @@ func main() {
 			sess.SendPush(msg)
 		}
 	})
+	svc.SetOnlineChecker(func(playerID int64) bool {
+		return srv.OnlineSession(playerID) != nil
+	})
 	slog.Info("gameserver (go) started",
 		"port", cfg.Port,
 		"serverID", cfg.GameServerID,
@@ -88,9 +93,15 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	// MainlineTimer: initial delay 0 (LoopTask executes immediately), then
+	// fixed delay 10 minutes.
+	sched := schedule.New()
+	sched.AddLoop("MainlineTimer-清理主线战斗", 0, *cleanInterval, svc.CleanBattle)
+	sched.Start(ctx)
 	<-ctx.Done()
 
 	slog.Info("shutting down ...")
+	sched.Wait()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {

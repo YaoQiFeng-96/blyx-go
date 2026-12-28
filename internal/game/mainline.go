@@ -174,10 +174,30 @@ func (s *Service) loadMainlinePlayer(ctx context.Context, playerID int64) (*main
 	for _, id := range parseInt32List(jsonOr(row.FinishTasksJSON, "[]")) {
 		d.finish[id] = true
 	}
+	// PlayerOneToOneResetableService.getEntity: daily reset when now > daily_time
+	if err := s.resetMainlineDailyIfNeeded(ctx, d); err != nil {
+		return nil, err
+	}
 	if err := s.checkFixTask(ctx, d); err != nil {
 		return nil, err
 	}
 	return d, nil
+}
+
+// resetMainlineDailyIfNeeded ports PlayerOneToOneResetableService daily reset +
+// MainlinePlayerService.doDailyReset: daily_time advances to nextDayOTime (next
+// 05:00) and campTime/campAdvNum/killNum/treasureNum are cleared.
+func (s *Service) resetMainlineDailyIfNeeded(ctx context.Context, d *mainlinePlayerData) error {
+	now := time.Now()
+	if !now.After(d.row.DailyTime) {
+		return nil
+	}
+	d.row.DailyTime = nextDayOTime(now)
+	d.row.CampTime = 0
+	d.row.CampAdvNum = 0
+	d.row.KillNum = 0
+	d.row.TreasureNum = 0
+	return s.mainlinePlayers.Update(ctx, d.row)
 }
 
 // checkFixTask ports MainlinePlayerService.checkFixTask: make sure every

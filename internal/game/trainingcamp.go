@@ -178,7 +178,7 @@ func (s *Service) TrainingCampActivate(ctx context.Context, pid int64, campType 
 		return nil, bizerr.New(bizerr.DesignNotFound)
 	}
 	// 刷新属性
-	if err := s.calculateAllHeroAttr(ctx, pid); err != nil {
+	if err := s.calculateAllHeroAttr(ctx, pid, GameCauseCampActivateTalent); err != nil {
 		return nil, err
 	}
 	// 训练营升级事件: TRAININGCAMP_UP_LEVEL + TROOP_NUM

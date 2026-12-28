@@ -534,7 +534,7 @@ func (s *Service) EquipChange(ctx context.Context, pid int64, equipID int64) (*p
 	if err := s.equipWears.Update(ctx, wear); err != nil {
 		return nil, err
 	}
-	if err := s.calculateAllHeroAttr(ctx, pid); err != nil {
+	if err := s.calculateAllHeroAttr(ctx, pid, GameCauseEquipChange); err != nil {
 		return nil, err
 	}
 	// EquipWearChangEvent: WEAR_EQUIP
@@ -718,7 +718,7 @@ func (s *Service) EquipOneClick(ctx context.Context, pid int64) (*pb.EquipOneCli
 	if err := s.equipWears.Update(ctx, wear); err != nil {
 		return nil, err
 	}
-	if err := s.calculateAllHeroAttr(ctx, pid); err != nil {
+	if err := s.calculateAllHeroAttr(ctx, pid, GameCauseEquipChange); err != nil {
 		return nil, err
 	}
 	// EquipWearChangEvent: WEAR_EQUIP

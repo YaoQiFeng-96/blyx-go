@@ -14,6 +14,8 @@ const (
 	GameCauseBagQuickBuy int32 = 500004
 
 	GameCauseHeroOnCreate int32 = 700001
+	GameCauseHeroUpLevel  int32 = 700002
+	GameCauseHeroAwaken   int32 = 700003
 
 	GameCauseCampActivateTalent int32 = 900001
 
@@ -43,6 +45,8 @@ var gameCauseTexts = map[int32]string{
 	GameCauseMainlineHang:         "主线离线挂机",
 	GameCauseBagQuickBuy:          "快捷购买",
 	GameCauseHeroOnCreate:         "创号初始化",
+	GameCauseHeroUpLevel:          "英雄升级",
+	GameCauseHeroAwaken:           "英雄觉醒",
 	GameCauseCampActivateTalent:   "训练营激活天赋",
 	GameCauseHandbookLevelUp:      "图鉴升级",
 	GameCauseHandbookReward:       "图鉴进度奖励",

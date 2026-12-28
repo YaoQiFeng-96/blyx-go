@@ -219,6 +219,45 @@ func (s *Service) setBattleContext(pid int64, bc *battleContext) {
 	s.currBattle[pid] = bc
 }
 
+// CleanBattle ports MainlineBattleProcessor.cleanBattle (run by MainlineTimer
+// every 10 minutes): drop the MAINLINE battle context of offline players whose
+// last_logout_time + 30min is before now.
+func (s *Service) CleanBattle(ctx context.Context) {
+	now := time.Now()
+	s.battleMu.Lock()
+	pids := make([]int64, 0, len(s.battleCtxs))
+	for pid := range s.battleCtxs {
+		pids = append(pids, pid)
+	}
+	s.battleMu.Unlock()
+	for _, pid := range pids {
+		if s.isPlayerOnline(pid) {
+			continue
+		}
+		p, err := s.players.GetByID(ctx, pid)
+		if err != nil {
+			slog.Error("cleanBattle: load player failed", "playerID", pid, "err", err)
+			continue
+		}
+		if p == nil {
+			continue
+		}
+		if !p.LastLogoutTime.Add(30 * time.Minute).Before(now) {
+			continue
+		}
+		s.battleMu.Lock()
+		bc := s.battleCtxs[pid]
+		delete(s.battleCtxs, pid)
+		if cur := s.currBattle[pid]; cur != nil && cur.battleType == BattleTypeMainline {
+			delete(s.currBattle, pid)
+		}
+		s.battleMu.Unlock()
+		if bc != nil {
+			slog.Info("玩家离线后回收战斗上下文", "playerID", pid, "nick", p.Nick)
+		}
+	}
+}
+
 // ---------- battle context operations ----------
 
 func (s *Service) spawnHero(c *battleContext, hero *store.Hero, side int32) *battleSprite {

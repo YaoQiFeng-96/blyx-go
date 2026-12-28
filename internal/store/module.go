@@ -1122,3 +1122,95 @@ func (r *EquipLogRepo) createTable(ctx context.Context, table string) error {
 	) ENGINE=InnoDB AUTO_INCREMENT=400000001 DEFAULT CHARSET=utf8mb4 COMMENT='装备日志表'`)
 	return err
 }
+
+// ---------- hero_fighting_log (x1_4_log.hero_fighting_log_YYYYMM) ----------
+
+// HeroFightingLog mirrors pojo.xiugou.x1.pojo.log.hero.HeroFightingLog
+// (NumberThingLog + hero_id). Java HeroLogger does not set ownerName, so the
+// column is inserted as NULL when OwnerName is empty.
+type HeroFightingLog struct {
+	HeroID        int64
+	OwnerID       int64
+	OwnerName     string
+	ThingID       int32
+	ThingName     string
+	Delta         int64
+	Curr          int64
+	GameCause     int32
+	GameCauseText string
+	Time          time.Time
+	Remark        string
+}
+
+// HeroFightingLogRepo inserts hero_fighting_log_YYYYMM rows into the log
+// database.
+type HeroFightingLogRepo struct {
+	db *sql.DB
+}
+
+func NewHeroFightingLogRepo(db *sql.DB) *HeroFightingLogRepo {
+	if db == nil {
+		return nil
+	}
+	return &HeroFightingLogRepo{db: db}
+}
+
+// Insert writes logs into the monthly table of log.Time (created on demand).
+func (r *HeroFightingLogRepo) Insert(ctx context.Context, logs []HeroFightingLog) error {
+	if r == nil || r.db == nil || len(logs) == 0 {
+		return nil
+	}
+	table := "hero_fighting_log_" + logs[0].Time.Format("200601")
+	if err := r.insertRows(ctx, table, logs); err != nil {
+		if !IsNoSuchTable(err) {
+			return err
+		}
+		if cerr := r.createTable(ctx, table); cerr != nil {
+			return cerr
+		}
+		return r.insertRows(ctx, table, logs)
+	}
+	return nil
+}
+
+func (r *HeroFightingLogRepo) insertRows(ctx context.Context, table string, logs []HeroFightingLog) error {
+	now := time.Now()
+	for i := range logs {
+		l := &logs[i]
+		var ownerName any
+		if l.OwnerName != "" {
+			ownerName = l.OwnerName
+		}
+		_, err := r.db.ExecContext(ctx, `INSERT INTO `+table+`
+			(insert_time, update_time, hero_id, owner_id, owner_name, thing_id, thing_name,
+			 delta, curr, game_cause, game_cause_text, time, remark)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			nullTime(now), nullTime(now), l.HeroID, l.OwnerID, ownerName, l.ThingID, l.ThingName,
+			l.Delta, l.Curr, l.GameCause, l.GameCauseText, nullTime(l.Time), l.Remark)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *HeroFightingLogRepo) createTable(ctx context.Context, table string) error {
+	_, err := r.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS `+table+` (
+		insert_time datetime DEFAULT NULL COMMENT '插入时间',
+		update_time datetime DEFAULT NULL COMMENT '更新时间',
+		hero_id bigint DEFAULT '0' COMMENT '英雄ID',
+		id bigint NOT NULL AUTO_INCREMENT COMMENT '日志ID',
+		owner_id bigint DEFAULT '0' COMMENT '持有者ID',
+		owner_name varchar(255) DEFAULT '' COMMENT '持有者名字',
+		thing_id int DEFAULT '0' COMMENT '物品标识',
+		thing_name varchar(255) DEFAULT '' COMMENT '物品名称',
+		delta bigint DEFAULT '0' COMMENT '变化量',
+		curr bigint DEFAULT '0' COMMENT '变化后的当前量',
+		game_cause int DEFAULT '0' COMMENT '游戏事件',
+		game_cause_text varchar(255) DEFAULT '' COMMENT '游戏事件',
+		time datetime DEFAULT NULL COMMENT '发生时间',
+		remark varchar(255) DEFAULT '' COMMENT '备注信息',
+		PRIMARY KEY (id)
+	) ENGINE=InnoDB AUTO_INCREMENT=400000001 DEFAULT CHARSET=utf8mb4 COMMENT='英雄战力变化日志表'`)
+	return err
+}

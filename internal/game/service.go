@@ -61,6 +61,9 @@ type Service struct {
 	equips          *store.EquipRepo
 	equipWears      *store.EquipWearRepo
 	equipLogs       *store.EquipLogRepo
+	heroLogs        *store.HeroFightingLogRepo
+
+	onlineCheck func(int64) bool // Java PlayerContextManager.isOnline
 
 	fightingSystems []heroFightingSystem
 	defaultHeroes   map[int32]*pb.PbHero
@@ -120,6 +123,7 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		equips:          store.NewEquipRepo(db),
 		equipWears:      store.NewEquipWearRepo(db),
 		equipLogs:       store.NewEquipLogRepo(logDB),
+		heroLogs:        store.NewHeroFightingLogRepo(logDB),
 		battleCtxs:      map[int64]*battleContext{},
 		currBattle:      map[int64]*battleContext{},
 	}
@@ -132,6 +136,17 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 
 // Tables exposes the loaded design tables.
 func (s *Service) Tables() *design.Tables { return s.tables }
+
+// SetOnlineChecker wires the gateway's online-session lookup (Java
+// PlayerContextManager.isOnline).
+func (s *Service) SetOnlineChecker(fn func(int64) bool) { s.onlineCheck = fn }
+
+func (s *Service) isPlayerOnline(pid int64) bool {
+	if s.onlineCheck == nil {
+		return false
+	}
+	return s.onlineCheck(pid)
+}
 
 // reportPlayer pushes a player snapshot to the backstage (Java:
 // PlayerService.addToReport + reportToBackstage).
@@ -503,6 +518,17 @@ func (s *Service) mainServerInfo(ctx context.Context) (*store.ServerInfo, error)
 		return nil, err
 	}
 	return si, nil
+}
+
+// nextDayOTime ports TimeSetting.nextDayOTime: the next game-day reset
+// (05:00). Before 05:00 it returns today's 05:00, otherwise tomorrow's 05:00.
+func nextDayOTime(now time.Time) time.Time {
+	y, m, d := now.Date()
+	five := time.Date(y, m, d, dayResetHour, 0, 0, 0, now.Location())
+	if !now.Before(five) {
+		five = five.AddDate(0, 0, 1)
+	}
+	return five
 }
 
 // openedDay ports ServerInfoService.getOpenedDay + TimeSetting.daysFromTimeToNow.

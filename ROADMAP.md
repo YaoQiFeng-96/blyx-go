@@ -131,8 +131,15 @@
   - `GameCause` 新增 `EVIL_*` 2500001..2500006；`TipsCode` 新增 `EVI_*` 2500001..2500007/2500009/2500010
   - 验收：e2e_evil.sh 126 项通过（创号获得妖傀与属性、升级与碎片不足/满级/未知 ID、套装 12/13 件档位替换与再计算、炼妖排队/一键补位/品质排序、领奖回执与妖录首次插入/碎片累加/背包奖励、加速当前/全部之纯加速卡/混合购买/纯钻石，DETAIL 推送）
   - 备注：原版 `server-csv/1道具表_Item.csv` 缺少妖魂道具 2001101..2001103、妖魂奖励 2002001、加速道具 2006005 的道具行（Java 在同配置下也会 `DesignNotFound`），e2e 使用临时 CSV 副本补齐这些行并固定妖魂奖励做确定性断言
-- 下一步：`HeroLogger` 战力日志（x1_4_log）；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
-- 后续：`bag` 使用道具/快捷购买、`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
+- ✅ 战力日志 / 定时清理 / 主线每日重置 `M3-C8`：
+  - `internal/store`：新增 `HeroFightingLogRepo`（`x1_4_log.hero_fighting_log_YYYYMM`，表不存在自动建表；字段对齐 `NumberThingLog` + `hero_id`，`owner_name` 与 Java `HeroLogger` 一致不赋值写 NULL）
+  - `internal/game/hero.go`：`calculateAttr` / `calculateAllHeroAttr` 透传 `GameCause` 与 `remark`（单体默认 `"by"+identity`、全体默认 `""`）；`afterHerosFightingChange` 推送后写 `HeroFightingLog`（每个变化英雄一行：`delta/curr/thing_id/thing_name/game_cause/game_cause_text/remark/time`），全部调用点补齐 cause（升级 700002、觉醒 700003、训练营 900001、图鉴 3900001/3900003、装备 1200001、妖傀 2500003/ThingAdd cause）
+  - `internal/game/mainline.go`：`loadMainlinePlayer` 对齐 `PlayerOneToOneResetableService.getEntity`，`now > daily_time` 时把 `daily_time` 推进到下一个 05:00（`nextDayOTime`）并清零 `camp_time`/`camp_adv_num`/`kill_num`/`treasure_num`
+  - `internal/schedule`：新增轻量 `Manager.AddLoop`（初始延迟 + 固定间隔，panic recover），`cmd/gameserver` 启动 `MainlineTimer-清理主线战斗`（初始立即执行，间隔 10 分钟，可用 `-clean-interval` 覆盖用于测试）；`Service.CleanBattle` 对齐 `MainlineBattleProcessor.cleanBattle`：跳过在线玩家，离线 `last_logout_time + 30min < now` 时移除主线战斗上下文并清 curr 上下文，日志 `玩家离线后回收战斗上下文`
+  - `cmd/gameserver`：`SetOnlineChecker` 注入网关 `OnlineSession` 判断在线
+  - 验收：e2e_m3d.sh 30 项通过（战力日志升级/训练营/装备三行字段与 cause/remark/owner_name NULL、每日重置跨天清零与同日不变、cleanBattle 在线跳过/离线回收后 400011/近期登出保留、服务端日志干净）
+- 下一步：`bag` 使用道具（随机礼包/自选礼包、`GiftGroup` 表、`AutoUseItemStorer` kind 500）与快捷购买；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
+- 后续：`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
 - 后续：`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
 - 后续：创号补齐各 `PlayerOneToOneService` 关联表行（`training_camp`、`equip_wear` 等）
 
@@ -140,7 +147,7 @@
 按客户端功能面板逐模块移植（achievement/arena/chat/dailyWeekly/dayRecharge/dungeon/evil/firstRecharge/friend/goldenpig/handbook/home/loginsign/mail/mainline/openFunction/privilege/promotion/purgatory/rank/recharge/recruit/shop/task/tower/trainingCamp/treasure/village/vip 等）。
 - 每迁一个模块：handler + service + model + 事件监听 + 定时任务 + 测试。
 - 事件总线：Go 实现轻量 `EventBus`（`internal/eventbus`），对齐 `@Subscribe` 语义。
-- 定时任务：`internal/schedule`（cron/每日 5 点重置、每周重置等，对齐 `ScheduleManager` 与 `TimeSetting`）。
+- 定时任务：复用已有 `internal/schedule`（cron/每日 5 点重置、每周重置等，对齐 `ScheduleManager` 与 `TimeSetting`）。
 
 ### M5 管理后台（backstage）
 - Go 重写 `x1-backstage`（RuoYi 风格）+ `gaming-backstage`（鉴权 `.auth/.do/.gate`、权限、操作日志）
