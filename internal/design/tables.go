@@ -44,6 +44,11 @@ type Tables struct {
 	QuickBuying         *QuickBuyingTable
 	TrainingGeneralCamp *TrainingGeneralCampTable
 	TrainingExpertCamp  *TrainingExpertCampTable
+	HandbookCatalog     *HandbookCatalogTable
+	HandbookIdentity    *HandbookIdentityTable
+	HandbookLevel       *HandbookLevelTable
+	HandbookSuit        *HandbookSuitTable
+	HandbookProcessor   *HandbookProcessorTable
 	Maps                *MapCache
 }
 
@@ -95,6 +100,11 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"QuickBuying", func(t *Tables, raw *Table) { t.QuickBuying = newQuickBuyingTable(raw) }},
 		{"TrainingGeneralCamp", func(t *Tables, raw *Table) { t.TrainingGeneralCamp = newTrainingGeneralCampTable(raw) }},
 		{"TrainingExpertCamp", func(t *Tables, raw *Table) { t.TrainingExpertCamp = newTrainingExpertCampTable(raw) }},
+		{"HandbookCatalog", func(t *Tables, raw *Table) { t.HandbookCatalog = newHandbookCatalogTable(raw) }},
+		{"HandbookIdentity", func(t *Tables, raw *Table) { t.HandbookIdentity = newHandbookIdentityTable(raw) }},
+		{"HandbookLevel", func(t *Tables, raw *Table) { t.HandbookLevel = newHandbookLevelTable(raw) }},
+		{"HandbookSuit", func(t *Tables, raw *Table) { t.HandbookSuit = newHandbookSuitTable(raw) }},
+		{"HandbookProcessor", func(t *Tables, raw *Table) { t.HandbookProcessor = newHandbookProcessorTable(raw) }},
 	}
 	for _, l := range loaders {
 		path, err := FindTableFile(csvPath, l.name)

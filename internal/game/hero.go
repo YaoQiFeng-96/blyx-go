@@ -101,7 +101,7 @@ func (s *Service) initFightingSystems() {
 	s.fightingSystems = []heroFightingSystem{
 		baseFightingSystem{},
 		trainingCampAttrSystem{},             // TrainingCampAttrService（训练营普通/高级属性）
-		stubFightingSystem{scopeHandbook},    // TODO: HandbookFightingService
+		handbookAttrSystem{},                 // HandbookFightingService（图鉴属性/套装）
 		equipAttrSystem{},                    // EquipAttrService
 		stubFightingSystem{scopeEvilCatalog}, // TODO: EvilAttrService
 	}

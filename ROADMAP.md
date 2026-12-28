@@ -115,7 +115,14 @@
   - `GameCause` 新增 `CAMP_ACTIVATE_TALENT(900001)`；`TipsCode` 新增 `COST_IS_EMPTY(900001)`/`LEVEL_NOT_ENOUGH(900002)`
   - 验收：e2e_tc.sh 108 项通过（懒建行、普通/高级逐级激活与消耗、等级不足/消耗不足/满级/非法类型错误码、累计属性与高级非 type1 属性清空对齐 Java、atkRate/hpRate float32 缩放、maxPeoples 重算、TROOP_NUM/TRAININGCAMP_UP_LEVEL 任务事件、10055 功能开启、DETAIL 推送）
   - TODO：训练营 `daily_time` 的每日重置逻辑 Java 已注释（无行为）；无
-- 下一步：`HandbookFightingService`/`EvilAttrService` 属性系统；`HeroLogger` 战力日志（x1_4_log）；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
+- ✅ 图鉴模块 `M3-C6`：
+  - 设计表：`HandbookCatalog`（按 type 分组）、`HandbookIdentity`（catalog/suit 索引）、`HandbookLevel`（quality/upType/level 索引，attrs 为该等级总属性）、`HandbookSuit`、`HandbookProcessor`（首列 `level`，`LoadTable` 兼容）
+  - `internal/store`：`hand_book` 表读写（`book_details` JSON map / `suits` JSON 数组与原 Java 格式一致，`pid+identity` 唯一键）
+  - `internal/game/handbook.go`：`getHandbookEntities` 按图鉴类型懒建行；`HandbookFightingService`（元素当前等级属性 + 已激活套装属性并入团队属性，已接入 `heroFightingSystems` 替换占位）；`HandbookLevelUp`（英雄图鉴 upType1 校验英雄等级、upType2/怪物图鉴消耗元素道具；类型 3/4 Java TODO 无操作）、`HandbookTakeReward`（总览进度奖励，`ThingAdd` NORMAL 推送；超出奖励表时按 Java `getOrThrow` 返回 DesignNotFound）、`HandbookIdentityReward`（领取元素奖励并累加总览积分）、`HandbookSuitActive`（校验套装全部元素已激活后记录并重算属性）
+  - Handler：`HandbookLevelUpRequest(3900002)`、`HandbookTakeRewardRequest(3900003)`、`HandbookIdentityRewardRequest(3900004)`、`HandbookSuitActiveRequest(3900005)`；DETAIL 推送 `HandbookInfoResponse(3900001)`
+  - `GameCause` 新增 `HANDBOOK_LEVEL_UP(3900001)`/`HANDBOOK_REWARD(3900002)`/`HANDBOOK_SUIT(3900003)`；`TipsCode` 新增 `ERROR_PARAM(200013)` 与 `HANDBOOK_*` 3900001..3900009
+  - 验收：e2e_hb.sh 91 项通过（懒建三行、英雄/怪物图鉴升级与消耗、等级不足/英雄未拥有/元素不属于图鉴/满级/道具不足/参数错误、元素奖励与重复领取/未升级、总览积分奖励与钻石发放、套装未满足/激活/重复激活、图鉴属性与套装属性精确面板增量、DETAIL 推送、JSON 落库格式）
+- 下一步：`EvilAttrService` 属性系统；`HeroLogger` 战力日志（x1_4_log）；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
 - 后续：`bag` 使用道具/快捷购买、`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
 - 后续：`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
 - 后续：创号补齐各 `PlayerOneToOneService` 关联表行（`training_camp`、`equip_wear` 等）

@@ -674,6 +674,99 @@ func (r *TrainingCampRepo) ExpertLevel(ctx context.Context, pid int64) (int32, e
 	return tc.ExpertLevel, nil
 }
 
+// ---------- hand_book ----------
+
+// HandBook mirrors the `hand_book` table (Java module.handbook.model.Handbook).
+// BookDetailsJSON is the JSON map "<elementId>":{identity,level,rewardLv};
+// SuitsJSON is a JSON int array of activated suit ids.
+type HandBook struct {
+	ID              int64
+	Pid             int64
+	Identity        int32
+	Name            string
+	Point           int32
+	BookDetailsJSON string
+	RewardLv        int32
+	SuitsJSON       string
+}
+
+// HandBookRepo provides CRUD for hand_book rows (OneToManyService).
+type HandBookRepo struct{ db *sql.DB }
+
+func NewHandBookRepo(db *sql.DB) *HandBookRepo { return &HandBookRepo{db: db} }
+
+const handBookColumns = "id, pid, COALESCE(identity,0), COALESCE(name,''), COALESCE(point,0), COALESCE(book_details,'{}'), COALESCE(reward_lv,0), COALESCE(suits,'[]')"
+
+func scanHandBook(sc rowScanner) (*HandBook, error) {
+	b := &HandBook{}
+	if err := sc.Scan(&b.ID, &b.Pid, &b.Identity, &b.Name, &b.Point, &b.BookDetailsJSON, &b.RewardLv, &b.SuitsJSON); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// GetByPidAndIdentity returns the book of (pid, identity) or (nil, nil)
+// (Java repository().getByKeys(playerId, identity)).
+func (r *HandBookRepo) GetByPidAndIdentity(ctx context.Context, pid int64, identity int32) (*HandBook, error) {
+	b, err := scanHandBook(r.db.QueryRowContext(ctx, "SELECT "+handBookColumns+" FROM hand_book WHERE pid = ? AND identity = ? LIMIT 1", pid, identity))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// ListByPid returns all books of a player ordered by id (Java getEntities).
+func (r *HandBookRepo) ListByPid(ctx context.Context, pid int64) ([]*HandBook, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+handBookColumns+" FROM hand_book WHERE pid = ? ORDER BY id", pid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*HandBook
+	for rows.Next() {
+		b, err := scanHandBook(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+// Insert inserts a hand_book row and fills ID.
+func (r *HandBookRepo) Insert(ctx context.Context, b *HandBook) error {
+	now := time.Now()
+	if b.BookDetailsJSON == "" {
+		b.BookDetailsJSON = "{}"
+	}
+	if b.SuitsJSON == "" {
+		b.SuitsJSON = "[]"
+	}
+	res, err := r.db.ExecContext(ctx,
+		"INSERT INTO hand_book (insert_time, update_time, pid, identity, name, point, book_details, reward_lv, suits) VALUES (?,?,?,?,?,?,?,?,?)",
+		nullTime(now), nullTime(now), b.Pid, b.Identity, b.Name, b.Point, b.BookDetailsJSON, b.RewardLv, b.SuitsJSON)
+	if err != nil {
+		return err
+	}
+	id, err := res.LastInsertId()
+	if err == nil {
+		b.ID = id
+	}
+	return nil
+}
+
+// Update persists the mutable columns of a hand_book row (Java @Column
+// readonly on pid/identity/name; keyed by id).
+func (r *HandBookRepo) Update(ctx context.Context, b *HandBook) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE hand_book SET update_time=?, point=?, book_details=?, reward_lv=?, suits=? WHERE id=?",
+		nullTime(time.Now()), b.Point, b.BookDetailsJSON, b.RewardLv, b.SuitsJSON, b.ID)
+	return err
+}
+
 // ---------- equip ----------
 
 // Equip mirrors the `equip` table (Java module.equip.model.Equip). SubAttrsJSON

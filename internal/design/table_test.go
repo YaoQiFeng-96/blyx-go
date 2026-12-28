@@ -266,6 +266,49 @@ func TestLoadTables(t *testing.T) {
 			"\"2\",\"13\",\"1\",\"500\",\"206\",\"2000001#2\"\n"+
 			"\"3\",\"16\",\"1\",\"500\",\"205\",\"2000001#2\"\n"+
 			"\"4\",\"20\",\"3\",\"1\",\"0\",\"2000001#5\"\n")
+	writeCSV(t, dir, "T图鉴层级表_HandbookCatalog.csv",
+		"\"#name HandbookCatalog\",\"#unique id\",\"#collector type\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"type\",\"group\",\"groupName\",\"subtype\",\"quality\"\n"+
+			"\"int\",\"int\",\"int\",\"lang\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"S\",\"*\",\"*\"\n"+
+			"\"序号\",\"图鉴类型\",\"分组\",\"组名\",\"子类\",\"品质\"\n"+
+			"\"0\",\"0\",\"0\",\"总览，不要删了\",\"0\",\"0\"\n"+
+			"\"111\",\"1\",\"1\",\"人族\",\"1\",\"5\"\n"+
+			"\"211\",\"2\",\"1\",\"人界\",\"1\",\"1\"\n")
+	writeCSV(t, dir, "T图鉴列表配置表_HandbookIdentity.csv",
+		"\"#name HandbookIdentity\",\"#unique id\",\"#collector catalog\",\"#collector suit\",\"\",\"\"\n"+
+			"\"id\",\"quality\",\"upType\",\"catalog\",\"suit\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"图鉴ID\",\"图鉴品质\",\"升级方式\",\"归属层级\",\"套装ID\"\n"+
+			"\"1040001\",\"5\",\"1\",\"111\",\"111\"\n"+
+			"\"1040004\",\"5\",\"1\",\"111\",\"111\"\n"+
+			"\"2005001\",\"1\",\"2\",\"211\",\"211\"\n")
+	writeCSV(t, dir, "T图鉴等级表_HandbookLevel.csv",
+		"\"#name HandbookLevel\",\"#unique id\",\"#index quality upType level\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"quality\",\"upType\",\"level\",\"needLevel\",\"needCost\",\"point\",\"attrs\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"attr[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"图鉴品质\",\"提升方式\",\"图鉴等级\",\"需要等级\",\"消耗道具数量\",\"增长积分\",\"提升属性\"\n"+
+			"\"1101\",\"1\",\"1\",\"1\",\"1\",\"0\",\"1\",\"202#25|203#4\"\n"+
+			"\"2101\",\"1\",\"2\",\"1\",\"0\",\"1\",\"1\",\"202#13|203#2\"\n"+
+			"\"1501\",\"5\",\"1\",\"1\",\"1\",\"0\",\"5\",\"202#76|203#12\"\n")
+	writeCSV(t, dir, "T图鉴套装属性表_HandbookSuit.csv",
+		"\"#name HandbookSuit\",\"#unique id\",\"\"\n"+
+			"\"id\",\"attrs\",\"describe\"\n"+
+			"\"int\",\"attr[]\",\"string\"\n"+
+			"\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"加成属性\",\"备注\"\n"+
+			"\"111\",\"211#1000\",\"暴击+10%\"\n"+
+			"\"114\",\"209#300\",\"命中+3%\"\n")
+	writeCSV(t, dir, "T图鉴收集进度奖励表_HandbookProcessor.csv",
+		"\"#name HandbookProcessor\",\"#unique level\",\"\"\n"+
+			"\"level\",\"needPoint\",\"rewards\"\n"+
+			"\"int\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\"\n"+
+			"\"等级\",\"所需积分\",\"奖励\"\n"+
+			"\"1\",\"20\",\"2#25\"\n"+
+			"\"2\",\"50\",\"2#25\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -490,6 +533,45 @@ func TestLoadTables(t *testing.T) {
 	}
 	if te4 := tb.TrainingExpertCamp.Get(4); te4 == nil || te4.HasLevelAttr {
 		t.Fatalf("training expert camp 4 = %+v", te4)
+	}
+	if types := tb.HandbookCatalog.Types(); len(types) != 3 || types[0] != 0 || types[1] != 1 || types[2] != 2 {
+		t.Fatalf("handbook catalog types = %v", types)
+	}
+	if hc := tb.HandbookCatalog.Get(111); hc == nil || hc.Type != 1 || hc.GroupName != "人族" || hc.Quality != 5 {
+		t.Fatalf("handbook catalog 111 = %+v", hc)
+	}
+	if first := tb.HandbookCatalog.GetInTypeCollector(1); len(first) != 1 || first[0].ID != 111 {
+		t.Fatalf("handbook catalog type 1 = %+v", first)
+	}
+	if hi := tb.HandbookIdentity.Get(1040001); hi == nil || hi.Quality != 5 || hi.UpType != 1 || hi.Catalog != 111 || hi.Suit != 111 {
+		t.Fatalf("handbook identity 1040001 = %+v", hi)
+	}
+	if list := tb.HandbookIdentity.FindInCatalogCollector(111); len(list) != 2 || list[1].ID != 1040004 {
+		t.Fatalf("handbook catalog collector = %+v", list)
+	}
+	if list := tb.HandbookIdentity.FindInSuitCollector(211); len(list) != 1 || list[0].ID != 2005001 {
+		t.Fatalf("handbook suit collector = %+v", list)
+	}
+	if tb.HandbookIdentity.FindInSuitCollector(999) != nil {
+		t.Fatal("unexpected handbook suit 999")
+	}
+	if hl := tb.HandbookLevel.Find(1, 2, 1); hl == nil || hl.NeedCost != 1 || hl.Point != 1 || len(hl.Attrs) != 2 || hl.Attrs[1].Key != 203 || hl.Attrs[1].Value != 2 {
+		t.Fatalf("handbook level 1/2/1 = %+v", hl)
+	}
+	if hl := tb.HandbookLevel.Find(5, 1, 1); hl == nil || hl.NeedLevel != 1 || hl.Point != 5 {
+		t.Fatalf("handbook level 5/1/1 = %+v", hl)
+	}
+	if tb.HandbookLevel.Find(1, 2, 2) != nil {
+		t.Fatal("unexpected handbook level 1/2/2")
+	}
+	if hs := tb.HandbookSuit.Get(111); hs == nil || len(hs.Attrs) != 1 || hs.Attrs[0].Key != 211 || hs.Attrs[0].Value != 1000 || hs.Describe != "暴击+10%" {
+		t.Fatalf("handbook suit 111 = %+v", hs)
+	}
+	if hp := tb.HandbookProcessor.Get(1); hp == nil || hp.NeedPoint != 20 || len(hp.Rewards) != 1 || hp.Rewards[0].Item != 2 || hp.Rewards[0].Num != 25 {
+		t.Fatalf("handbook processor 1 = %+v", hp)
+	}
+	if tb.HandbookProcessor.Get(3) != nil {
+		t.Fatal("unexpected handbook processor 3")
 	}
 }
 

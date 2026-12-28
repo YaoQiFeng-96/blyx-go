@@ -14,6 +14,7 @@ const (
 	OpenIDNotEmpty         int32 = 200004
 	StringEmpty            int32 = 200008
 	OpenIDForbid           int32 = 200012
+	ErrorParam             int32 = 200013
 	PlayerNameHasSensitive int32 = 200014
 	RepeatedNick           int32 = 200015
 	GoldLack               int32 = 200006
@@ -57,6 +58,16 @@ const (
 
 	CostIsEmpty    int32 = 900001
 	LevelNotEnough int32 = 900002
+
+	HandbookNoElement      int32 = 3900001
+	HandbookMaxLv          int32 = 3900002
+	HandbookLevelUpUnreach int32 = 3900003
+	HandbookMaxProcessor   int32 = 3900004
+	HandbookPointLack      int32 = 3900005
+	HandbookRewardLimit    int32 = 3900006
+	HandbookRewardTook     int32 = 3900007
+	HandbookSuitActived    int32 = 3900008
+	HandbookSuitLack       int32 = 3900009
 
 	Camping                 int32 = 400001
 	NotCamping              int32 = 400002
@@ -110,6 +121,7 @@ var texts = map[int32]string{
 	OpenIDNotEmpty:                 "账户ID不能为空",
 	StringEmpty:                    "字符串为空",
 	OpenIDForbid:                   "玩家账号被封禁",
+	ErrorParam:                     "参数%s错误",
 	PlayerNameHasSensitive:         "将修改的名字中含有敏感词",
 	RepeatedNick:                   "该昵称已被占用",
 	GoldLack:                       "金币不足",
@@ -148,6 +160,15 @@ var texts = map[int32]string{
 	EquipLimit:                     "装备背包无法容纳奖励中的所有装备，请清理装备背包",
 	CostIsEmpty:                    "激活天赋消耗出错",
 	LevelNotEnough:                 "玩家等级不足",
+	HandbookNoElement:              "该图鉴元素不在该图鉴下",
+	HandbookMaxLv:                  "该图鉴已经满级",
+	HandbookLevelUpUnreach:         "还没有达到提升该图鉴的要求",
+	HandbookMaxProcessor:           "没有更多的进度积分奖励可以领取了",
+	HandbookPointLack:              "还没有达到领取该奖励的积分要求",
+	HandbookRewardLimit:            "还没有达到领取该奖励的条件",
+	HandbookRewardTook:             "该图鉴奖励已经领取",
+	HandbookSuitActived:            "该图鉴套装已经激活",
+	HandbookSuitLack:               "还没有达到激活该套装的条件",
 	Camping:                        "当前已经在露营中",
 	NotCamping:                     "当前不在露营中",
 	MainlineNoTheScene:             "主线场景未定义该地图%s",

@@ -17,6 +17,10 @@ const (
 
 	GameCauseCampActivateTalent int32 = 900001
 
+	GameCauseHandbookLevelUp int32 = 3900001
+	GameCauseHandbookReward  int32 = 3900002
+	GameCauseHandbookSuit    int32 = 3900003
+
 	GameCauseEquipChange   int32 = 1200001
 	GameCauseEquipSalvage  int32 = 1200002
 	GameCauseEquipBagLimit int32 = 1200003
@@ -33,6 +37,9 @@ var gameCauseTexts = map[int32]string{
 	GameCauseBagQuickBuy:        "快捷购买",
 	GameCauseHeroOnCreate:       "创号初始化",
 	GameCauseCampActivateTalent: "训练营激活天赋",
+	GameCauseHandbookLevelUp:    "图鉴升级",
+	GameCauseHandbookReward:     "图鉴进度奖励",
+	GameCauseHandbookSuit:       "图鉴套装激活",
 	GameCauseEquipChange:        "装备变更",
 	GameCauseEquipSalvage:       "装备分解",
 	GameCauseEquipBagLimit:      "装备背包超限",

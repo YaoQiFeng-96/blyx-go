@@ -249,4 +249,26 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.TrainingCampActivateTalentRequest)
 		return svc.TrainingCampActivate(context.Background(), ctx.Sess.PlayerID(), req.GetType())
 	})
+
+	// ---------- HandbookHandler ----------
+
+	// levelUp (3900002)
+	r.Register(&pb.HandbookLevelUpRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.HandbookLevelUpRequest)
+		return svc.HandbookLevelUp(context.Background(), ctx.Sess.PlayerID(), req.GetBookIdentity(), req.GetEleIdentity())
+	})
+	// takeReward (3900003)
+	r.Register(&pb.HandbookTakeRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.HandbookTakeReward(context.Background(), ctx.Sess.PlayerID())
+	})
+	// identityReward (3900004)
+	r.Register(&pb.HandbookIdentityRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.HandbookIdentityRewardRequest)
+		return svc.HandbookIdentityReward(context.Background(), ctx.Sess.PlayerID(), req.GetBookIdentity(), req.GetEleIdentity())
+	})
+	// activeSuit (3900005)
+	r.Register(&pb.HandbookSuitActiveRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.HandbookSuitActiveRequest)
+		return svc.HandbookSuitActive(context.Background(), ctx.Sess.PlayerID(), req.GetSuitId())
+	})
 }

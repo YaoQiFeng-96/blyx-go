@@ -55,6 +55,7 @@ type Service struct {
 	bags            *store.BagRepo
 	resources       *store.ResourceRepo
 	trainingCamp    *store.TrainingCampRepo
+	handBooks       *store.HandBookRepo
 	equips          *store.EquipRepo
 	equipWears      *store.EquipWearRepo
 	equipLogs       *store.EquipLogRepo
@@ -111,6 +112,7 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		bags:            store.NewBagRepo(db),
 		resources:       store.NewResourceRepo(db),
 		trainingCamp:    store.NewTrainingCampRepo(db),
+		handBooks:       store.NewHandBookRepo(db),
 		equips:          store.NewEquipRepo(db),
 		equipWears:      store.NewEquipWearRepo(db),
 		equipLogs:       store.NewEquipLogRepo(logDB),

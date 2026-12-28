@@ -81,6 +81,18 @@ func main() {
 			tag, e.GetId(), e.GetIdentity(), e.GetLock(), e.GetWear(), e.GetAppraise(), e.GetScore(),
 			len(e.GetSubAttrs()), strings.Join(subs, ","))
 	}
+	printHandbooks := func(tag string, list []*pb.PbHandbook) {
+		books := make([]string, 0, len(list))
+		for _, b := range list {
+			ds := make([]string, 0, len(b.GetDetails()))
+			for _, d := range b.GetDetails() {
+				ds = append(ds, fmt.Sprintf("%d:%d:%d", d.GetIdentity(), d.GetLevel(), d.GetRewardLv()))
+			}
+			books = append(books, fmt.Sprintf("{identity=%d point=%d rewardLv=%d details=[%s] suits=%v}",
+				b.GetIdentity(), b.GetPoint(), b.GetRewardLv(), strings.Join(ds, ","), b.GetSuits()))
+		}
+		fmt.Printf("   %s: handbooks=%d [%s]\n", tag, len(list), strings.Join(books, ","))
+	}
 	send := func(m proto.Message) {
 		pid, ok := pbmap.ProtoID(m)
 		if !ok {
@@ -549,6 +561,32 @@ func main() {
 				fmt.Printf("   TrainingCampActivateTalentResponse: trainLevel=%d expertTrainLevel=%d maxPeoples=%d\n",
 					r.GetTrainLevel(), r.GetExpertTrainLevel(), r.GetMaxPeoples())
 			}
+		case 3900001:
+			r := &pb.HandbookInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				printHandbooks("HandbookInfoResponse", r.GetHandbooks())
+			}
+		case 3900002:
+			r := &pb.HandbookLevelUpResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				printHandbooks("HandbookLevelUpResponse", r.GetHandbooks())
+			}
+		case 3900003:
+			r := &pb.HandbookTakeRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   HandbookTakeRewardResponse: bookIdentity=%d rewardLv=%d\n", r.GetBookIdentity(), r.GetRewardLv())
+			}
+		case 3900004:
+			r := &pb.HandbookIdentityRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   HandbookIdentityRewardResponse: bookIdentity=%d eleIdentity=%d rewardLv=%d point=%d\n",
+					r.GetBookIdentity(), r.GetEleIdentity(), r.GetRewardLv(), r.GetPoint())
+			}
+		case 3900005:
+			r := &pb.HandbookSuitActiveResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   HandbookSuitActiveResponse: suitId=%d\n", r.GetSuitId())
+			}
 		}
 		return true
 	}
@@ -824,6 +862,18 @@ func main() {
 			case "camp": // camp:<type> 1普通 2高级
 				req = &pb.TrainingCampActivateTalentRequest{Type: int32(atoi(1))}
 				stop = 900002
+			case "hblevel": // hblevel:<book>:<ele>
+				req = &pb.HandbookLevelUpRequest{BookIdentity: int32(atoi(1)), EleIdentity: int32(atoi(2))}
+				stop = 3900002
+			case "hbreward":
+				req = &pb.HandbookTakeRewardRequest{}
+				stop = 3900003
+			case "hbelew": // hbelew:<book>:<ele>
+				req = &pb.HandbookIdentityRewardRequest{BookIdentity: int32(atoi(1)), EleIdentity: int32(atoi(2))}
+				stop = 3900004
+			case "hbsuit": // hbsuit:<suit>
+				req = &pb.HandbookSuitActiveRequest{SuitId: int32(atoi(1))}
+				stop = 3900005
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue
