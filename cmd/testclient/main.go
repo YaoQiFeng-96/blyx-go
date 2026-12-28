@@ -822,6 +822,30 @@ func main() {
 				fmt.Printf("   ChatToMessage: channel=%d targetId=%d data={id=%d speakerId=%d nick=%q head=%q sex=%d content=%q vip=%d level=%d time=%d}\n",
 					r.GetChannel(), r.GetTargetId(), d.GetId(), d.GetSpeakerId(), d.GetSpeakerNick(), d.GetHead(), d.GetSex(), d.GetContent(), d.GetVipLevel(), d.GetLevel(), d.GetTime())
 			}
+		case 2400001:
+			r := &pb.ExchangeShopInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				shops := make([]string, 0, len(r.GetShops()))
+				for _, s := range r.GetShops() {
+					ps := make([]string, 0, len(s.GetProducts()))
+					for _, p := range s.GetProducts() {
+						ps = append(ps, fmt.Sprintf("{id=%d bought=%d free=%d adv=%d}", p.GetProductId(), p.GetBoughtNum(), p.GetFreeNum(), p.GetAdvNum()))
+					}
+					shops = append(shops, fmt.Sprintf("{shopId=%d round=%d resetTime=%d products=[%s]}", s.GetShopId(), s.GetRound(), s.GetResetTime(), strings.Join(ps, ",")))
+				}
+				fmt.Printf("   ExchangeShopInfoResponse: openDay=%d shops=[%s]\n", r.GetOpenDay(), strings.Join(shops, ","))
+			}
+		case 2400002:
+			r := &pb.ExchangeShopExchangeResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				things := make([]string, 0, len(r.GetReceipt().GetThings()))
+				for _, t := range r.GetReceipt().GetThings() {
+					things = append(things, fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum()))
+				}
+				p := r.GetProduct()
+				fmt.Printf("   ExchangeShopExchangeResponse: shopId=%d exchangeNum=%d product={id=%d bought=%d free=%d adv=%d} receipt=[%s]\n",
+					r.GetShopId(), r.GetExchangeNum(), p.GetProductId(), p.GetBoughtNum(), p.GetFreeNum(), p.GetAdvNum(), strings.Join(things, ","))
+			}
 		}
 		return true
 	}
@@ -1176,6 +1200,9 @@ func main() {
 			case "chatto": // chatto:<channel>:<content>
 				req = &pb.ChatToRequest{Channel: int32(atoi(1)), Content: arg(2)}
 				stop = 3600002
+			case "exshop": // exshop:<shopId>:<productId>:<num>
+				req = &pb.ExchangeShopExchangeRequest{ShopId: int32(atoi(1)), ProductId: int32(atoi(2)), ExchangeNum: int32(atoi(3))}
+				stop = 2400002
 			case "recv": // recv:<ms>: print pushes arriving during the window
 				end := time.Now().Add(time.Duration(atoi(1)) * time.Millisecond)
 				for {

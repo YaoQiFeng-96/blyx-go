@@ -308,8 +308,9 @@ func (s *Service) onPlayerCreate(ctx context.Context, playerID int64) error {
 // AchievementTask (all tasks unstarted). Rows of unmigrated modules
 // (arena_player, day_recharge, dungeon, first_recharge, golden_pig,
 // privilege_normal, p7_qi_ri_mu_biao, purgatory, rank_player, recharge_player,
-// recruit, shop_player, tower, village, ...) are created when those modules are
-// migrated.
+// recruit, tower, village, ...) are created when those modules are migrated.
+// shop_player is a one-to-many (pid, shop_id) table created lazily by the
+// ExchangeShop DETAIL push / exchange, not here.
 func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) error {
 	if _, err := s.getPlayerDetailEntity(ctx, playerID); err != nil {
 		return err

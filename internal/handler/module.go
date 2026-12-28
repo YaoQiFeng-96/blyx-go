@@ -405,4 +405,12 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.ChatToRequest)
 		return svc.ChatSend(context.Background(), ctx.Sess.PlayerID(), req.GetChannel(), req.GetTargetId(), req.GetContent())
 	})
+
+	// ---------- ShopHandler (ExchangeShop) ----------
+
+	// exchange (2400002)
+	r.Register(&pb.ExchangeShopExchangeRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ExchangeShopExchangeRequest)
+		return svc.ExchangeShopExchange(context.Background(), ctx.Sess.PlayerID(), req.GetShopId(), req.GetProductId(), req.GetExchangeNum())
+	})
 }

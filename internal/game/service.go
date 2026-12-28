@@ -79,6 +79,9 @@ type Service struct {
 	weeklyTasks     *store.WeeklyTaskRepo
 	achievements    *store.AchievementRepo
 	chatWorlds      *store.ChatWorldRepo
+	shopPlayers     *store.ShopPlayerRepo
+	shopSystems     *store.ShopSystemRepo
+	shopConds       *store.ShopConditionRepo
 
 	chat        chatState
 	sensitive   *sensitiveMatcher
@@ -162,6 +165,9 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		weeklyTasks:     store.NewWeeklyTaskRepo(db),
 		achievements:    store.NewAchievementRepo(db),
 		chatWorlds:      store.NewChatWorldRepo(db),
+		shopPlayers:     store.NewShopPlayerRepo(db),
+		shopSystems:     store.NewShopSystemRepo(db),
+		shopConds:       store.NewShopConditionRepo(db),
 		chat:            chatState{cds: map[int64]map[int32]int64{}},
 		events:          eventbus.New(),
 		battleCtxs:      map[int64]*battleContext{},

@@ -154,6 +154,17 @@ const (
 	AchievementTaskUnDone     int32 = 3700002
 	AchievementPointNoMore    int32 = 3700003
 	AchievementPointLack      int32 = 3700004
+
+	FairyPearlLack             int32 = 2400001
+	EquipMaterialsLack         int32 = 2400002
+	ExchangePointsLack         int32 = 2400003
+	PurgatoryPointsLack        int32 = 2400004
+	ExchangeAchieveLimit       int32 = 2400005
+	ExchangeShopIdWrong        int32 = 2400006
+	ExchangeProductIdWrong     int32 = 2400007
+	ExchangeProductCannotBuy   int32 = 2400008
+	ExchangeConditionIncorrect int32 = 2400009
+	ExchangeNotRightRound      int32 = 2400010
 )
 
 var texts = map[int32]string{
@@ -289,6 +300,16 @@ var texts = map[int32]string{
 	AchievementTaskUnDone:          "该成就还没有达成",
 	AchievementPointNoMore:         "已经没有更多的成就点数奖励",
 	AchievementPointLack:           "还没有达到领取该奖励的成就点数",
+	FairyPearlLack:                 "成仙珠不足",
+	EquipMaterialsLack:             "装备积分不足",
+	ExchangePointsLack:             "兑换积分不足",
+	PurgatoryPointsLack:            "炼狱积分不足",
+	ExchangeAchieveLimit:           "兑换数量达到上限",
+	ExchangeShopIdWrong:            "商店ID不正确%s",
+	ExchangeProductIdWrong:         "商品ID不正确%s",
+	ExchangeProductCannotBuy:       "商品不可购买",
+	ExchangeConditionIncorrect:     "条件不达标",
+	ExchangeNotRightRound:          "商定期数不匹配",
 }
 
 // Error is a business error with a tips code and params.

@@ -467,6 +467,24 @@ func TestLoadTables(t *testing.T) {
 			"\"奖励ID\",\"需要点数\",\"奖励\"\n"+
 			"\"1\",\"100\",\"2#250\"\n"+
 			"\"2\",\"150\",\"2#250\"\n")
+	writeCSV(t, dir, "S商店类型_ShopType.csv",
+		"\"#name ShopType\",\"#unique shopId\",\"#collector shopType\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"shopId\",\"shopName\",\"resetType\",\"shopType\"\n"+
+			"\"int\",\"lang\",\"int\",\"int\"\n"+
+			"\"*\",\"S\",\"*\",\"*\"\n"+
+			"\"商店ID\",\"商店名称\",\"重置类型\",\"商店类型\"\n"+
+			"\"10001\",\"神像商店\",\"5\",\"1\"\n"+
+			"\"10010\",\"仙玉商店\",\"1\",\"2\"\n")
+	writeCSV(t, dir, "D兑换商店_ExchangeShop.csv",
+		"\"#name ExchangeShop\",\"#unique id\",\"#index shopId round productId \",\"#collector shopId round\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"shopId\",\"round\",\"productId\",\"product\",\"condition\",\"limitType\",\"limit\",\"cost\",\"freeTimes\",\"advertising\",\"closeDay\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"reward\",\"keyv\",\"int\",\"int\",\"cost\",\"int\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"商店ID\",\"期数\",\"商品ID\",\"商品内容\",\"开启条件\",\"限购类型\",\"最大兑换次数\",\"兑换消耗\",\"免费次数\",\"广告次数\",\"开服x天消失\"\n"+
+			"\"1\",\"10001\",\"1\",\"1\",\"1040001#20\",\"0#0\",\"0\",\"1\",\"8#3000\",\"0\",\"0\",\"0\"\n"+
+			"\"2\",\"10001\",\"2\",\"1\",\"1#100\",\"5#10\",\"0\",\"0\",\"10#50\",\"1\",\"1\",\"7\"\n"+
+			"\"3\",\"10010\",\"1\",\"1\",\"2#10\",\"\",\"0\",\"2\",\"1#0\",\"1\",\"0\",\"0\"\n"+
+			"\"4\",\"10010\",\"1\",\"2\",\"5#50\",\"2#20\",\"0\",\"2\",\"1#100\",\"0\",\"0\",\"0\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -962,6 +980,44 @@ func TestLoadTables(t *testing.T) {
 	}
 	if tb.AchievementPoints.Get(3) != nil || len(tb.AchievementPoints.All()) != 2 {
 		t.Fatalf("achievement points table = %+v", tb.AchievementPoints.All())
+	}
+	st := tb.ShopType.Get(10001)
+	if st == nil || st.ShopName != "神像商店" || st.ResetType != 5 || st.ShopType != 1 {
+		t.Fatalf("shop type 10001 = %+v", st)
+	}
+	if tb.ShopType.Get(99999) != nil || len(tb.ShopType.All()) != 2 {
+		t.Fatalf("shop type table = %+v", tb.ShopType.All())
+	}
+	es := tb.ExchangeShop.FindInShopIdRoundProductId(10001, 1, 1)
+	if es == nil || es.ID != 1 || es.Product.Item != 1040001 || es.Product.Num != 20 ||
+		es.Condition.Key != 0 || es.Condition.Value != 0 || es.Limit != 1 ||
+		es.Cost.Item != 8 || es.Cost.Num != 3000 {
+		t.Fatalf("exchange shop 10001/1/1 = %+v", es)
+	}
+	es2 := tb.ExchangeShop.FindInShopIdRoundProductId(10001, 2, 1)
+	if es2 == nil || es2.Condition.Key != 5 || es2.Condition.Value != 10 || es2.Limit != 0 ||
+		es2.Cost.Item != 10 || es2.Cost.Num != 50 || es2.FreeTimes != 1 || es2.Advertising != 1 || es2.CloseDay != 7 {
+		t.Fatalf("exchange shop 10001/2/1 = %+v", es2)
+	}
+	// Empty condition cell -> default Keyv{0,0}; empty/zero cost num stays 0.
+	es3 := tb.ExchangeShop.FindInShopIdRoundProductId(10010, 1, 1)
+	if es3 == nil || es3.Condition.Key != 0 || es3.Cost.Num != 0 || es3.FreeTimes != 1 {
+		t.Fatalf("exchange shop 10010/1/1 = %+v", es3)
+	}
+	if es3 := tb.ExchangeShop.FindInShopIdRoundProductId(10010, 1, 2); es3 == nil || es3.Condition.Key != 2 || es3.Condition.Value != 20 {
+		t.Fatalf("exchange shop 10010/1/2 = %+v", es3)
+	}
+	if tb.ExchangeShop.FindInShopIdRoundProductId(10001, 3, 1) != nil {
+		t.Fatal("unexpected exchange shop 10001/3/1")
+	}
+	if cols := tb.ExchangeShop.FindInShopIdRoundCollector(10001, 1); len(cols) != 1 || cols[0].ID != 1 {
+		t.Fatalf("exchange shop collector 10001/1 = %+v", cols)
+	}
+	if cols := tb.ExchangeShop.FindInShopIdRoundCollector(10001, 9); cols != nil {
+		t.Fatalf("exchange shop collector 10001/9 = %+v", cols)
+	}
+	if len(tb.ExchangeShop.All()) != 4 {
+		t.Fatalf("exchange shop table rows = %d", len(tb.ExchangeShop.All()))
 	}
 }
 

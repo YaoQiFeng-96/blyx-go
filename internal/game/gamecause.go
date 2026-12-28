@@ -22,6 +22,8 @@ const (
 
 	GameCauseGiftCodeUse int32 = 210001
 
+	GameCauseExchangeProduct int32 = 2400001
+
 	GameCauseLoginsignLogin int32 = 3300001
 	GameCauseLoginsignSign  int32 = 3300002
 
@@ -70,6 +72,7 @@ var gameCauseTexts = map[int32]string{
 	GameCauseHeroUpLevel:                "英雄升级",
 	GameCauseHeroAwaken:                 "英雄觉醒",
 	GameCauseGiftCodeUse:                "使用兑换码",
+	GameCauseExchangeProduct:            "兑换商品",
 	GameCauseLoginsignLogin:             "登录奖励",
 	GameCauseLoginsignSign:              "签到奖励",
 	GameCauseVipBuyLevelGift:            "购买vip等级礼包",
