@@ -170,6 +170,43 @@ func (s *Service) ThingAddCause(ctx context.Context, pid int64, items []design.I
 	return receipt, nil
 }
 
+// thingTryAdder is implemented by storers that override ThingStorer.tryAdd
+// (Java EquipStorer.tryAdd); the default for other storers is "accept".
+type thingTryAdder interface {
+	tryAdd(ctx context.Context, s *Service, pid int64, items []design.Item) (bool, error)
+}
+
+// ThingTryAdd ports ThingService.tryAdd: merges and groups the items, validates
+// positive counts (prepareAdd) and asks each group's storer whether it can
+// accept them. Storers without a tryAdd override always accept.
+func (s *Service) ThingTryAdd(ctx context.Context, pid int64, items []design.Item) (bool, error) {
+	if len(items) == 0 {
+		return true, nil
+	}
+	merged := mergeItems(items)
+	for _, it := range merged {
+		if it.Num <= 0 {
+			return false, fmt.Errorf("物品数量必须大于0，实际：%d", it.Num)
+		}
+	}
+	groups, err := s.groupThings(merged)
+	if err != nil {
+		return false, err
+	}
+	for _, g := range groups {
+		if ta, ok := g.st.(thingTryAdder); ok {
+			accept, err := ta.tryAdd(ctx, s, pid, g.items)
+			if err != nil {
+				return false, err
+			}
+			if !accept {
+				return false, nil
+			}
+		}
+	}
+	return true, nil
+}
+
 // ThingCost ports ThingService.cost: checks every group has enough first
 // (prepareCost), then deducts, pushing ThingChangeMessage (SLIENT).
 func (s *Service) ThingCost(ctx context.Context, pid int64, items []design.Item, notice int32) (*thingReceipt, error) {

@@ -422,6 +422,15 @@ func TestLoadTables(t *testing.T) {
 			"\"101\",\"1400001#400005#400007\"\n"+
 			"\"102\",\"400006\"\n"+
 			"\"103\",\"\"\n")
+	writeCSV(t, dir, "Y邮件表_Mail.csv",
+		"\"#name Mail\",\"#unique id\",\"\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"comment\",\"ExpirDay\",\"serverTitleFormat\",\"serverContentFormat\",\"title\",\"content\"\n"+
+			"\"int\",\"string\",\"int\",\"string[]\",\"string[]\",\"lang\",\"lang\"\n"+
+			"\"*\",\"S\",\"*\",\"S\",\"S\",\"S\",\"S\"\n"+
+			"\"邮件模板ID\",\"邮件应用场景\",\"邮件过期天数\",\"标题后端参数格式\",\"内容后端参数格式\",\"标题\",\"内容\"\n"+
+			"\"1\",\"系统邮件\",\"1\",\"SHOW\",\"SHOW\",\"{0}\",\"{0}\"\n"+
+			"\"999\",\"测试邮件\",\"10\",\"PLAYER\",\"PLAYER#SHOW\",\"玩家{0}的测试邮件\",\"尊敬的{0}，{1}\"\n"+
+			"\"1200001\",\"装备背包超限\",\"2\",\"\",\"\",\"装备背包容量超限\",\"以下是无法添加到背包的装备\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -820,6 +829,25 @@ func TestLoadTables(t *testing.T) {
 	}
 	if tb.PrivilegeBoostType.Get(104) != nil {
 		t.Fatal("unexpected privilege boost type 104")
+	}
+	m1 := tb.Mail.Get(1)
+	if m1 == nil || m1.ExpireDay != 1 || len(m1.ServerTitleFormat) != 1 || m1.ServerTitleFormat[0] != "SHOW" ||
+		len(m1.ServerContentFormat) != 1 || m1.ServerContentFormat[0] != "SHOW" {
+		t.Fatalf("mail 1 = %+v", m1)
+	}
+	m999 := tb.Mail.Get(999)
+	if m999 == nil || m999.ExpireDay != 10 || len(m999.ServerTitleFormat) != 1 || m999.ServerTitleFormat[0] != "PLAYER" ||
+		len(m999.ServerContentFormat) != 2 || m999.ServerContentFormat[0] != "PLAYER" || m999.ServerContentFormat[1] != "SHOW" ||
+		m999.Title != "玩家{0}的测试邮件" {
+		t.Fatalf("mail 999 = %+v", m999)
+	}
+	mEquip := tb.Mail.Get(1200001)
+	if mEquip == nil || mEquip.ExpireDay != 2 || len(mEquip.ServerTitleFormat) != 0 || len(mEquip.ServerContentFormat) != 0 ||
+		mEquip.Comment != "装备背包超限" {
+		t.Fatalf("mail 1200001 = %+v", mEquip)
+	}
+	if tb.Mail.Get(2) != nil || len(tb.Mail.All()) != 3 {
+		t.Fatalf("mail table = %+v", tb.Mail.All())
 	}
 }
 

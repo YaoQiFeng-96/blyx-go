@@ -91,6 +91,12 @@ func main() {
 	svc.SetOnlineChecker(func(playerID int64) bool {
 		return srv.OnlineSession(playerID) != nil
 	})
+	svc.SetOnlineLister(srv.OnlinePlayerIDs)
+	// Java MailSystemService.start(): mail_system rows with post_time 0 take
+	// insert_time as post_time at startup.
+	if err := svc.FixMailSystemPostTime(context.Background()); err != nil {
+		slog.Error("fix mail_system post_time failed", "err", err)
+	}
 	slog.Info("gameserver (go) started",
 		"port", cfg.Port,
 		"serverID", cfg.GameServerID,

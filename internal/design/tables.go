@@ -49,6 +49,7 @@ type Tables struct {
 	LoginGift           *LoginGiftTable
 	SignGift            *SignGiftTable
 	Vip                 *VipTable
+	Mail                *MailTable
 	PrivilegeBoost      *PrivilegeBoostTable
 	PrivilegeBoostType  *PrivilegeBoostTypeTable
 	TrainingGeneralCamp *TrainingGeneralCampTable
@@ -118,6 +119,7 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"LoginGift", func(t *Tables, raw *Table) { t.LoginGift = newLoginGiftTable(raw) }},
 		{"SignGift", func(t *Tables, raw *Table) { t.SignGift = newSignGiftTable(raw) }},
 		{"Vip", func(t *Tables, raw *Table) { t.Vip = newVipTable(raw) }},
+		{"Mail", func(t *Tables, raw *Table) { t.Mail = newMailTable(raw) }},
 		{"PrivilegeBoost", func(t *Tables, raw *Table) { t.PrivilegeBoost = newPrivilegeBoostTable(raw) }},
 		{"PrivilegeBoostType", func(t *Tables, raw *Table) { t.PrivilegeBoostType = newPrivilegeBoostTypeTable(raw) }},
 		{"TrainingGeneralCamp", func(t *Tables, raw *Table) { t.TrainingGeneralCamp = newTrainingGeneralCampTable(raw) }},

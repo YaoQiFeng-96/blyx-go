@@ -43,6 +43,9 @@ const (
 	GameCauseEvilSoulRefineSpeed  int32 = 2500004
 	GameCauseEvilBuySpeedUpTime   int32 = 2500005
 	GameCauseEvilActive           int32 = 2500006
+
+	GameCauseMailTakeReward int32 = 600001
+	GameCauseMailSys        int32 = 600002
 )
 
 var gameCauseTexts = map[int32]string{
@@ -77,6 +80,8 @@ var gameCauseTexts = map[int32]string{
 	GameCauseEvilSoulRefineSpeed:  "加速炼制妖魂",
 	GameCauseEvilBuySpeedUpTime:   "购买炼妖加速时间",
 	GameCauseEvilActive:           "妖傀激活",
+	GameCauseMailTakeReward:       "领取邮件附件",
+	GameCauseMailSys:              "后台系统邮件",
 }
 
 func gameCauseText(code int32) string {

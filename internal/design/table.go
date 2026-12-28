@@ -242,6 +242,24 @@ func (r *Row) Int32s(col string) []int32 {
 	return out
 }
 
+// Strs returns a string[] column ("A#B") split on "#", skipping empty parts
+// (Java SeparatorDesignParser.parseList for String lists).
+func (r *Row) Strs(col string) []string {
+	s := strings.TrimSpace(r.raw(col))
+	if s == "" {
+		return nil
+	}
+	parts := strings.Split(s, "#")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p == "" {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
 // Keyvs returns a keyv / keyv[] / attr[] column ("k#v|k#v").
 func (r *Row) Keyvs(col string) []Keyv {
 	return parseKeyvs(r.raw(col))

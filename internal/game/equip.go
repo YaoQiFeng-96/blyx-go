@@ -411,9 +411,9 @@ func (s *Service) deleteEquips(ctx context.Context, pid int64, equips []*store.E
 
 // ---------- equipStorer (ItemType.EQUIP, kind 300) ----------
 
-// equipStorer ports EquipStorer: adding equipment creates instance rows.
-// TODO: overflow beyond 200 is mailed in Java (MailTemplate.EQUIP_LIMIT); the
-// mail module is not migrated yet so overflow is logged and dropped.
+// equipStorer ports EquipStorer: adding equipment creates instance rows;
+// equipment beyond the 200 row limit is merged and mailed with
+// MailTemplate.EQUIP_LIMIT (GameCause.EQUIP_BAG_LIMIT, NORMAL push).
 type equipStorer struct{}
 
 func (equipStorer) kind() int32     { return design.ItemKindEquip }
@@ -424,6 +424,22 @@ func (equipStorer) getCount(context.Context, *Service, int64, int32) (int64, err
 func (equipStorer) doCost(context.Context, *Service, int64, []design.Item) ([]thingDetail, error) {
 	return nil, fmt.Errorf("equip cannot be cost")
 }
+
+// tryAdd ports EquipStorer.tryAdd: current equips + added count must not
+// exceed BattleConst.equip_capacity_limit.
+func (equipStorer) tryAdd(ctx context.Context, s *Service, pid int64, items []design.Item) (bool, error) {
+	existing, err := s.listEquips(ctx, pid)
+	if err != nil {
+		return false, err
+	}
+	var sum int64
+	for _, it := range items {
+		sum += it.Num
+	}
+	limit := s.tables.BattleConst.Int("equip_capacity_limit")
+	return int64(len(existing))+sum <= limit, nil
+}
+
 func (equipStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, cause int32, remark string) ([]thingDetail, error) {
 	existing, err := s.listEquips(ctx, pid)
 	if err != nil {
@@ -450,8 +466,13 @@ func (equipStorer) doAdd(ctx context.Context, s *Service, pid int64, items []des
 		}
 	}
 	if len(overflow) > 0 {
-		slog.Error("equip capacity overflow: mail module not migrated, rewards dropped",
-			"playerID", pid, "overflow", len(overflow))
+		// 超上限的装备发邮件
+		mailRewards := mergeItems(overflow)
+		if mail, err := s.newMail(ctx, pid, MailTemplateEquipLimit, nil, nil, mailRewards, GameCauseEquipBagLimit); err != nil {
+			slog.Error("equip capacity overflow: build mail failed", "playerID", pid, "overflow", len(overflow), "err", err)
+		} else if err := s.sendMail(ctx, mail, NoticeNormal); err != nil {
+			slog.Error("equip capacity overflow: send mail failed", "playerID", pid, "overflow", len(overflow), "err", err)
+		}
 	}
 	details := make([]thingDetail, 0, len(inserted))
 	for _, e := range inserted {

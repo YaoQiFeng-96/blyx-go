@@ -341,4 +341,30 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.VipBuyGiftRequest)
 		return svc.VipBuyGift(context.Background(), ctx.Sess.PlayerID(), req.GetVipLevel())
 	})
+
+	// ---------- MailHandler ----------
+
+	// receiveOne (600002)
+	r.Register(&pb.MailReceiveOneRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MailReceiveOneRequest)
+		return svc.MailReceiveOne(context.Background(), ctx.Sess.PlayerID(), req.GetId())
+	})
+	// receiveBatch (600003)
+	r.Register(&pb.MailReceiveBatchRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.MailReceiveBatch(context.Background(), ctx.Sess.PlayerID())
+	})
+	// deleteBatch (600004)
+	r.Register(&pb.MailDeleteBatchRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.MailDeleteBatch(context.Background(), ctx.Sess.PlayerID())
+	})
+	// deleteOne (600005)
+	r.Register(&pb.MailDeleteOneRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MailDeleteOneRequest)
+		return svc.MailDeleteOne(context.Background(), ctx.Sess.PlayerID(), req.GetId())
+	})
+	// read (600006)
+	r.Register(&pb.MailReadRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MailReadRequest)
+		return svc.MailRead(context.Background(), ctx.Sess.PlayerID(), req.GetId())
+	})
 }

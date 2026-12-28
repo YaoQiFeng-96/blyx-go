@@ -68,10 +68,16 @@ type Service struct {
 	playerDetails   *store.PlayerDetailRepo
 	loginSigns      *store.LoginSignRepo
 	privilegeBoosts *store.PrivilegeBoostRepo
+	mailsRepo       *store.MailRepo
+	mailPlayers     *store.MailPlayerRepo
+	mailSystems     *store.MailSystemRepo
+	mailSystemRslts *store.MailSystemResultRepo
+	mailLogs        *store.MailLogRepo
 
 	events *eventbus.Bus
 
-	onlineCheck func(int64) bool // Java PlayerContextManager.isOnline
+	onlineCheck  func(int64) bool // Java PlayerContextManager.isOnline
+	onlineLister func() []int64   // Java PlayerContextManager.onlines
 
 	fightingSystems []heroFightingSystem
 	defaultHeroes   map[int32]*pb.PbHero
@@ -137,6 +143,11 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		playerDetails:   store.NewPlayerDetailRepo(db),
 		loginSigns:      store.NewLoginSignRepo(db),
 		privilegeBoosts: store.NewPrivilegeBoostRepo(db),
+		mailsRepo:       store.NewMailRepo(db),
+		mailPlayers:     store.NewMailPlayerRepo(db),
+		mailSystems:     store.NewMailSystemRepo(db),
+		mailSystemRslts: store.NewMailSystemResultRepo(db),
+		mailLogs:        store.NewMailLogRepo(logDB),
 		events:          eventbus.New(),
 		battleCtxs:      map[int64]*battleContext{},
 		currBattle:      map[int64]*battleContext{},
@@ -155,6 +166,10 @@ func (s *Service) Tables() *design.Tables { return s.tables }
 // SetOnlineChecker wires the gateway's online-session lookup (Java
 // PlayerContextManager.isOnline).
 func (s *Service) SetOnlineChecker(fn func(int64) bool) { s.onlineCheck = fn }
+
+// SetOnlineLister wires the gateway's online player list (Java
+// PlayerContextManager.onlines) for EVERYONE system mail notifications.
+func (s *Service) SetOnlineLister(fn func() []int64) { s.onlineLister = fn }
 
 func (s *Service) isPlayerOnline(pid int64) bool {
 	if s.onlineCheck == nil {

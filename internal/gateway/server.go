@@ -378,6 +378,18 @@ func (s *Server) OnlineSession(playerID int64) *session.Session {
 	return s.online[playerID]
 }
 
+// OnlinePlayerIDs returns the ids of all currently bound online players
+// (Java PlayerContextManager.onlines).
+func (s *Server) OnlinePlayerIDs() []int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]int64, 0, len(s.online))
+	for pid := range s.online {
+		out = append(out, pid)
+	}
+	return out
+}
+
 func remoteHost(remoteAddr string) string {
 	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {

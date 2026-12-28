@@ -106,7 +106,7 @@
   - Handler：`EquipChangeRequest(1200003)`（换装/替换/校验 1200009/1200002/1200005/1200010）、`EquipVerifyRequest(1200004)`、`EquipLockRequest(1200005)`、`EquipOneClickRequest(1200006)`（逐部位最高分、无变化返回空）、`EquipSalvageRequest(1200007)`、`EquipBatchSalvageRequest(1200008)`（跳过穿戴/锁定/未鉴定），分解奖励 `NoticeTips`，触发 `WEAR_EQUIP`/`SALVAGE_EQUIP` 任务事件，`calculateAllHeroAttr` 重算全英雄并同步编队战力/装备战力
   - 推送：`EquipWearInfoResponse(1200002)` DETAIL 推送；`BagInfoResponse.equips` 补齐；`ThingAddCause` 传递 GameCause/remark 写日志（主线各奖励已接入对应 cause）
   - 验收：e2e_equip.sh 111 项通过（地图宝箱掉落装备、鉴定词条校验、锁/换装/替换/一键/单件与批量分解、套装 2 件属性精确增量、装备日志、DETAIL 推送）
-  - TODO：装备超 200 上限时 Java 走邮件 `MailTemplate.EQUIP_LIMIT`（邮件模块未迁，目前记 ERROR 后丢弃）；`PrivilegeNormal.isEquipSalvageDouble` 分解翻倍未接入（恒 false）；`EquipHandler.godFinger`/GM 删除未迁
+  - TODO：装备超 200 上限时 Java 走邮件 `MailTemplate.EQUIP_LIMIT`（已于 M4-A 接入溢出发邮件）；`PrivilegeNormal.isEquipSalvageDouble` 分解翻倍未接入（恒 false）；`EquipHandler.godFinger`/GM 删除未迁
 - ✅ 训练营模块 `M3-C5`：
   - 设计表：`TrainingGeneralCamp`（按 id 累加 `levelAttr`）、`TrainingExpertCamp`（type 1 行按 BattleAttr buff 累加 `levelAttr`，非 type 1 为 null，与 Java `loadAfterAllReady` 一致）
   - `internal/store`：`training_camp` 完整读写（`Get/Insert/Update`，JSON 字段语义对齐 Java 实体，`daily_time` 懒建时取当前时间）
@@ -183,17 +183,36 @@
   - 未迁：`player_exp_log` 日志；`boostTimes` 调用方（黄金猪 GOLD_PIG_TIME=103 待黄金猪模块迁入）；家园产出加成（110/111/112）等其余 VipFuncType 随对应模块接入；`privilege_boost.privilege_list` 的开通来源（特权系统模块未迁）
 - ✅ 创号关联表建行（`PlayerOneToOneService.createPlayerDatas` 对齐）`M3-C14`：
   - `internal/game/mainline.go` `onPlayerCreate` 新增 `createPlayerOneToOneRows`：在 `PlayerCreateEvent`（hero_on_create / 首编队 / 首场景）之前创建已迁移模块的一对一行：`player_detail`（`chat_cds={}`）、`login_sign`（每日重置推进 05:00）、`privilege_boost`（`[]`/`[]`）、`bag`（`id_grid_map={}`）、`equip_wear`（`wearing={}`）、`evil_furnace`（`refine_detail=[]`）、`hero_troop`（空 `troop_attr` JSON）、`home`（`store_lv=0`、资源 0、`producers={}`、`building_opening={}`）、`open_function`（`function_ids=[]`、`guides={}`，登录后按原逻辑开启初始功能）、`training_camp`（`level/expert_level/max_peoples=0`、`daily_time=now`）、`p1005_xslb_player`（`daily_limits={}`/`life_limits={}`、`daily_time` 推进 05:00）；`mainline_player`/首场景/首编队/默认英雄仍由后续步骤创建
-  - 未迁移模块的一对一行（achievement、arena_player、daily_task、weekly_task、day_recharge、dungeon、first_recharge、golden_pig、mail_player、privilege_normal、p1007_qi_ri_mu_biao、purgatory、rank_player、recharge_player、recruit、shop_player、tower、village 等）在各模块迁移时按其 `createWhenNull` 补齐并在 `createPlayerOneToOneRows` 接入
-  - 测试脚本：所有 e2e 清理循环与孤儿清理统一为已迁移 pid 表全集（formation/home/open_function/mainline_player/mainline_scene/hero/hero_troop/training_camp/hand_book/bag/equip/equip_wear/evil/evil_furnace/p1005_xslb_player/p1005_xian_shi_li_bao/player_detail/login_sign/privilege_boost）；`cleanup_logs.sh` 清理并统计全部孤立行；e2e_m2 清理链同步补全
+  - 未迁移模块的一对一行（achievement、arena_player、daily_task、weekly_task、day_recharge、dungeon、first_recharge、golden_pig、privilege_normal、p1007_qi_ri_mu_biao、purgatory、rank_player、recharge_player、recruit、shop_player、tower、village 等；`mail_player` 已于 M4-A 接入）在各模块迁移时按其 `createWhenNull` 补齐并在 `createPlayerOneToOneRows` 接入
+  - 测试脚本：所有 e2e 清理循环与孤儿清理统一为已迁移 pid 表全集（formation/home/open_function/mainline_player/mainline_scene/hero/hero_troop/training_camp/hand_book/bag/equip/equip_wear/evil/evil_furnace/p1005_xslb_player/p1005_xian_shi_li_bao/player_detail/login_sign/privilege_boost/mail_player）；`cleanup_logs.sh` 清理并统计全部孤立行（含 `mail` 按 receiver 清理与 `mail_log_`/`equip_log_` 日志孤儿）；e2e_m2 清理链同步补全
   - 验收：e2e_create.sh 30 项通过（创号后 11 张一对一行存在且默认值正确、mainline_player/mainline_scene/hero/formation 就绪；DETAIL 推送 Bag/EquipWear/TrainingCamp/Home/OpenFunction/LoginSign/Vip 正常；重登行数不重复；删除 bag/equip_wear 后懒重建 `{}`；日志无 ERROR/panic；清理后已迁移 pid 表孤儿行 0）
   - 未迁：上述未迁移模块的创号行；`player_exp_log` 等日志表
-- 下一步：进入 M4 玩法模块（`mail`、`task` 日常/周常、`shop`、`recharge`、`goldenpig` 等；迁移各模块时一并接入其 `createWhenNull` 创号行）
+- 下一步：继续 M4 玩法模块（`task` 日常/周常、`shop`、`recharge`、`goldenpig` 等；迁移各模块时一并接入其 `createWhenNull` 创号行）
 
 ### M4 玩法模块逐个迁移
 按客户端功能面板逐模块移植（achievement/arena/chat/dailyWeekly/dayRecharge/dungeon/evil/firstRecharge/friend/goldenpig/handbook/home/loginsign/mail/mainline/openFunction/privilege/promotion/purgatory/rank/recharge/recruit/shop/task/tower/trainingCamp/treasure/village/vip 等）。
 - 每迁一个模块：handler + service + model + 事件监听 + 定时任务 + 测试。
 - 事件总线：`internal/eventbus` 已实现泛型同步总线（`Subscribe[T]`/`Post[T]`，对齐 `@Subscribe` 语义），后续模块继续接入订阅者。
 - 定时任务：复用已有 `internal/schedule`（cron/每日 5 点重置、每周重置等，对齐 `ScheduleManager` 与 `TimeSetting`）。
+
+#### M4-A 邮件模块 ✅
+- 设计表：新增 `Mail`（`Y邮件表_Mail`：id/comment/`ExpirDay`/`serverTitleFormat`/`serverContentFormat`（`string[]`，Go `Row.Strs` 按 `#` 拆分）/title/content）；`design.Tables` 加载 `Mail`
+- `internal/store/mail.go`：`mail`（`MailRepo`：ListByReceiver/Get/Insert（回填自增 id 与 insert_time）/Update（read/receive/game_cause）/Delete）、`mail_player`（`MailPlayerRepo`）、`mail_system`（`MailSystemRepo`）、`mail_system_result`（`MailSystemResultRepo`）、`x1_4_log.mail_log_YYYYMM`（`MailLogRepo`，表不存在自动建表）
+- `internal/game/mail.go`：
+  - 常量：`MailBelong`（EVERYONE/SOMEONE）、`MailTemplate` 全量枚举（1/999/200001/1200001/1800001/2600001/2700001/2100101/2100201/3200001/3200002/2100801..2101001/3800001/3800002）、`mailArgs`/`mailArgsOf`
+  - `newMail`/`createMailPoolSystem` 对齐 `MailAbstractService.newMail`/`MailPoolAbstractService.createMail`：模板缺失 → `DESIGN_NOT_FOUND`；`convertMailArgs` 对齐 `MailService.changerArgs`（仅 `PLAYER` 规则查玩家昵称，其余规则原样；`title/content args == nil` 保持 `[]`）；附件 Gson 格式 `[{"item":..,"num":..}]`（nil → `""`，空列表 → `[]`）；过期时间 `now + ExpirDay` 天；池邮件 `post_time=now`
+  - `mail_player`：`createMailPlayerRow` 创号建行（`read_time=now`、`last_read_time=0`）；`getMailPlayerEntity` 对齐 `onGet`：`last_read_time==0` 时回填 `epoch(read_time)` 并 UPDATE；缺行懒建
+  - 系统邮件池拉取：`checkUnreadMails` 对齐 `MailPoolAbstractService.checkUnreadMails`（`expire_time > now`、`post_time > last_read_time`、归属 EVERYONE / SOMEONE 且 receivers 含自己、`player.level >= level`、模板缺失 `DESIGN_NOT_FOUND`；`toMail` 复制 title/content/attachment/from_pool_id，过期时间按模板重算；水位取 `max(post_time)`）；`pullMailFromSystem` 回写 `last_read_time` 与 `read_time=ofEpochSecond`；`mails()` 插入拉取到的邮件后按 id 列出；`FixMailSystemPostTime` 对齐 `MailSystemService.start()`（`post_time==0` 的池行回填 `epoch(insert_time)`，`cmd/gameserver` 启动时调用）
+  - `sendMail`/`sendMails`（非 SLIENT 推 `MailPushMessage(600007)`，列表版仅推在线玩家）、`buildMailData`（标题/内容参数、附件 `PbItem`、`send_time=insert_time ms`）、`deleteMails` + `writeMailLogs`（对齐 `MailLogger.logOnDelete`：ori_mail_id/owner_id/owner_name/template/title_args/content_args/attachment/read/receive/expire_time/game_cause/game_cause_text/from_pool_id/time）
+  - 系统邮件保存/通知：`saveMailSystem`（EVERYONE 遍历 `SetOnlineLister` 在线玩家、SOMEONE 遍历在线 receivers）→ `checkMail`（拉取新系统邮件并 `sendMails(NORMAL)`）；`deleteMailSystem`；`internal/gateway` 新增 `OnlinePlayerIDs()`，`cmd/gameserver` 注入 `SetOnlineLister`
+  - Handler：`PushMail`（DETAIL，order 90，`MailInfoResponse(600001)`）、`MailReceiveOne(600002)`（邮件不存在 600001+id / 无附件 600003 / 已领取 600002 / `ThingTryAdd` 失败 600006；`ThingAddCause(TIPS, MAIL_TAKE_REWARD, remark="<gameCause>:<text>")`；标记已读已领并落库）、`MailReceiveBatch(600003)`（无邮件返回默认实例；逐封 tryAdd，失败置 `has_full` 跳过，成功标记已读已领+记录 id+有奖励时 `ThingAddCause(SLIENT)` 并合并回执 `things`）、`MailRead(600006)`、`MailDeleteOne(600005)`（未读 600005 / 附件未领 600004；邮件不存在 Go 返回 600001 而非 Java NPE）、`MailDeleteBatch(600004)`（删除所有已读且无未领附件邮件，返回 ids）
+- `internal/game/thing.go`：新增 `ThingTryAdd` + `thingTryAdder` 可选接口（对齐 `ThingService.tryAdd`/`ThingStorer.tryAdd`：合并、正数校验、按组询问 storer，未重写默认 true）
+- `internal/game/equip.go`：`equipStorer.tryAdd`（现有装备数 + 新增数 ≤ `BattleConst.equip_capacity_limit`）；`doAdd` 超过 200 的溢出装备合并后 `newMail(..., MailTemplate.EQUIP_LIMIT, nil, nil, rewards, GameCause.EQUIP_BAG_LIMIT)` + `sendMail(NORMAL)`（完成 M3-C4 遗留 TODO）
+- `internal/bizerr`：`MAIL_NOT_EXIST(600001)`/`MAIL_RECEIVES(600002)`/`MAIL_NO_ATTACHMENT(600003)`/`MAIL_NO_RECEIVES(600004)`/`MAIL_UNREAD(600005)`/`MAIL_CAPACITY_LIMIT(600006)`/`MAIL_NO_REWARD(600007)`；`GameCause` 新增 `MAIL_TAKE_REWARD(600001)`/`MAIL_SYS(600002)`
+- Handler：`MailReceiveOneRequest(600002)`、`MailReceiveBatchRequest(600003)`、`MailDeleteBatchRequest(600004)`、`MailDeleteOneRequest(600005)`、`MailReadRequest(600006)`；`testclient` 新增 `mailreceive:<id>`/`mailreceivebatch`/`maildelete:<id>`/`maildeletebatch`/`mailread:<id>` 与 600001..600007 打印
+- 创号：`createPlayerOneToOneRows` 增加 `mail_player` 行；e2e 清理表全集加入 `mail_player`（`mail` 按 receiver 单独清理；`cleanup_logs.sh` 增加 `mail` 与 `mail_log_`/`equip_log_` 孤儿清理；e2e_m2 清理链同步）
+- 验收：e2e_mail.sh 103 项通过（临时 CSV 把 `equip_capacity_limit` 调为 300：启动 `post_time=0` 池回填；创号 `mail_player` 行 `read_time=now`/`last_read_time=0`，首次 moreinfo 后 `last_read_time=epoch(read_time)`；系统邮件池拉取 EVERYONE/SOMEONE/他人/等级不足/过期/旧 post_time 过滤与水位推进、重复 moreinfo 不重复拉取、ExpirDay 过期时间、MailInfoResponse 字段与 sendTime；read/deleteOne 600001/600005/600004/600003 校验与状态落库；receiveOne TIPS 推送、金币到账、重复 600002、mail_log 行字段；receiveBatch 混合领取/无附件跳过/SLIENT 逐封推送/回执合并与空批量；装备附件 tryAdd 1+300>300 拒绝 600006、批量 hasFull 跳过、装备 200 上限溢出 21 件发 `EQUIP_LIMIT` 邮件并推送 MailPushMessage、EQUIP_LIMIT 邮件过期 2 天与字段、200+300 仍拒绝；deleteBatch 仅删已读已领并写 6 条日志共 9 条；剩余邮件列表；日志无 ERROR/panic；清理孤儿 0）
+- 未迁：后台 `/mailApi/*` HTTP 接口与 backstage 邮件管理（M5，`mail_system_result` 去重仓库已实现）；系统邮件 `createMailPoolSystem`/`saveMailSystem` 的在线推送与 `PLAYER` 参数转换端到端用例随 M5 接口接入；`MailGmHandler` GM 命令未迁
 
 ### M5 管理后台（backstage）
 - Go 重写 `x1-backstage`（RuoYi 风格）+ `gaming-backstage`（鉴权 `.auth/.do/.gate`、权限、操作日志）

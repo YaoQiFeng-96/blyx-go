@@ -108,6 +108,18 @@ func main() {
 		}
 		fmt.Printf("   %s: gifts=%d [%s]\n", tag, len(list), strings.Join(parts, ","))
 	}
+	printMails := func(tag string, list []*pb.PbMailData) {
+		fmt.Printf("   %s: mails=%d\n", tag, len(list))
+		for _, m := range list {
+			attach := make([]string, 0, len(m.GetAttachment()))
+			for _, a := range m.GetAttachment() {
+				attach = append(attach, fmt.Sprintf("%d x%d", a.GetItem(), a.GetNum()))
+			}
+			fmt.Printf("     mail: id=%d template=%d read=%v receive=%v title=[%s] content=[%s] attach=[%s] sendTime=%d\n",
+				m.GetId(), m.GetTemplateId(), m.GetRead(), m.GetReceive(),
+				strings.Join(m.GetTitle(), "|"), strings.Join(m.GetContent(), "|"), strings.Join(attach, ","), m.GetSendTime())
+		}
+	}
 	send := func(m proto.Message) {
 		pid, ok := pbmap.ProtoID(m)
 		if !ok {
@@ -694,6 +706,46 @@ func main() {
 			if proto.Unmarshal(w.Data, r) == nil {
 				printEvilDetails("RefineEvilSpeedUpResponse", r.GetRefineEvilDetail())
 			}
+		case 600001:
+			r := &pb.MailInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				printMails("MailInfoResponse", r.GetMails())
+			}
+		case 600002:
+			r := &pb.MailReceiveOneResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MailReceiveOneResponse: id=%d receive=%v\n", r.GetId(), r.GetReceive())
+			}
+		case 600003:
+			r := &pb.MailReceiveBatchResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				things := make([]string, 0, len(r.GetThings()))
+				for _, t := range r.GetThings() {
+					things = append(things, fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum()))
+				}
+				fmt.Printf("   MailReceiveBatchResponse: ids=%v hasFull=%v things=[%s]\n",
+					r.GetIds(), r.GetHasFull(), strings.Join(things, ","))
+			}
+		case 600004:
+			r := &pb.MailDeleteBatchResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MailDeleteBatchResponse: ids=%v\n", r.GetIds())
+			}
+		case 600005:
+			r := &pb.MailDeleteOneResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MailDeleteOneResponse: id=%d\n", r.GetId())
+			}
+		case 600006:
+			r := &pb.MailReadResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MailReadResponse: id=%d read=%v\n", r.GetId(), r.GetRead())
+			}
+		case 600007:
+			r := &pb.MailPushMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				printMails("MailPushMessage", r.GetMails())
+			}
 		}
 		return true
 	}
@@ -1014,6 +1066,21 @@ func main() {
 			case "vipbuy": // vipbuy:<vipLevel>
 				req = &pb.VipBuyGiftRequest{VipLevel: int32(atoi(1))}
 				stop = 3100002
+			case "mailreceive": // mailreceive:<mailId>
+				req = &pb.MailReceiveOneRequest{Id: int64(atoi(1))}
+				stop = 600002
+			case "mailreceivebatch":
+				req = &pb.MailReceiveBatchRequest{}
+				stop = 600003
+			case "maildelete": // maildelete:<mailId>
+				req = &pb.MailDeleteOneRequest{Id: int64(atoi(1))}
+				stop = 600005
+			case "maildeletebatch":
+				req = &pb.MailDeleteBatchRequest{}
+				stop = 600004
+			case "mailread": // mailread:<mailId>
+				req = &pb.MailReadRequest{Id: int64(atoi(1))}
+				stop = 600006
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue

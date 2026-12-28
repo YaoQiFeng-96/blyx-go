@@ -122,6 +122,14 @@ const (
 	HeroSameHeroPiece      int32 = 700008
 	HeroSubFragmentLack    int32 = 700009
 
+	MailNotExist      int32 = 600001
+	MailReceives      int32 = 600002
+	MailNoAttachment  int32 = 600003
+	MailNoReceives    int32 = 600004
+	MailUnread        int32 = 600005
+	MailCapacityLimit int32 = 600006
+	MailNoReward      int32 = 600007
+
 	HomeProduceLevelLack           int32 = 1500001
 	HomeBuildingActivated          int32 = 1500002
 	HomeProduceUnactivated         int32 = 1500003
@@ -245,6 +253,13 @@ var texts = map[int32]string{
 	HeroQualityNotMatch:            "素材英雄的品质不符合要求",
 	HeroSameHeroPiece:              "相同英雄不能作为两种素材",
 	HeroSubFragmentLack:            "素材英雄碎片不足",
+	MailNotExist:                   "未找到ID为%s的邮件",
+	MailReceives:                   "附件已领取",
+	MailNoAttachment:               "该邮件没有附件",
+	MailNoReceives:                 "附件未领取",
+	MailUnread:                     "邮件未读",
+	MailCapacityLimit:              "背包容量已到达上限，请清理背包",
+	MailNoReward:                   "邮件中没有奖励可以领取",
 	HomeProduceLevelLack:           "开启家园产出池等级不足",
 	HomeBuildingActivated:          "家园建筑已激活",
 	HomeProduceUnactivated:         "家园产出池未激活",
