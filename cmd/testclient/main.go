@@ -36,6 +36,22 @@ func printRankers(list []*pb.PbRanker) string {
 	return strings.Join(out, ",")
 }
 
+func printPbItems(items []*pb.PbItem) string {
+	parts := make([]string, 0, len(items))
+	for _, it := range items {
+		parts = append(parts, fmt.Sprintf("%d x%d", it.GetItem(), it.GetNum()))
+	}
+	return strings.Join(parts, ",")
+}
+
+func printTasks(tasks []*pb.PbTask) string {
+	parts := make([]string, 0, len(tasks))
+	for _, t := range tasks {
+		parts = append(parts, fmt.Sprintf("{id=%d progress=%d status=%d}", t.GetId(), t.GetProgress(), t.GetStatus()))
+	}
+	return strings.Join(parts, ",")
+}
+
 func printInt32s(list []int32) string {
 	out := make([]string, 0, len(list))
 	for _, v := range list {
@@ -1304,6 +1320,148 @@ func main() {
 				fmt.Printf("   ZhiGouTakeFreeResponse: typeId=%d keyv=%d:%d\n",
 					r.GetTypeId(), r.GetKeyv().GetKey(), r.GetKeyv().GetValue())
 			}
+		case 2100101:
+			r := &pb.ZhanLingExpInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ZhanLingExpInfoResponse: typeId=%d level=%d exp=%d freeLv=%d premiumLv=%d buyPremium=%v\n",
+					r.GetTypeId(), r.GetLevel(), r.GetExp(), r.GetFreeRewardLv(), r.GetPremiumRewardLv(), r.GetBuyPremium())
+			}
+		case 2100102:
+			r := &pb.ZhanLingExpRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ZhanLingExpRewardResponse: typeId=%d freeLv=%d premiumLv=%d\n",
+					r.GetTypeId(), r.GetFreeRewardLv(), r.GetPremiumRewardLv())
+			}
+		case 2100103:
+			r := &pb.ZhanLingExpBuyLevelResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ZhanLingExpBuyLevelResponse: typeId=%d level=%d freeLv=%d premiumLv=%d\n",
+					r.GetTypeId(), r.GetLevel(), r.GetFreeRewardLv(), r.GetPremiumRewardLv())
+			}
+		case 2100104:
+			r := &pb.ZhanLingExpCfgResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				cs := make([]string, 0, len(r.GetCfgs()))
+				for _, c := range r.GetCfgs() {
+					cost := ""
+					if c.GetBuyLevelCost() != nil {
+						cost = fmt.Sprintf("%d:%d", c.GetBuyLevelCost().GetItem(), c.GetBuyLevelCost().GetNum())
+					}
+					cs = append(cs, fmt.Sprintf("{level=%d needExp=%d free=[%s] premium=[%s] cost=%s}",
+						c.GetLevel(), c.GetNeedExp(), printPbItems(c.GetFreeReward()), printPbItems(c.GetPremiumReward()), cost))
+				}
+				fmt.Printf("   ZhanLingExpCfgResponse: typeId=%d cfgs=[%s]\n", r.GetTypeId(), strings.Join(cs, ","))
+			}
+		case 2100105:
+			r := &pb.ZhanLingExpRechargeMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ZhanLingExpRechargeMessage: typeId=%d level=%d freeLv=%d premiumLv=%d\n",
+					r.GetTypeId(), r.GetLevel(), r.GetFreeRewardLv(), r.GetPremiumRewardLv())
+			}
+		case 2100201:
+			r := &pb.ZhanLingGoalInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ZhanLingGoalInfoResponse: typeId=%d buyPremium=%v tasks=[%s] premiumTasks=%s\n",
+					r.GetTypeId(), r.GetBuyPremium(), printTasks(r.GetTasks()), printInt32s(r.GetPremiumTasks()))
+			}
+		case 2100202:
+			r := &pb.ZhanLingGoalRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ZhanLingGoalRewardResponse: typeId=%d tasks=[%s] premiumTasks=%s\n",
+					r.GetTypeId(), printTasks(r.GetTasks()), printInt32s(r.GetPremiumTasks()))
+			}
+		case 2100203:
+			r := &pb.ZhanLingGoalCfgResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				cs := make([]string, 0, len(r.GetCfgs()))
+				for _, c := range r.GetCfgs() {
+					cs = append(cs, fmt.Sprintf("{id=%d sortIndex=%d taskType=%s params=%s target=%d free=[%s] premium=[%s]}",
+						c.GetId(), c.GetSortIndex(), c.GetTaskType(), printInt32s(c.GetTaskParams()), c.GetTaskTargetNum(),
+						printPbItems(c.GetFreeReward()), printPbItems(c.GetPremiumReward())))
+				}
+				fmt.Printf("   ZhanLingGoalCfgResponse: typeId=%d cfgs=[%s]\n", r.GetTypeId(), strings.Join(cs, ","))
+			}
+		case 2100204:
+			r := &pb.ZhanLingGoalRechargeMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ZhanLingGoalRechargeMessage: typeId=%d\n", r.GetTypeId())
+			}
+		case 2100701:
+			r := &pb.QiRiMuBiaoInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   QiRiMuBiaoInfoResponse: day=%d endTime=%d tasks=[%s] stageRewards=%s\n",
+					r.GetDay(), r.GetEndTime(), printTasks(r.GetTasks()), printInt32s(r.GetStageRewards()))
+			}
+		case 2100702:
+			r := &pb.QRMBTakeTaskRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   QRMBTakeTaskRewardResponse: task=[%s]\n", printTasks([]*pb.PbTask{r.GetTask()}))
+			}
+		case 2100703:
+			r := &pb.QRMBTakeFinalRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   QRMBTakeFinalRewardResponse: stageId=%d\n", r.GetStageId())
+			}
+		case 2100801:
+			r := &pb.ChongBangRewardPreviewResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				rs := make([]string, 0, len(r.GetRewards()))
+				for _, rw := range r.GetRewards() {
+					rs = append(rs, fmt.Sprintf("{rankUp=%d rankDown=%d items=[%s]}",
+						rw.GetRankUp(), rw.GetRankDown(), printPbItems(rw.GetItems())))
+				}
+				fmt.Printf("   ChongBangRewardPreviewResponse: typeId=%d rewards=[%s]\n", r.GetTypeId(), strings.Join(rs, ","))
+			}
+		case 2101001:
+			r := &pb.HuoDongMuBiaoInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   HuoDongMuBiaoInfoResponse: typeId=%d tasks=[%s]\n", r.GetTypeId(), printTasks(r.GetTasks()))
+			}
+		case 2101002:
+			r := &pb.HuoDongMuBiaoTakeRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   HuoDongMuBiaoTakeRewardResponse: typeId=%d task=[%s] newTasks=[%s]\n",
+					r.GetTypeId(), printTasks([]*pb.PbTask{r.GetTasks()}), printTasks(r.GetNewTasks()))
+			}
+		case 2101003:
+			r := &pb.HuoDongMuBiaoCfgResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				cs := make([]string, 0, len(r.GetCfgs()))
+				for _, c := range r.GetCfgs() {
+					cs = append(cs, fmt.Sprintf("{id=%d index=%d target=%d select=[%s] rewards=[%s] desc=%s}",
+						c.GetId(), c.GetIndex(), c.GetTaskTargetNum(), printPbItems(c.GetSelectRewards()),
+						printPbItems(c.GetRewards()), c.GetDesc()))
+				}
+				fmt.Printf("   HuoDongMuBiaoCfgResponse: typeId=%d cfgs=[%s]\n", r.GetTypeId(), strings.Join(cs, ","))
+			}
+		case 2101101:
+			r := &pb.MeiRiChongZhiInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MeiRiChongZhiInfoResponse: typeId=%d tasks=[%s]\n", r.GetTypeId(), printTasks(r.GetTasks()))
+			}
+		case 2101102:
+			r := &pb.MeiRiChongZhiTakeRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MeiRiChongZhiTakeRewardResponse: typeId=%d task=[%s] newTasks=[%s]\n",
+					r.GetTypeId(), printTasks([]*pb.PbTask{r.GetTasks()}), printTasks(r.GetNewTasks()))
+			}
+		case 2101103:
+			r := &pb.MeiRiChongZhiCfgResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				cs := make([]string, 0, len(r.GetCfgs()))
+				for _, c := range r.GetCfgs() {
+					cs = append(cs, fmt.Sprintf("{id=%d index=%d target=%d select=[%s] rewards=[%s] desc=%s}",
+						c.GetId(), c.GetIndex(), c.GetTaskTargetNum(), printPbItems(c.GetSelectRewards()),
+						printPbItems(c.GetRewards()), c.GetDesc()))
+				}
+				fmt.Printf("   MeiRiChongZhiCfgResponse: typeId=%d cfgs=[%s]\n", r.GetTypeId(), strings.Join(cs, ","))
+			}
+		case 2101104:
+			r := &pb.MeiRiChongZhiChangeMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MeiRiChongZhiChangeMessage: typeId=%d task=[%s]\n",
+					r.GetTypeId(), printTasks([]*pb.PbTask{r.GetTasks()}))
+			}
 		}
 		return true
 	}
@@ -1765,6 +1923,54 @@ func main() {
 			case "zgtakefree": // zgtakefree:<typeId>:<giftId>
 				req = &pb.ZhiGouTakeFreeRequest{TypeId: int32(atoi(1)), Id: int32(atoi(2))}
 				stop = 2100904
+			case "zlinfo": // zlinfo:<typeId>
+				req = &pb.ZhanLingExpInfoRequest{TypeId: int32(atoi(1))}
+				stop = 2100101
+			case "zlreward": // zlreward:<typeId>
+				req = &pb.ZhanLingExpRewardRequest{TypeId: int32(atoi(1))}
+				stop = 2100102
+			case "zlbuy": // zlbuy:<typeId>:<buyLevel>
+				req = &pb.ZhanLingExpBuyLevelRequest{TypeId: int32(atoi(1)), BuyLevel: int32(atoi(2))}
+				stop = 2100103
+			case "zlcfg": // zlcfg:<typeId>
+				req = &pb.ZhanLingExpCfgRequest{TypeId: int32(atoi(1))}
+				stop = 2100104
+			case "zlginfo": // zlginfo:<typeId>
+				req = &pb.ZhanLingGoalInfoRequest{TypeId: int32(atoi(1))}
+				stop = 2100201
+			case "zlgreward": // zlgreward:<typeId>
+				req = &pb.ZhanLingGoalRewardRequest{TypeId: int32(atoi(1))}
+				stop = 2100202
+			case "zlgcfg": // zlgcfg:<typeId>
+				req = &pb.ZhanLingGoalCfgRequest{TypeId: int32(atoi(1))}
+				stop = 2100203
+			case "qrmbtake": // qrmbtake:<taskId>
+				req = &pb.QRMBTakeTaskRewardRequest{TaskId: int32(atoi(1))}
+				stop = 2100702
+			case "qrmbfinal": // qrmbfinal:<stageId>
+				req = &pb.QRMBTakeFinalRewardRequest{StageId: int32(atoi(1))}
+				stop = 2100703
+			case "cbpreview": // cbpreview:<typeId>
+				req = &pb.ChongBangRewardPreviewRequest{TypeId: int32(atoi(1))}
+				stop = 2100801
+			case "hdinfo": // hdinfo:<typeId>
+				req = &pb.HuoDongMuBiaoInfoRequest{TypeId: int32(atoi(1))}
+				stop = 2101001
+			case "hdtake": // hdtake:<typeId>:<taskId>:<selectItem>
+				req = &pb.HuoDongMuBiaoTakeRewardRequest{TypeId: int32(atoi(1)), TaskId: int32(atoi(2)), SelectItem: int32(atoi(3))}
+				stop = 2101002
+			case "hdcfg": // hdcfg:<typeId>
+				req = &pb.HuoDongMuBiaoCfgRequest{TypeId: int32(atoi(1))}
+				stop = 2101003
+			case "mrcinfo": // mrcinfo:<typeId>
+				req = &pb.MeiRiChongZhiInfoRequest{TypeId: int32(atoi(1))}
+				stop = 2101101
+			case "mrctake": // mrctake:<typeId>:<taskId>:<selectItem>
+				req = &pb.MeiRiChongZhiTakeRewardRequest{TypeId: int32(atoi(1)), TaskId: int32(atoi(2)), SelectItem: int32(atoi(3))}
+				stop = 2101102
+			case "mrccfg": // mrccfg:<typeId>
+				req = &pb.MeiRiChongZhiCfgRequest{TypeId: int32(atoi(1))}
+				stop = 2101103
 			case "recv": // recv:<ms>: print pushes arriving during the window
 				end := time.Now().Add(time.Duration(atoi(1)) * time.Millisecond)
 				for {

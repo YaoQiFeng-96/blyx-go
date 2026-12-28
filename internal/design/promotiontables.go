@@ -278,3 +278,131 @@ func (t *ZhiGouLiBaoTable) FindInActivityIdCollector(activityID int32) []*ZhiGou
 	}
 	return t.byActivity[activityID]
 }
+
+// ---------- P1001经验类战令奖励_ZhanLingExp ----------
+
+// ZhanLingExpRow is one battle-pass exp reward level config (Java ZhanLingExpCfg).
+type ZhanLingExpRow struct {
+	ID            int32
+	ActivityID    int32
+	Level         int32
+	NeedExp       int64
+	FreeReward    []Item
+	PremiumReward []Item
+	BuyLevelCost  []Item // single cost column
+}
+
+// ZhanLingExpTable indexes rows by (activityId, level) and keeps activity collectors in file order.
+type ZhanLingExpTable struct {
+	rows         []*ZhanLingExpRow
+	byActivity   map[int32][]*ZhanLingExpRow
+	byActivityLv map[[2]int32]*ZhanLingExpRow
+}
+
+func newZhanLingExpTable(raw *Table) *ZhanLingExpTable {
+	t := &ZhanLingExpTable{
+		byActivity:   map[int32][]*ZhanLingExpRow{},
+		byActivityLv: map[[2]int32]*ZhanLingExpRow{},
+	}
+	for _, r := range raw.Rows {
+		row := &ZhanLingExpRow{
+			ID:            r.Int32("id"),
+			ActivityID:    r.Int32("activityId"),
+			Level:         r.Int32("level"),
+			NeedExp:       int64(r.Int("needExp")),
+			FreeReward:    r.Items("freeReward"),
+			PremiumReward: r.Items("premiumReward"),
+			BuyLevelCost:  r.Items("buyLevelCost"),
+		}
+		t.rows = append(t.rows, row)
+		t.byActivity[row.ActivityID] = append(t.byActivity[row.ActivityID], row)
+		t.byActivityLv[[2]int32{row.ActivityID, row.Level}] = row
+	}
+	return t
+}
+
+func (t *ZhanLingExpTable) All() []*ZhanLingExpRow {
+	if t == nil {
+		return nil
+	}
+	return t.rows
+}
+
+func (t *ZhanLingExpTable) GetInActivityIdCollector(activityID int32) []*ZhanLingExpRow {
+	if t == nil {
+		return nil
+	}
+	return t.byActivity[activityID]
+}
+
+func (t *ZhanLingExpTable) FindInActivityIdLevelIndex(activityID, level int32) *ZhanLingExpRow {
+	if t == nil {
+		return nil
+	}
+	return t.byActivityLv[[2]int32{activityID, level}]
+}
+
+// ---------- P1002目标类战令奖励_ZhanLingGoal ----------
+
+// ZhanLingGoalRow is one battle-pass goal task config (Java ZhanLingGoalCfg).
+type ZhanLingGoalRow struct {
+	ID            int32
+	ActivityID    int32
+	SortIndex     int32
+	TaskType      string
+	TaskParams    []int32
+	TaskTargetNum int64
+	FreeReward    []Item
+	PremiumReward []Item
+}
+
+// ZhanLingGoalTable indexes rows by id and preserves activityId collectors in file order.
+type ZhanLingGoalTable struct {
+	rows       []*ZhanLingGoalRow
+	byID       map[int32]*ZhanLingGoalRow
+	byActivity map[int32][]*ZhanLingGoalRow
+}
+
+func newZhanLingGoalTable(raw *Table) *ZhanLingGoalTable {
+	t := &ZhanLingGoalTable{
+		byID:       map[int32]*ZhanLingGoalRow{},
+		byActivity: map[int32][]*ZhanLingGoalRow{},
+	}
+	for _, r := range raw.Rows {
+		row := &ZhanLingGoalRow{
+			ID:            r.Int32("id"),
+			ActivityID:    r.Int32("activityId"),
+			SortIndex:     r.Int32("sortIndex"),
+			TaskType:      r.Str("taskType"),
+			TaskParams:    r.Int32s("taskParams"),
+			TaskTargetNum: int64(r.Int("taskTargetNum")),
+			FreeReward:    r.Items("freeReward"),
+			PremiumReward: r.Items("premiumReward"),
+		}
+		t.rows = append(t.rows, row)
+		t.byID[row.ID] = row
+		t.byActivity[row.ActivityID] = append(t.byActivity[row.ActivityID], row)
+	}
+	return t
+}
+
+func (t *ZhanLingGoalTable) All() []*ZhanLingGoalRow {
+	if t == nil {
+		return nil
+	}
+	return t.rows
+}
+
+func (t *ZhanLingGoalTable) Get(id int32) *ZhanLingGoalRow {
+	if t == nil {
+		return nil
+	}
+	return t.byID[id]
+}
+
+func (t *ZhanLingGoalTable) GetInActivityIdCollector(activityID int32) []*ZhanLingGoalRow {
+	if t == nil {
+		return nil
+	}
+	return t.byActivity[activityID]
+}

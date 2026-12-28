@@ -8,9 +8,17 @@ const (
 	GameCauseDungeonPass       int32 = 2200003
 	GameCauseDungeonRankFinish int32 = 2200004
 
-	GameCauseTTTTQReward  int32 = 2100401
-	GameCauseCZJJReward   int32 = 2100601
-	GameCauseZGFreeReward int32 = 2100901
+	GameCauseTTTTQReward     int32 = 2100401
+	GameCauseCZJJReward      int32 = 2100601
+	GameCauseZGFreeReward    int32 = 2100901
+	GameCauseZLEXPBuyLevel   int32 = 2100101
+	GameCauseZLEXPReward     int32 = 2100102
+	GameCauseZLGoalReward    int32 = 2100103
+	GameCauseQRMBTaskReward  int32 = 2100701
+	GameCauseQRMBFinalReward int32 = 2100702
+	GameCauseKFCBRankReward  int32 = 2100801
+	GameCauseHDMBTaskReward  int32 = 2101001
+	GameCauseMRCZReward      int32 = 2101101
 
 	GameCauseBattleEnter     int32 = 300002
 	GameCauseMainlineHarvest int32 = 400001
@@ -112,6 +120,14 @@ var gameCauseTexts = map[int32]string{
 	GameCauseTTTTQReward:                "通天塔特权奖励",
 	GameCauseCZJJReward:                 "成长基金奖励",
 	GameCauseZGFreeReward:               "直购免费奖励",
+	GameCauseZLEXPBuyLevel:              "经验战令购买等级",
+	GameCauseZLEXPReward:                "经验战令购买等级",
+	GameCauseZLGoalReward:               "目标战令领取奖励",
+	GameCauseQRMBTaskReward:             "七日目标任务奖励",
+	GameCauseQRMBFinalReward:            "七日目标阶段奖励",
+	GameCauseKFCBRankReward:             "伙伴战力榜排名奖励",
+	GameCauseHDMBTaskReward:             "活动目标任务奖励",
+	GameCauseMRCZReward:                 "每日充值奖励",
 	GameCauseMainlineHarvest:            "主线资源收割",
 	GameCauseMainlineNpcOpen:            "NPC开启",
 	GameCauseMainlineFinTask:            "完成主线任务",

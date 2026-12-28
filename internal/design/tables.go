@@ -84,6 +84,14 @@ type Tables struct {
 	TongTianTaTeQuanReward  *TongTianTaTeQuanRewardTable
 	ChengZhangJiJin         *ChengZhangJiJinTable
 	ZhiGouLiBao             *ZhiGouLiBaoTable
+	ZhanLingExp             *ZhanLingExpTable
+	ZhanLingGoal            *ZhanLingGoalTable
+	LanguageAuto            *LanguageAutoTable
+	QiRiMuBiaoTask          *QiRiMuBiaoTaskTable
+	QiRiMuBiaoStage         *QiRiMuBiaoStageTable
+	ActiveRankRewards       *ActiveRankRewardsTable
+	ActivityRewards         *ActivityRewardsTable
+	MeiRiChongZhi           *MeiRiChongZhiTable
 	PrivilegeBoost          *PrivilegeBoostTable
 	PrivilegeBoostType      *PrivilegeBoostTypeTable
 	TrainingGeneralCamp     *TrainingGeneralCampTable
@@ -181,6 +189,14 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"TongTianTaTeQuanReward", func(t *Tables, raw *Table) { t.TongTianTaTeQuanReward = newTongTianTaTeQuanRewardTable(raw) }},
 		{"ChengZhangJiJin", func(t *Tables, raw *Table) { t.ChengZhangJiJin = newChengZhangJiJinTable(raw) }},
 		{"ZhiGouLiBao", func(t *Tables, raw *Table) { t.ZhiGouLiBao = newZhiGouLiBaoTable(raw) }},
+		{"ZhanLingExp", func(t *Tables, raw *Table) { t.ZhanLingExp = newZhanLingExpTable(raw) }},
+		{"ZhanLingGoal", func(t *Tables, raw *Table) { t.ZhanLingGoal = newZhanLingGoalTable(raw) }},
+		{"LanguageAuto", func(t *Tables, raw *Table) { t.LanguageAuto = newLanguageAutoTable(raw) }},
+		{"QiRiMuBiaoTask", func(t *Tables, raw *Table) { t.QiRiMuBiaoTask = newQiRiMuBiaoTaskTable(raw) }},
+		{"QiRiMuBiaoStage", func(t *Tables, raw *Table) { t.QiRiMuBiaoStage = newQiRiMuBiaoStageTable(raw) }},
+		{"ActiveRankRewards", func(t *Tables, raw *Table) { t.ActiveRankRewards = newActiveRankRewardsTable(raw) }},
+		{"ActivityRewards", func(t *Tables, raw *Table) { t.ActivityRewards = newActivityRewardsTable(raw) }},
+		{"MeiRiChongZhi", func(t *Tables, raw *Table) { t.MeiRiChongZhi = newMeiRiChongZhiTable(raw) }},
 		{"RankReward", func(t *Tables, raw *Table) { t.RankReward = newRankRewardTable(raw) }},
 		{"Fairyland", func(t *Tables, raw *Table) { t.Fairyland = newFairylandTable(raw) }},
 		{"FairylandMonster", func(t *Tables, raw *Table) { t.FairylandMonster = newFairylandMonsterTable(raw) }},

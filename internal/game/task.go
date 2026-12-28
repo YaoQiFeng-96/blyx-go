@@ -20,10 +20,13 @@ const (
 
 // Task system types (PbTaskSystemType / module.task.TaskSystem).
 const (
-	taskSystemMainline    int32 = 1
-	taskSystemDaily       int32 = 2
-	taskSystemWeekly      int32 = 3
-	taskSystemAchievement int32 = 7
+	taskSystemMainline     int32 = 1
+	taskSystemDaily        int32 = 2
+	taskSystemWeekly       int32 = 3
+	taskSystemQRMB         int32 = 4
+	taskSystemHDMB         int32 = 5
+	taskSystemZhanLingGoal int32 = 6
+	taskSystemAchievement  int32 = 7
 )
 
 // Task type identities (module.task.TaskType).
@@ -379,6 +382,15 @@ func (s *Service) emitTaskChangesOnPlayer(ctx context.Context, pid int64, mp *ma
 		s.pushToPlayer(pid, msg)
 	}
 	s.applyAchievementTaskChanges(ctx, pid, changes)
+	for _, msg := range s.applyZhanLingGoalTaskChanges(ctx, pid, changes) {
+		s.pushToPlayer(pid, msg)
+	}
+	for _, msg := range s.applyQiRiMuBiaoTaskChanges(ctx, pid, changes) {
+		s.pushToPlayer(pid, msg)
+	}
+	for _, msg := range s.applyHuoDongMuBiaoTaskChanges(ctx, pid, changes) {
+		s.pushToPlayer(pid, msg)
+	}
 }
 
 // collectTaskChangeMessages applies changes to the MAINLINE, DAILY_TASK,
@@ -402,6 +414,9 @@ func (s *Service) collectTaskChangeMessages(ctx context.Context, pid int64, chan
 		out = append(out, msg)
 	}
 	s.applyAchievementTaskChanges(ctx, pid, changes)
+	out = append(out, s.applyZhanLingGoalTaskChanges(ctx, pid, changes)...)
+	out = append(out, s.applyQiRiMuBiaoTaskChanges(ctx, pid, changes)...)
+	out = append(out, s.applyHuoDongMuBiaoTaskChanges(ctx, pid, changes)...)
 	return out
 }
 

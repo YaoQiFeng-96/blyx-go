@@ -63,7 +63,12 @@ type promotionLogicService interface {
 
 func (s *Service) registerPromotionLogics() {
 	s.promotionLogics = map[int32]promotionLogicService{
-		PromotionLogicZhiGou: zhiGouPromotionService{},
+		PromotionLogicZhanLingExp:  zhanLingExpPromotionService{},
+		PromotionLogicZhanLingGoal: zhanLingGoalPromotionService{},
+		PromotionLogicChongBang:    chongBangPromotionService{},
+		PromotionLogicZhiGou:       zhiGouPromotionService{},
+		PromotionLogicHuoDong:      huoDongMuBiaoPromotionService{},
+		PromotionLogicMeiRi:        meiRiChongZhiPromotionService{},
 	}
 }
 
@@ -342,6 +347,32 @@ func (s *Service) assertPromotionRunning(ctx context.Context, serverID, typeID i
 	}
 	if !ok {
 		return bizerr.New(bizerr.PromotionNotRunning, strconv.Itoa(int(typeID)))
+	}
+	return nil
+}
+
+// promotionIsOpening ports PromotionControlService.isOpening: now strictly
+// between start_time and end_time regardless of stage.
+func (s *Service) promotionIsOpening(ctx context.Context, serverID, typeID int32) (bool, error) {
+	control, err := s.promotionControls.GetByServerType(ctx, serverID, typeID)
+	if err != nil {
+		return false, err
+	}
+	if control == nil {
+		return false, nil
+	}
+	now := time.Now()
+	return now.After(control.StartTime) && now.Before(control.EndTime), nil
+}
+
+// assertPromotionOpening ports PromotionControlService.assertOpening.
+func (s *Service) assertPromotionOpening(ctx context.Context, serverID, typeID int32) error {
+	ok, err := s.promotionIsOpening(ctx, serverID, typeID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return bizerr.New(bizerr.PromotionNotOpening, strconv.Itoa(int(typeID)))
 	}
 	return nil
 }

@@ -83,6 +83,12 @@ type Service struct {
 	tongTianTaTeQuan     *store.TongTianTaTeQuanRepo
 	chengZhangJiJin      *store.ChengZhangJiJinRepo
 	zhiGou               *store.ZhiGouRepo
+	zhanLingExp          *store.ZhanLingExpRepo
+	zhanLingGoal         *store.ZhanLingGoalRepo
+	qiRiMuBiao           *store.QiRiMuBiaoRepo
+	chongBang            *store.ChongBangRepo
+	huoDongMuBiao        *store.HuoDongMuBiaoRepo
+	meiRiChongZhi        *store.MeiRiChongZhiRepo
 	privilegeBoosts      *store.PrivilegeBoostRepo
 	mailsRepo            *store.MailRepo
 	mailPlayers          *store.MailPlayerRepo
@@ -209,6 +215,12 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		tongTianTaTeQuan:     store.NewTongTianTaTeQuanRepo(db),
 		chengZhangJiJin:      store.NewChengZhangJiJinRepo(db),
 		zhiGou:               store.NewZhiGouRepo(db),
+		zhanLingExp:          store.NewZhanLingExpRepo(db),
+		zhanLingGoal:         store.NewZhanLingGoalRepo(db),
+		qiRiMuBiao:           store.NewQiRiMuBiaoRepo(db),
+		chongBang:            store.NewChongBangRepo(db),
+		huoDongMuBiao:        store.NewHuoDongMuBiaoRepo(db),
+		meiRiChongZhi:        store.NewMeiRiChongZhiRepo(db),
 		privilegeBoosts:      store.NewPrivilegeBoostRepo(db),
 		mailsRepo:            store.NewMailRepo(db),
 		mailPlayers:          store.NewMailPlayerRepo(db),

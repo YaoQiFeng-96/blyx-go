@@ -562,4 +562,101 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.ZhiGouTakeFreeRequest)
 		return svc.ZhiGouTakeFree(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId(), req.GetId())
 	})
+	// ---------- ZhanLingExpHandler (经验类战令) ----------
+
+	// info (2100101)
+	r.Register(&pb.ZhanLingExpInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ZhanLingExpInfoRequest)
+		return svc.ZhanLingExpInfo(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId())
+	})
+	// reward (2100102)
+	r.Register(&pb.ZhanLingExpRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ZhanLingExpRewardRequest)
+		return svc.ZhanLingExpReward(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId())
+	})
+	// buyLevel (2100103)
+	r.Register(&pb.ZhanLingExpBuyLevelRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ZhanLingExpBuyLevelRequest)
+		return svc.ZhanLingExpBuyLevel(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId(), req.GetBuyLevel())
+	})
+	// cfg (2100104)
+	r.Register(&pb.ZhanLingExpCfgRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ZhanLingExpCfgRequest)
+		return svc.ZhanLingExpCfg(context.Background(), req.GetTypeId())
+	})
+
+	// ---------- ZhanLingGoalHandler (目标类战令) ----------
+
+	// info (2100201)
+	r.Register(&pb.ZhanLingGoalInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ZhanLingGoalInfoRequest)
+		return svc.ZhanLingGoalInfo(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId())
+	})
+	// reward (2100202)
+	r.Register(&pb.ZhanLingGoalRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ZhanLingGoalRewardRequest)
+		return svc.ZhanLingGoalReward(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId())
+	})
+	// cfg (2100203)
+	r.Register(&pb.ZhanLingGoalCfgRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ZhanLingGoalCfgRequest)
+		return svc.ZhanLingGoalCfg(context.Background(), req.GetTypeId())
+	})
+
+	// ---------- QiRiMuBiaoHandler (七日目标) ----------
+
+	// taskReward (2100702)
+	r.Register(&pb.QRMBTakeTaskRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.QRMBTakeTaskRewardRequest)
+		return svc.QRMBTakeTaskReward(context.Background(), ctx.Sess.PlayerID(), req.GetTaskId())
+	})
+	// finalReward (2100703)
+	r.Register(&pb.QRMBTakeFinalRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.QRMBTakeFinalRewardRequest)
+		return svc.QRMBTakeFinalReward(context.Background(), ctx.Sess.PlayerID(), req.GetStageId())
+	})
+
+	// ---------- ChongBangHandler (冲榜) ----------
+
+	// rewardPreview (2100801)
+	r.Register(&pb.ChongBangRewardPreviewRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ChongBangRewardPreviewRequest)
+		return svc.ChongBangRewardPreview(context.Background(), req.GetTypeId())
+	})
+
+	// ---------- HuoDongMuBiaoHandler (活动目标) ----------
+
+	// info (2101001)
+	r.Register(&pb.HuoDongMuBiaoInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.HuoDongMuBiaoInfoRequest)
+		return svc.HuoDongMuBiaoInfo(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId())
+	})
+	// takeReward (2101002)
+	r.Register(&pb.HuoDongMuBiaoTakeRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.HuoDongMuBiaoTakeRewardRequest)
+		return svc.HuoDongMuBiaoTakeReward(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId(), req.GetTaskId(), req.GetSelectItem())
+	})
+	// cfg (2101003)
+	r.Register(&pb.HuoDongMuBiaoCfgRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.HuoDongMuBiaoCfgRequest)
+		return svc.HuoDongMuBiaoCfg(context.Background(), req.GetTypeId())
+	})
+
+	// ---------- MeiRiChongZhiHandler (每日充值) ----------
+
+	// info (2101101)
+	r.Register(&pb.MeiRiChongZhiInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MeiRiChongZhiInfoRequest)
+		return svc.MeiRiChongZhiInfo(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId())
+	})
+	// takeReward (2101102)
+	r.Register(&pb.MeiRiChongZhiTakeRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MeiRiChongZhiTakeRewardRequest)
+		return svc.MeiRiChongZhiTakeReward(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId(), req.GetTaskId(), req.GetSelectItem())
+	})
+	// cfgs (2101103)
+	r.Register(&pb.MeiRiChongZhiCfgRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MeiRiChongZhiCfgRequest)
+		return svc.MeiRiChongZhiCfg(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId())
+	})
 }

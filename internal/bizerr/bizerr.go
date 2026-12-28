@@ -194,6 +194,19 @@ const (
 	PromotionNotMatch   int32 = 2100003
 	PromotionNotRunning int32 = 2100004
 	PromotionNotOpening int32 = 2100005
+	ZLNoReward          int32 = 2100101
+	ZLBuyHigh           int32 = 2100102
+	ZLMaxLevel          int32 = 2100103
+	QRMBTaskNull        int32 = 2100701
+	QRMBTaskNotFin      int32 = 2100702
+	QRMBTaskRewardTook  int32 = 2100703
+	QRMBFinalNotFin     int32 = 2100704
+	QRMBFinalRewardTook int32 = 2100705
+	HDMBTaskError       int32 = 2101001
+	HDMBTaskUnDone      int32 = 2101002
+	HDMBTaskEmpty       int32 = 2101003
+	MRCZRewardTook      int32 = 2101101
+	MRCZRewardLock      int32 = 2101102
 	TTTTQErrorParam     int32 = 2100401
 	TTTTQNoReward       int32 = 2100402
 	TTTTQVipLack        int32 = 2100403
@@ -433,6 +446,19 @@ var texts = map[int32]string{
 	PromotionNotMatch:                "活动%s类型错误",
 	PromotionNotRunning:              "活动%s不在进行中",
 	PromotionNotOpening:              "活动%s不在开启中",
+	ZLNoReward:                       "当前战令没有奖励可以领取",
+	ZLBuyHigh:                        "该战令已购买高级奖品",
+	ZLMaxLevel:                       "该战令已满级",
+	QRMBTaskNull:                     "未找到该七日目标任务%s",
+	QRMBTaskNotFin:                   "该七日目标任务还没有完成",
+	QRMBTaskRewardTook:               "该七日目标任务奖励已经领取",
+	QRMBFinalNotFin:                  "该七日目标阶段奖励目标还没有完成",
+	QRMBFinalRewardTook:              "该七日目标阶段奖励已经领取",
+	HDMBTaskError:                    "未找到该任务数据",
+	HDMBTaskUnDone:                   "该任务还没有完成",
+	HDMBTaskEmpty:                    "该任务奖励已经领取",
+	MRCZRewardTook:                   "该奖励已经领取",
+	MRCZRewardLock:                   "还没有达到领取该奖励的条件",
 	TTTTQErrorParam:                  "塔类型参数错误%s",
 	TTTTQNoReward:                    "当前没有通天塔特权奖励可以领取",
 	TTTTQVipLack:                     "还没有达到购买该通天塔特权奖励的VIP等级要求",

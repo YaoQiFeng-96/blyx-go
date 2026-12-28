@@ -327,11 +327,11 @@ func (s *Service) getRankRewardEntity(ctx context.Context, typ int32) (*store.Ra
 }
 
 // rankServiceRegistered reports whether PlayerRankService.getService(rankType)
-// is non-nil in Java. Type 8 is registered by its module (promotions) which is
-// not migrated yet.
+// is non-nil in Java. Type 8 (hero recruit) is registered by the ChongBang
+// promotions module.
 func rankServiceRegistered(typ int32) bool {
 	switch typ {
-	case 1, 2, 3, 4, 5, 6, 7, 11:
+	case 1, 2, 3, 4, 5, 6, 7, 8, 11:
 		return true
 	}
 	return false
@@ -633,6 +633,19 @@ func (s *Service) rankInitWhenMyRankNotFound(ctx context.Context, typ int32, pid
 			return false, err
 		}
 		if err := s.updateRankReward(ctx, typ, pid, totalScore); err != nil {
+			return false, err
+		}
+		return true, nil
+	case 8:
+		// HeroRecruitRankService.initWhenMyRankNotFound
+		entity, err := s.getChongBangEntity(ctx, pid, chongBangHeroRecruitActivityID)
+		if err != nil {
+			return false, err
+		}
+		if entity.Score <= 0 {
+			return false, nil
+		}
+		if err := s.updateRank(ctx, typ, pid, entity.Score, 0); err != nil {
 			return false, err
 		}
 		return true, nil

@@ -146,6 +146,13 @@ type RecruitNumEvent struct {
 	CostDiamond bool
 }
 
+// HeroRecruitRankEvent ports module.promotions.p1008chongbang.event.HeroRecruitRankEvent
+// (listener: HeroRecruitRankService).
+type HeroRecruitRankEvent struct {
+	PlayerID int64
+	TypeID   int32
+}
+
 // RecruitRefreshEvent ports module.recruit.event.RecruitRefreshEvent
 // (ITaskEvent: RECRUIT_REFRESH when countHand; listener: RecruitTimesLogger).
 type RecruitRefreshEvent struct {
@@ -272,7 +279,9 @@ func (s *Service) registerRechargeEvents() {
 func (s *Service) registerEvents() {
 	s.registerXianShiLiBaoEvents()
 	s.registerRechargeEvents()
+	s.registerMeiRiChongZhiEvents()
 	s.registerRecruitEvents()
+	s.registerChongBangEvents()
 	s.registerRankEvents()
 
 	s.registerPlayerFightingEvents()

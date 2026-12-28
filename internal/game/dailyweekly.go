@@ -360,6 +360,8 @@ func (dayPointStorer) doAdd(ctx context.Context, s *Service, pid int64, items []
 	if err := s.dailyTasks.Update(ctx, row); err != nil {
 		return nil, err
 	}
+	// Java DayPointStorer.doAdd: zhanLingExpService.addExp(entityId, total)
+	s.addZhanLingExp(ctx, pid, total)
 	return detailsFromItems(items), nil
 }
 func (dayPointStorer) doCost(_ context.Context, _ *Service, _ int64, _ []design.Item) ([]thingDetail, error) {
@@ -394,6 +396,8 @@ func (weekPointStorer) doAdd(ctx context.Context, s *Service, pid int64, items [
 	if err := s.weeklyTasks.Update(ctx, row); err != nil {
 		return nil, err
 	}
+	// Java WeekPointStorer.doAdd: zhanLingExpService.addExp(entityId, total)
+	s.addZhanLingExp(ctx, pid, total)
 	return detailsFromItems(items), nil
 }
 func (weekPointStorer) doCost(_ context.Context, _ *Service, _ int64, _ []design.Item) ([]thingDetail, error) {

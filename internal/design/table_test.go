@@ -685,6 +685,78 @@ func TestLoadTables(t *testing.T) {
 			"\"1001\",\"1009001\",\"0\",\"2#10|1040014#1\",\"1\",\"1\"\n"+
 			"\"1002\",\"1009001\",\"12001\",\"2#60|1#300\",\"1\",\"2\"\n")
 
+	writeCSV(t, dir, "P1001经验类战令奖励_ZhanLingExp.csv",
+		"\"#name ZhanLingExp\",\"#unique id\",\"#collector activityId\",\"#index activityId level\",\"\",\"\",\"\"\n"+
+			"\"id\",\"activityId\",\"level\",\"needExp\",\"freeReward\",\"premiumReward\",\"buyLevelCost\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"reward[]\",\"reward[]\",\"cost\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"活动类型ID\",\"等级\",\"升至本级所需经验\",\"免费奖励\",\"高级奖励\",\"购买本等级消耗\"\n"+
+			"\"1\",\"1001001\",\"1\",\"100\",\"1#50\",\"1#100|1040013#50\",\"2#20\"\n"+
+			"\"2\",\"1001001\",\"2\",\"200\",\"1#60\",\"2#80\",\"2#30\"\n")
+
+	writeCSV(t, dir, "P1002目标类战令奖励_ZhanLingGoal.csv",
+		"\"#name ZhanLingGoal\",\"#unique id\",\"#collector activityId\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"activityId\",\"sortIndex\",\"taskType\",\"taskParams\",\"taskTargetNum\",\"freeReward\",\"premiumReward\"\n"+
+			"\"int\",\"int\",\"int\",\"string\",\"int[]\",\"long\",\"reward[]\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"S\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"任务ID\",\"活动类型ID\",\"排序编号\",\"任务类型\",\"任务参数\",\"任务完成目标数量\",\"免费奖励\",\"高级奖励\"\n"+
+			"\"1001\",\"1002001\",\"1\",\"ROLE_LEVEL\",\"\",\"5\",\"2#50\",\"2#500|5#100\"\n"+
+			"\"1002\",\"1002001\",\"2\",\"RECRUIT_NUM\",\"100\",\"5\",\"2#60\",\"2#600\"\n")
+
+	writeCSV(t, dir, "YLanguageAuto_LanguageAuto.csv",
+		"\"#name LanguageAuto\",\"#unique id\",\"#index langId\"\n"+
+			"\"id\",\"langId\",\"cn\",\"en\"\n"+
+			"\"int\",\"string\",\"string\",\"string\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"语言ID\",\"简体中文\",\"英文\"\n"+
+			"\"1\",\"MeiRiChongZhi_Desc_1\",\"累计1天充值30元\",\"\"\n"+
+			"\"2\",\"MeiRiChongZhi_Desc_2\",\"累计2天充值30元\",\"Day2 recharge\"\n")
+
+	writeCSV(t, dir, "P1007七日目标_QiRiMuBiaoTask.csv",
+		"\"#name QiRiMuBiaoTask\",\"#unique id\",\"\",\"#collector day\",\"\",\"\",\"\"\n"+
+			"\"id\",\"day\",\"taskType\",\"taskParams\",\"taskTargetNum\",\"score\",\"rewards\"\n"+
+			"\"int\",\"int\",\"string\",\"int[]\",\"long\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"S\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"任务ID\",\"天数\",\"任务类型\",\"任务参数\",\"任务完成目标数量\",\"积分\",\"奖励\"\n"+
+			"\"2001\",\"1\",\"ROLE_LEVEL\",\"\",\"5\",\"10\",\"2#50\"\n"+
+			"\"2002\",\"2\",\"RECRUIT_NUM\",\"100\",\"3\",\"20\",\"2#60|5#1\"\n")
+
+	writeCSV(t, dir, "P1007七日目标阶段奖励_QiRiMuBiaoStage.csv",
+		"\"#name QiRiMuBiaoStage\",\"#unique id\",\"\"\n"+
+			"\"id\",\"condition\",\"reward\"\n"+
+			"\"int\",\"int\",\"reward\"\n"+
+			"\"*\",\"*\",\"*\"\n"+
+			"\"阶段ID\",\"条件\",\"奖励\"\n"+
+			"\"1\",\"2\",\"1#100\"\n")
+
+	writeCSV(t, dir, "H活动-排行榜奖励配置表_ActiveRankRewards.csv",
+		"\"#name ActiveRankRewards\",\"#unique id\",\"#collector activeId\",\"\",\"\"\n"+
+			"\"id\",\"activeId\",\"rankUp\",\"rankDown\",\"rewards\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"活动id\",\"排名上限\",\"排名下限\",\"排名奖励\"\n"+
+			"\"3001\",\"1008001\",\"1\",\"1\",\"1#100\"\n"+
+			"\"3002\",\"1008001\",\"2\",\"3\",\"1#50\"\n"+
+			"\"3003\",\"1008001\",\"4\",\"0\",\"1#10\"\n")
+
+	writeCSV(t, dir, "H活动-奖励配置表_ActivityRewards.csv",
+		"\"#name ActivityRewards\",\"#unique id\",\"#collector templateId\",\"\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"templateId\",\"index\",\"taskType\",\"taskParams\",\"taskTargetNum\",\"selectRewards\",\"rewards\",\"desc\"\n"+
+			"\"int\",\"int\",\"int\",\"string\",\"int[]\",\"long\",\"reward[]\",\"reward[]\",\"lang\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"任务ID\",\"活动ID\",\"显示顺序\",\"任务类型\",\"任务参数\",\"任务完成目标数量\",\"自选奖励\",\"固定奖励\",\"描述\"\n"+
+			"\"4001\",\"1010001\",\"1\",\"ACCUMULATE_RECHARGE\",\"\",\"100\",\"2#1\",\"2#10|1040001#5\",\"desc1\"\n"+
+			"\"4002\",\"1010001\",\"2\",\"RECRUIT_NUM\",\"100\",\"5\",\"\",\"2#20\",\"desc2\"\n")
+
+	writeCSV(t, dir, "P1011每日充值_MeiRiChongZhi.csv",
+		"\"#name MeiRiChongZhi\",\"#unique id\",\"#collector activityId\",\"#index activityId rewardId\",\"\",\"\",\"\"\n"+
+			"\"id\",\"activityId\",\"rewardId\",\"targetNum\",\"selectRewards\",\"rewards\",\"desc\"\n"+
+			"\"int\",\"int\",\"int\",\"long\",\"reward[]\",\"reward[]\",\"lang\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"S\"\n"+
+			"\"序号\",\"活动ID\",\"奖励ID\",\"充值数量\",\"自选奖励\",\"固定奖励\",\"描述\"\n"+
+			"\"1\",\"1011001\",\"1\",\"3000\",\"\",\"2#50|1#100\",\"累计1天充值30元\"\n"+
+			"\"2\",\"1011001\",\"2\",\"6000\",\"1040013#1\",\"2#60\",\"累计2天充值30元\"\n")
+
 	writeCSV(t, dir, "L炼狱轮回_Purgatory.csv",
 		"\"#name Purgatory\",\"#unique id\",\"\",\"\",\"\",\"\"\n"+
 			"\"id\",\"sceneId\",\"boostDrop\",\"bossDrop\",\"attrStash\",\"plusCost\"\n"+
@@ -1617,6 +1689,77 @@ func TestLoadTables(t *testing.T) {
 	if rs := tb.ZhiGouLiBao.FindInActivityIdCollector(1009001); len(rs) != 2 || rs[0].ID != 1001 || rs[1].ID != 1002 ||
 		len(tb.ZhiGouLiBao.FindInActivityIdCollector(9)) != 0 {
 		t.Fatalf("zhigou collector rows=%d", len(rs))
+	}
+	// ZhanLingExp / ZhanLingGoal
+	if cfg := tb.ZhanLingExp.FindInActivityIdLevelIndex(1001001, 2); cfg == nil || cfg.NeedExp != 200 || len(cfg.FreeReward) != 1 ||
+		cfg.FreeReward[0].Num != 60 || len(cfg.PremiumReward) != 1 || cfg.PremiumReward[0].Item != 2 ||
+		len(cfg.BuyLevelCost) != 1 || cfg.BuyLevelCost[0].Num != 30 {
+		t.Fatalf("zhanlingexp 1001001/2 = %+v", cfg)
+	}
+	if rs := tb.ZhanLingExp.GetInActivityIdCollector(1001001); len(rs) != 2 || rs[0].Level != 1 || rs[1].Level != 2 ||
+		tb.ZhanLingExp.FindInActivityIdLevelIndex(9, 1) != nil || len(tb.ZhanLingExp.GetInActivityIdCollector(9)) != 0 {
+		t.Fatalf("zhanlingexp collector rows=%d", len(rs))
+	}
+	if cfg := tb.ZhanLingGoal.Get(1002); cfg == nil || cfg.ActivityID != 1002001 || cfg.SortIndex != 2 || cfg.TaskType != "RECRUIT_NUM" ||
+		len(cfg.TaskParams) != 1 || cfg.TaskParams[0] != 100 || cfg.TaskTargetNum != 5 || len(cfg.FreeReward) != 1 ||
+		len(cfg.PremiumReward) != 1 || cfg.PremiumReward[0].Num != 600 {
+		t.Fatalf("zhanlinggoal 1002 = %+v", cfg)
+	}
+	if rs := tb.ZhanLingGoal.GetInActivityIdCollector(1002001); len(rs) != 2 || rs[0].ID != 1001 || rs[1].ID != 1002 ||
+		len(tb.ZhanLingGoal.GetInActivityIdCollector(9)) != 0 {
+		t.Fatalf("zhanlinggoal collector rows=%d", len(rs))
+	}
+	// M4-S: LanguageAuto / QiRiMuBiao* / ActiveRankRewards / ActivityRewards / MeiRiChongZhi
+	if got := tb.LanguageAuto.GetLang("cn", "MeiRiChongZhi_Desc_1"); got != "累计1天充值30元" {
+		t.Fatalf("language auto cn = %q", got)
+	}
+	if got := tb.LanguageAuto.GetLang("en", "MeiRiChongZhi_Desc_2"); got != "Day2 recharge" {
+		t.Fatalf("language auto en = %q", got)
+	}
+	if got := tb.LanguageAuto.GetLang("cn", "missing"); got != "" {
+		t.Fatalf("language auto missing = %q", got)
+	}
+	if cfg := tb.QiRiMuBiaoTask.Get(2002); cfg == nil || cfg.Day != 2 || cfg.TaskType != "RECRUIT_NUM" ||
+		len(cfg.TaskParams) != 1 || cfg.TaskParams[0] != 100 || cfg.TaskTargetNum != 3 || cfg.Score != 20 ||
+		len(cfg.Rewards) != 2 || cfg.Rewards[1].Item != 5 {
+		t.Fatalf("qirimu task 2002 = %+v", cfg)
+	}
+	if len(tb.QiRiMuBiaoTask.All()) != 2 || tb.QiRiMuBiaoTask.Get(9) != nil {
+		t.Fatalf("qirimu task all=%d", len(tb.QiRiMuBiaoTask.All()))
+	}
+	if st := tb.QiRiMuBiaoStage.Get(1); st == nil || st.Condition != 2 || st.Reward.Item != 1 || st.Reward.Num != 100 ||
+		tb.QiRiMuBiaoStage.Get(9) != nil {
+		t.Fatalf("qirimu stage 1 = %+v", st)
+	}
+	if rs := tb.ActiveRankRewards.FindInActiveIdCollector(1008001); len(rs) != 3 || rs[0].RankUp != 1 || rs[0].RankDown != 1 ||
+		len(rs[0].Rewards) != 1 || rs[0].Rewards[0].Num != 100 || tb.ActiveRankRewards.FindInActiveIdCollector(9) != nil {
+		t.Fatalf("active rank rewards rows=%d", len(rs))
+	}
+	if cfg, ok := tb.ActiveRankRewards.GetRankReward(1008001, 2); !ok || cfg.ID != 3002 {
+		t.Fatalf("active rank reward rank2 = %+v ok=%v", cfg, ok)
+	}
+	if cfg, ok := tb.ActiveRankRewards.GetRankReward(1008001, 99); !ok || cfg.ID != 3003 {
+		t.Fatalf("active rank reward fallback = %+v ok=%v", cfg, ok)
+	}
+	if _, ok := tb.ActiveRankRewards.GetRankReward(9, 1); ok {
+		t.Fatal("unexpected active rank reward for missing activeId")
+	}
+	if cfg := tb.ActivityRewards.Get(4002); cfg == nil || cfg.TemplateID != 1010001 || cfg.Index != 2 || cfg.TaskType != "RECRUIT_NUM" ||
+		len(cfg.TaskParams) != 1 || cfg.TaskParams[0] != 100 || cfg.TaskTargetNum != 5 || len(cfg.Rewards) != 1 ||
+		cfg.Rewards[0].Num != 20 || cfg.Desc != "desc2" {
+		t.Fatalf("activity rewards 4002 = %+v", cfg)
+	}
+	if rs := tb.ActivityRewards.FindInTemplateIdCollector(1010001); len(rs) != 2 || rs[0].ID != 4001 ||
+		len(rs[0].SelectRewards) != 1 || tb.ActivityRewards.FindInTemplateIdCollector(9) != nil {
+		t.Fatalf("activity rewards collector rows=%d", len(rs))
+	}
+	if cfg := tb.MeiRiChongZhi.GetInActivityIdRewardIdIndex(1011001, 2); cfg == nil || cfg.ID != 2 || cfg.TargetNum != 6000 ||
+		len(cfg.SelectRewards) != 1 || cfg.SelectRewards[0].Item != 1040013 || len(cfg.Rewards) != 1 || cfg.Rewards[0].Num != 60 {
+		t.Fatalf("meiri chongzhi 2 = %+v", cfg)
+	}
+	if rs := tb.MeiRiChongZhi.FindInActivityIdCollector(1011001); len(rs) != 2 || tb.MeiRiChongZhi.FindInActivityIdCollector(9) != nil ||
+		tb.MeiRiChongZhi.GetInActivityIdRewardIdIndex(1011001, 9) != nil {
+		t.Fatalf("meiri chongzhi collector rows=%d", len(rs))
 	}
 }
 

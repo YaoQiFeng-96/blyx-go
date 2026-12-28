@@ -212,11 +212,17 @@ const openFunctionOfflineBenefits int32 = 10055
 // openFunctionGoldenPig ports FunctionEnum.GOLDEN_PIG (10029).
 const openFunctionGoldenPig int32 = 10029
 
+// openFunctionSevenDayGoal ports FunctionEnum.SEVEN_DAY_GOAL (10054).
+const openFunctionSevenDayGoal int32 = 10054
+
 // onFunctionOpen ports OpenFunctionModuleService.onFunctionOpen: module hooks
 // invoked once when a function is newly opened. Only hooks whose modules are
 // migrated so far are handled.
 func (s *Service) onFunctionOpen(ctx context.Context, playerID int64, functionID int32) {
 	switch functionID {
+	case openFunctionSevenDayGoal:
+		// QiRiMuBiaoOpenFunctionService.onFunctionOpen
+		s.openQiRiMuBiaoFunction(ctx, playerID)
 	case openFunctionOfflineBenefits:
 		// MainlineHangOpenFunctionService.onFunctionOpen
 		mp, err := s.loadMainlinePlayer(ctx, playerID)

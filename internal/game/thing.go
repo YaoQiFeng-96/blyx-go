@@ -70,6 +70,7 @@ func (s *Service) registerStorers() {
 		evilCatalogStorer{},
 		autoUseGiftStorer{},
 		evilSpeedUpStorer{},
+		zhanLingExpStorer{},
 	} {
 		s.storers[st.kind()] = st
 	}
