@@ -78,6 +78,9 @@ func (s *Service) registerRechargeOrderings() {
 		RechargeProductTypeFirstRecharge:   rechargeFirstRechargeOrdering{},
 		RechargeProductTypePrivilegeNormal: rechargePrivilegeNormalOrdering{},
 		RechargeProductTypeTreasure:        rechargeTreasureOrdering{},
+		RechargeProductTypeTongTianTa:      rechargeTongTianTaOrdering{},
+		RechargeProductTypeChengZhangJiJin: rechargeChengZhangJiJinOrdering{},
+		RechargeProductTypeZhiGou:          rechargeZhiGouOrdering{},
 	}
 }
 

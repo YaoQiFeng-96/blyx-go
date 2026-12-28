@@ -110,6 +110,11 @@ func main() {
 	if err := svc.FixMailSystemPostTime(context.Background()); err != nil {
 		slog.Error("fix mail_system post_time failed", "err", err)
 	}
+	// Java PromotionControlService.start(): init promotion_control rows for
+	// every ActiveTemplate row whose logic service is registered.
+	if err := svc.InitPromotions(context.Background()); err != nil {
+		slog.Error("init promotions failed", "err", err)
+	}
 	slog.Info("gameserver (go) started",
 		"port", cfg.Port,
 		"serverID", cfg.GameServerID,
@@ -125,6 +130,7 @@ func main() {
 	// fixed delay 10 minutes.
 	sched := schedule.New()
 	sched.AddLoop("MainlineTimer-清理主线战斗", 0, *cleanInterval, svc.CleanBattle)
+	sched.AddLoop("PromotionTimer-活动流程控制", 0, time.Second, svc.RunPromotionSchedule)
 	sched.Start(ctx)
 	<-ctx.Done()
 

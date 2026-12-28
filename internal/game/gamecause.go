@@ -8,6 +8,10 @@ const (
 	GameCauseDungeonPass       int32 = 2200003
 	GameCauseDungeonRankFinish int32 = 2200004
 
+	GameCauseTTTTQReward  int32 = 2100401
+	GameCauseCZJJReward   int32 = 2100601
+	GameCauseZGFreeReward int32 = 2100901
+
 	GameCauseBattleEnter     int32 = 300002
 	GameCauseMainlineHarvest int32 = 400001
 	GameCauseMainlineNpcOpen int32 = 400003
@@ -105,6 +109,9 @@ var gameCauseTexts = map[int32]string{
 	GameCauseDungeonDrop:                "地下城战斗掉落",
 	GameCauseDungeonPass:                "地下城挑战通关",
 	GameCauseDungeonRankFinish:          "副本赛季结算奖励",
+	GameCauseTTTTQReward:                "通天塔特权奖励",
+	GameCauseCZJJReward:                 "成长基金奖励",
+	GameCauseZGFreeReward:               "直购免费奖励",
 	GameCauseMainlineHarvest:            "主线资源收割",
 	GameCauseMainlineNpcOpen:            "NPC开启",
 	GameCauseMainlineFinTask:            "完成主线任务",

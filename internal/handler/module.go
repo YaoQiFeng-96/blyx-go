@@ -520,4 +520,46 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.PurgatoryRefineRequest)
 		return svc.PurgatoryRefine(context.Background(), ctx.Sess.PlayerID(), req.GetLevel(), req.GetStatus())
 	})
+
+	// ---------- TongTianTaTeQuanHandler (通天塔特权) ----------
+
+	// info (2100401)
+	r.Register(&pb.TongTianTaTeQuanRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.TongTianTaTeQuanInfo(context.Background(), ctx.Sess.PlayerID())
+	})
+	// takeReward (2100402)
+	r.Register(&pb.TTTTQTakeRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.TTTTQTakeRewardRequest)
+		return svc.TTTTQTakeReward(context.Background(), ctx.Sess.PlayerID(), req.GetTowerType())
+	})
+
+	// ---------- ChengZhangJiJinHandler (成长基金) ----------
+
+	// info (2100601)
+	r.Register(&pb.ChengZhangJiJinRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.ChengZhangJiJinInfo(context.Background(), ctx.Sess.PlayerID())
+	})
+	// takeReward (2100602)
+	r.Register(&pb.CZJJTakeRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.CZJJTakeRewardRequest)
+		return svc.CZJJTakeReward(context.Background(), ctx.Sess.PlayerID(), req.GetRewardId())
+	})
+
+	// ---------- ZhiGouHandler (直购活动) ----------
+
+	// info (2100901)
+	r.Register(&pb.ZhiGouInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ZhiGouInfoRequest)
+		return svc.ZhiGouInfo(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId())
+	})
+	// cfgs (2100903)
+	r.Register(&pb.ZhiGouCfgRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ZhiGouCfgRequest)
+		return svc.ZhiGouCfgs(context.Background(), req.GetTypeId())
+	})
+	// takeFree (2100904)
+	r.Register(&pb.ZhiGouTakeFreeRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ZhiGouTakeFreeRequest)
+		return svc.ZhiGouTakeFree(context.Background(), ctx.Sess.PlayerID(), req.GetTypeId(), req.GetId())
+	})
 }

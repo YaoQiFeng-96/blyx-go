@@ -189,24 +189,41 @@ const (
 	TowerNeedElement    int32 = 1800006
 	TowerNoChallenge    int32 = 1800007
 
-	DungeonZoneOver                   int32 = 2200001
-	DungeonZonePass                   int32 = 2200002
-	DungeonTickenLack                 int32 = 2200003
-	DungeonPreconditionNotCompleted   int32 = 2200004
-	DungeonSettlementTime             int32 = 2200005
-	DungeonZoneWrong                  int32 = 2200006
-	DungeonZoneNotClear               int32 = 2200007
-	PurgatoryZoneOver       int32 = 2600001
-	PurgatoryBeforeUndone   int32 = 2600002
-	PurgatoryHaveFreeTimes  int32 = 2600003
-	PurgatoryLevelNotDone   int32 = 2600004
-	PurgatoryPlusTimesEmpty int32 = 2600005
-	PurgatoryZoneWrong      int32 = 2600006
-	VillageOnlyOneZone      int32 = 2700001
-	VillageTicketEmpty      int32 = 2700002
-	VillageLevelUnfinished  int32 = 2700003
-	VillagePointLack        int32 = 2700004
-	VillageBuildLimit       int32 = 2700005
+	PromotionNotFound   int32 = 2100001
+	PromotionNotYours   int32 = 2100002
+	PromotionNotMatch   int32 = 2100003
+	PromotionNotRunning int32 = 2100004
+	PromotionNotOpening int32 = 2100005
+	TTTTQErrorParam     int32 = 2100401
+	TTTTQNoReward       int32 = 2100402
+	TTTTQVipLack        int32 = 2100403
+	TTTTQRoundLock      int32 = 2100404
+	TTTTQBought         int32 = 2100405
+	CZJJBought          int32 = 2100601
+	CZJJRoundLock       int32 = 2100602
+	CZJJTookReward      int32 = 2100603
+	CZJJLevelLack       int32 = 2100604
+	ZGBuyLimit          int32 = 2100901
+	ZGTypeError         int32 = 2100902
+
+	DungeonZoneOver                 int32 = 2200001
+	DungeonZonePass                 int32 = 2200002
+	DungeonTickenLack               int32 = 2200003
+	DungeonPreconditionNotCompleted int32 = 2200004
+	DungeonSettlementTime           int32 = 2200005
+	DungeonZoneWrong                int32 = 2200006
+	DungeonZoneNotClear             int32 = 2200007
+	PurgatoryZoneOver               int32 = 2600001
+	PurgatoryBeforeUndone           int32 = 2600002
+	PurgatoryHaveFreeTimes          int32 = 2600003
+	PurgatoryLevelNotDone           int32 = 2600004
+	PurgatoryPlusTimesEmpty         int32 = 2600005
+	PurgatoryZoneWrong              int32 = 2600006
+	VillageOnlyOneZone              int32 = 2700001
+	VillageTicketEmpty              int32 = 2700002
+	VillageLevelUnfinished          int32 = 2700003
+	VillagePointLack                int32 = 2700004
+	VillageBuildLimit               int32 = 2700005
 
 	RechargeServiceMiss int32 = 1900001
 
@@ -411,6 +428,22 @@ var texts = map[int32]string{
 	TowerChallenging:                 "当前已经正在挑战试炼之塔",
 	TowerNeedElement:                 "该试炼之塔挑战只能上阵指定种族的英雄",
 	TowerNoChallenge:                 "该塔在当前时间不可挑战",
+	PromotionNotFound:                "未找到%s的活动",
+	PromotionNotYours:                "该活动不在你所在的服务器进行",
+	PromotionNotMatch:                "活动%s类型错误",
+	PromotionNotRunning:              "活动%s不在进行中",
+	PromotionNotOpening:              "活动%s不在开启中",
+	TTTTQErrorParam:                  "塔类型参数错误%s",
+	TTTTQNoReward:                    "当前没有通天塔特权奖励可以领取",
+	TTTTQVipLack:                     "还没有达到购买该通天塔特权奖励的VIP等级要求",
+	TTTTQRoundLock:                   "该商品不在本期活动中",
+	TTTTQBought:                      "你已经购买该商品",
+	CZJJBought:                       "你已经购买本期成长基金",
+	CZJJRoundLock:                    "只能购买本期商品",
+	CZJJTookReward:                   "已经领取该奖励",
+	CZJJLevelLack:                    "你的等级还没有达到领取奖励的要求",
+	ZGBuyLimit:                       "该商品已售罄",
+	ZGTypeError:                      "该商品类型错误",
 	DungeonZoneOver:                  "该地下城区域已完结",
 	DungeonZonePass:                  "该主线地下城已通过",
 	DungeonTickenLack:                "该地下城门票不足",

@@ -1213,6 +1213,97 @@ func main() {
 				fmt.Printf("   RankRewardPushMessage: rankType=%d achieveId=%d firstReaches=[%s]\n",
 					r.GetRankType(), r.GetAchieveId(), printFirstReaches(r.GetFirstReaches()))
 			}
+		case 2100001:
+			r := &pb.PromotionInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				cs := make([]string, 0, len(r.GetPromotionControls()))
+				for _, c := range r.GetPromotionControls() {
+					cs = append(cs, fmt.Sprintf("{typeId=%d stage=%d start=%d still=%d end=%d red=%v}",
+						c.GetTypeId(), c.GetStage(), c.GetStartTime(), c.GetStillTime(), c.GetEndTime(), c.GetRedPoint()))
+				}
+				fmt.Printf("   PromotionInfoResponse: controls=[%s]\n", strings.Join(cs, ","))
+			}
+		case 2100003:
+			r := &pb.PromotionRedPointMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   PromotionRedPointMessage: typeId=%d redPoint=%v\n", r.GetTypeId(), r.GetRedPoint())
+			}
+		case 2100401:
+			r := &pb.TongTianTaTeQuanResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				ds := make([]string, 0, len(r.GetDetails()))
+				for _, d := range r.GetDetails() {
+					ds = append(ds, fmt.Sprintf("{towerType=%d round=%d openHigh=%v normalLv=%d highLv=%d}",
+						d.GetTowerType(), d.GetRound(), d.GetOpenHigh(), d.GetNormalRewardLv(), d.GetHighRewardLv()))
+				}
+				fmt.Printf("   TongTianTaTeQuanResponse: details=[%s]\n", strings.Join(ds, ","))
+			}
+		case 2100402:
+			r := &pb.TTTTQTakeRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				d := r.GetDetail()
+				fmt.Printf("   TTTTQTakeRewardResponse: detail={towerType=%d round=%d openHigh=%v normalLv=%d highLv=%d}\n",
+					d.GetTowerType(), d.GetRound(), d.GetOpenHigh(), d.GetNormalRewardLv(), d.GetHighRewardLv())
+			}
+		case 2100403:
+			r := &pb.TTTTQRechargeMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				d := r.GetDetail()
+				fmt.Printf("   TTTTQRechargeMessage: detail={towerType=%d round=%d openHigh=%v normalLv=%d highLv=%d}\n",
+					d.GetTowerType(), d.GetRound(), d.GetOpenHigh(), d.GetNormalRewardLv(), d.GetHighRewardLv())
+			}
+		case 2100601:
+			r := &pb.ChengZhangJiJinResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ChengZhangJiJinResponse: round=%d open=%v rewardIds=%s\n",
+					r.GetRound(), r.GetOpen(), printInt32s(r.GetRewardIds()))
+			}
+		case 2100602:
+			r := &pb.CZJJTakeRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   CZJJTakeRewardResponse: round=%d open=%v rewardId=%d\n",
+					r.GetRound(), r.GetOpen(), r.GetRewardId())
+			}
+		case 2100603:
+			r := &pb.CZJJRechargeMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   CZJJRechargeMessage: open=%v\n", r.GetOpen())
+			}
+		case 2100901:
+			r := &pb.ZhiGouInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				kvs := make([]string, 0, len(r.GetKeyvs()))
+				for _, kv := range r.GetKeyvs() {
+					kvs = append(kvs, fmt.Sprintf("%d:%d", kv.GetKey(), kv.GetValue()))
+				}
+				fmt.Printf("   ZhiGouInfoResponse: typeId=%d keyvs=[%s]\n", r.GetTypeId(), strings.Join(kvs, ","))
+			}
+		case 2100902:
+			r := &pb.ZhiGouBuyMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ZhiGouBuyMessage: typeId=%d keyv=%d:%d\n",
+					r.GetTypeId(), r.GetKeyvs().GetKey(), r.GetKeyvs().GetValue())
+			}
+		case 2100903:
+			r := &pb.ZhiGouCfgResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				cs := make([]string, 0, len(r.GetCfgs()))
+				for _, c := range r.GetCfgs() {
+					items := make([]string, 0, len(c.GetDiffReward()))
+					for _, it := range c.GetDiffReward() {
+						items = append(items, fmt.Sprintf("%d x%d", it.GetItem(), it.GetNum()))
+					}
+					cs = append(cs, fmt.Sprintf("{id=%d productId=%d reward=[%s] limitType=%d limitNum=%d}",
+						c.GetId(), c.GetChargeProductId(), strings.Join(items, ","), c.GetLimitType(), c.GetLimitNum()))
+				}
+				fmt.Printf("   ZhiGouCfgResponse: typeId=%d cfgs=[%s]\n", r.GetTypeId(), strings.Join(cs, ","))
+			}
+		case 2100904:
+			r := &pb.ZhiGouTakeFreeResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ZhiGouTakeFreeResponse: typeId=%d keyv=%d:%d\n",
+					r.GetTypeId(), r.GetKeyv().GetKey(), r.GetKeyv().GetValue())
+			}
 		}
 		return true
 	}
@@ -1653,6 +1744,27 @@ func main() {
 			case "tvorder": // tvorder:<productId>:<shopId>:<chooseReward>
 				req = &pb.RechargeVoucherOrderRequest{ProductId: int32(atoi(1)), ProductData: fmt.Sprintf(`{"shopId":%d,"chooseReward":%d}`, atoi(2), atoi(3))}
 				stop = 1900003
+			case "ttttqinfo":
+				req = &pb.TongTianTaTeQuanRequest{}
+				stop = 2100401
+			case "ttttqtake": // ttttqtake:<towerType>
+				req = &pb.TTTTQTakeRewardRequest{TowerType: int32(atoi(1))}
+				stop = 2100402
+			case "czjjinfo":
+				req = &pb.ChengZhangJiJinRequest{}
+				stop = 2100601
+			case "czjjtake": // czjjtake:<rewardId>
+				req = &pb.CZJJTakeRewardRequest{RewardId: int32(atoi(1))}
+				stop = 2100602
+			case "zginfo": // zginfo:<typeId>
+				req = &pb.ZhiGouInfoRequest{TypeId: int32(atoi(1))}
+				stop = 2100901
+			case "zgcfg": // zgcfg:<typeId>
+				req = &pb.ZhiGouCfgRequest{TypeId: int32(atoi(1))}
+				stop = 2100903
+			case "zgtakefree": // zgtakefree:<typeId>:<giftId>
+				req = &pb.ZhiGouTakeFreeRequest{TypeId: int32(atoi(1)), Id: int32(atoi(2))}
+				stop = 2100904
 			case "recv": // recv:<ms>: print pushes arriving during the window
 				end := time.Now().Add(time.Duration(atoi(1)) * time.Millisecond)
 				for {

@@ -640,6 +640,51 @@ func TestLoadTables(t *testing.T) {
 			"\"2\",\"1000001\",\"2\",\"2\",\"7001002\",\"0\",\"2\"\n"+
 			"\"3\",\"1000001\",\"2\",\"2\",\"7001003\",\"1\",\"3\"\n")
 
+	writeCSV(t, dir, "H活动-类型配置表_ActiveTemplate.csv",
+		"\"#name ActiveTemplate\",\"#unique id\",\"#collector logicType\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"logicType\",\"name\",\"crossType\",\"status\",\"startTime\",\"endTime\",\"opType\",\"openParams\",\"openDuration\",\"openPeriod\",\"openDay\",\"content2\",\"channelId\",\"minLevel\",\"hide\"\n"+
+			"\"int\",\"int\",\"string\",\"int\",\"int\",\"string\",\"string\",\"int\",\"int[]\",\"int\",\"int[]\",\"int\",\"string\",\"string\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"S\",\"*\",\"*\",\"*\",\"*\",\"S\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"S\"\n"+
+			"\"活动ID\",\"活动逻辑分类\",\"活动名称\",\"跨服类型\",\"是否开启\",\"开始时间\",\"结束时间\",\"活动类型\",\"活动参数\",\"持续天数\",\"开启周期\",\"开服天数\",\"拓展字段2\",\"渠道ID\",\"最小等级\",\"屏蔽充值\"\n"+
+			"\"1001001\",\"1001\",\"循环活动-活跃战令\",\"0\",\"1\",\"\",\"\",\"2\",\"13001#10\",\"0\",\"30#0\",\"1\",\"\",\"\",\"7\",\"1\"\n"+
+			"\"1009001\",\"1009\",\"开服活动-伙伴直购\",\"0\",\"1\",\"\",\"\",\"1\",\"\",\"7\",\"\",\"1\",\"\",\"\",\"7\",\"1\"\n")
+
+	writeCSV(t, dir, "P1004特权系统通天塔充值档次_TongTianTaTeQuanProduct.csv",
+		"\"#name TongTianTaTeQuanProduct\",\"#unique id\",\"\",\"\"\n"+
+			"\"id\",\"towerType\",\"round\",\"vipLevel\"\n"+
+			"\"int\",\"int\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"充值商品ID\",\"塔类型\",\"奖励期数\",\"购买商品需要VIP等级\"\n"+
+			"\"7011\",\"1\",\"1\",\"0\"\n"+
+			"\"7012\",\"1\",\"2\",\"5\"\n")
+
+	writeCSV(t, dir, "P1004特权系统通天塔层数奖励_TongTianTaTeQuanReward.csv",
+		"\"#name TongTianTaTeQuanReward\",\"#unique id\",\"#collector towerType round\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"towerType\",\"round\",\"rewardLv\",\"layer\",\"normalReward\",\"highReward\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int\",\"reward\",\"reward\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"塔类型\",\"奖励期数\",\"奖励等级\",\"所需达到层数\",\"普通挑战奖励\",\"高级挑战奖励\"\n"+
+			"\"1\",\"1\",\"1\",\"1\",\"1\",\"1#50\",\"2001028#50\"\n"+
+			"\"2\",\"1\",\"1\",\"2\",\"5\",\"1#50|2#5\",\"2#100\"\n")
+
+	writeCSV(t, dir, "P1006成长基金_ChengZhangJiJin.csv",
+		"\"#name ChengZhangJiJin\",\"#unique id\",\"#index round rewardId\",\"#collector round\",\"\"\n"+
+			"\"id\",\"round\",\"rewardId\",\"level\",\"reward\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"reward\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"奖励期数\",\"奖励ID\",\"等级要求\",\"奖励\"\n"+
+			"\"1\",\"1\",\"1\",\"10\",\"2#600\"\n"+
+			"\"2\",\"1\",\"2\",\"15\",\"2#200\"\n")
+
+	writeCSV(t, dir, "P1009直购礼包_ZhiGouLiBao.csv",
+		"\"#name ZhiGouLiBao\",\"#unique id\",\"#collector activityId\",\"#index chargeProductId\",\"\",\"\"\n"+
+			"\"id\",\"activityId\",\"chargeProductId\",\"diffReward\",\"limitType\",\"limitNum\"\n"+
+			"\"int\",\"int\",\"int\",\"reward[]\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"礼包ID\",\"活动ID\",\"充值表ID\",\"个性化奖励\",\"限购类型\",\"限购次数\"\n"+
+			"\"1001\",\"1009001\",\"0\",\"2#10|1040014#1\",\"1\",\"1\"\n"+
+			"\"1002\",\"1009001\",\"12001\",\"2#60|1#300\",\"1\",\"2\"\n")
+
 	writeCSV(t, dir, "L炼狱轮回_Purgatory.csv",
 		"\"#name Purgatory\",\"#unique id\",\"\",\"\",\"\",\"\"\n"+
 			"\"id\",\"sceneId\",\"boostDrop\",\"bossDrop\",\"attrStash\",\"plusCost\"\n"+
@@ -1535,6 +1580,43 @@ func TestLoadTables(t *testing.T) {
 	}
 	if dm := tb.DungeonMonster.FindInSceneIdZoneIdRefreshIdIndex(1000001, 2, 1); dm != nil || len(tb.DungeonMonster.All()) != 3 {
 		t.Fatalf("dungeon monster 1000001/2/1 = %+v rows=%d", dm, len(tb.DungeonMonster.All()))
+	}
+	// ActiveTemplate / TongTianTaTeQuan* / ChengZhangJiJin / ZhiGouLiBao
+	if at := tb.ActiveTemplate.Get(1001001); at == nil || at.LogicType != 1001 || at.OpType != 2 || at.MinLevel != 7 ||
+		len(at.OpenParams) != 2 || at.OpenParams[0] != 13001 || len(at.OpenPeriod) != 2 || at.OpenPeriod[0] != 30 || at.Hide != 1 {
+		t.Fatalf("active template 1001001 = %+v", at)
+	}
+	if len(tb.ActiveTemplate.All()) != 2 || tb.ActiveTemplate.Get(1009001) == nil || tb.ActiveTemplate.Get(9) != nil {
+		t.Fatalf("active template all rows=%d", len(tb.ActiveTemplate.All()))
+	}
+	if p := tb.TongTianTaTeQuanProduct.Get(7011); p == nil || p.TowerType != 1 || p.Round != 1 || p.VipLevel != 0 {
+		t.Fatalf("ttttq product 7011 = %+v", p)
+	}
+	if p := tb.TongTianTaTeQuanProduct.Get(7012); p == nil || p.Round != 2 || p.VipLevel != 5 {
+		t.Fatalf("ttttq product 7012 = %+v", p)
+	}
+	if rs := tb.TongTianTaTeQuanReward.FindInTowerTypeRoundCollector(1, 1); len(rs) != 2 || rs[0].RewardLv != 1 || rs[0].Layer != 1 ||
+		len(rs[0].NormalReward) != 1 || rs[0].NormalReward[0].Item != 1 || len(rs[0].HighReward) != 1 || rs[0].HighReward[0].Item != 2001028 ||
+		len(rs[1].NormalReward) != 2 || rs[1].Layer != 5 {
+		t.Fatalf("ttttq rewards 1/1 = %+v", rs)
+	}
+	if rs := tb.TongTianTaTeQuanReward.FindInTowerTypeRoundCollector(9, 1); len(rs) != 0 {
+		t.Fatalf("ttttq rewards 9/1 = %+v", rs)
+	}
+	if cz := tb.ChengZhangJiJin.GetInRoundRewardIdIndex(1, 2); cz == nil || cz.ID != 2 || cz.Level != 15 || len(cz.Reward) != 1 || cz.Reward[0].Num != 200 {
+		t.Fatalf("czjj 1/2 = %+v", cz)
+	}
+	if rs := tb.ChengZhangJiJin.GetInRoundCollector(1); len(rs) != 2 || tb.ChengZhangJiJin.GetInRoundRewardIdIndex(1, 9) != nil ||
+		len(tb.ChengZhangJiJin.GetInRoundCollector(2)) != 0 {
+		t.Fatalf("czjj collector rows=%d", len(rs))
+	}
+	if zg := tb.ZhiGouLiBao.Get(1001); zg == nil || zg.ActivityID != 1009001 || zg.ChargeProductID != 0 || zg.LimitType != 1 ||
+		zg.LimitNum != 1 || len(zg.DiffReward) != 2 || zg.DiffReward[1].Item != 1040014 {
+		t.Fatalf("zhigou 1001 = %+v", zg)
+	}
+	if rs := tb.ZhiGouLiBao.FindInActivityIdCollector(1009001); len(rs) != 2 || rs[0].ID != 1001 || rs[1].ID != 1002 ||
+		len(tb.ZhiGouLiBao.FindInActivityIdCollector(9)) != 0 {
+		t.Fatalf("zhigou collector rows=%d", len(rs))
 	}
 }
 

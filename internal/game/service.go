@@ -79,6 +79,10 @@ type Service struct {
 	purgatoryLogs        *store.PurgatoryLogRepo
 	towers               *store.TowerRepo
 	dungeons             *store.DungeonRepo
+	promotionControls    *store.PromotionControlRepo
+	tongTianTaTeQuan     *store.TongTianTaTeQuanRepo
+	chengZhangJiJin      *store.ChengZhangJiJinRepo
+	zhiGou               *store.ZhiGouRepo
 	privilegeBoosts      *store.PrivilegeBoostRepo
 	mailsRepo            *store.MailRepo
 	mailPlayers          *store.MailPlayerRepo
@@ -108,6 +112,7 @@ type Service struct {
 	playerFightingLogs   *store.PlayerFightingLogRepo
 
 	rechargeOrderings map[int32]rechargeOrderingService
+	promotionLogics   map[int32]promotionLogicService
 
 	chat        chatState
 	sensitive   *sensitiveMatcher
@@ -200,6 +205,10 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		purgatoryLogs:        store.NewPurgatoryLogRepo(logDB),
 		towers:               store.NewTowerRepo(db),
 		dungeons:             store.NewDungeonRepo(db),
+		promotionControls:    store.NewPromotionControlRepo(db),
+		tongTianTaTeQuan:     store.NewTongTianTaTeQuanRepo(db),
+		chengZhangJiJin:      store.NewChengZhangJiJinRepo(db),
+		zhiGou:               store.NewZhiGouRepo(db),
 		privilegeBoosts:      store.NewPrivilegeBoostRepo(db),
 		mailsRepo:            store.NewMailRepo(db),
 		mailPlayers:          store.NewMailPlayerRepo(db),
@@ -241,6 +250,7 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 	s.initFightingSystems()
 	s.registerStorers()
 	s.registerRechargeOrderings()
+	s.registerPromotionLogics()
 	s.initDefaultHeroes()
 	s.registerEvents()
 	s.registerModulePushes()

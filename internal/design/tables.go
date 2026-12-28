@@ -12,87 +12,92 @@ import (
 type Tables struct {
 	CSVPath string
 
-	NameRandom          *NameRandom
-	BattleConst         *BattleConstTable
-	BattleType          *BattleTypeTable
-	GoldenPigStage      *GoldenPigStageTable
-	FunctionOpen        *FunctionOpenTable
-	HomeProducePool     *HomeProducePoolTable
-	HomeStoreHouse      *HomeStoreHouseTable
-	Guide               *GuideTable
-	MainlineTask        *MainlineTaskTable
-	MainlineScene       *MainlineSceneTable
-	HeroType            *HeroTypeTable
-	Item                *ItemTable
-	HeroLevel           *HeroLevelTable
-	SkillLevel          *SkillLevelTable
-	HeroAwaken          *HeroAwakenTable
-	NpcBuilding         *NpcBuildingTable
-	SceneFog            *SceneFogTable
-	SceneTeleport       *SceneTeleportTable
-	SceneNpc            *SceneNpcTable
-	Harvest             *HarvestTable
-	MainlineTreasureBox *MainlineTreasureBoxTable
-	ItemRandomPack      *ItemRandomPackTable
-	Monster             *MonsterTable
-	OfflineBenefits     *OfflineBenefitsTable
-	ExpLimit            *ExpLimitTable
-	SceneZone           *SceneZoneTable
-	PlayerLevel         *PlayerLevelTable
-	Equip               *EquipTable
-	EquipRate           *EquipRateTable
-	EquipattrStash      *EquipattrStashTable
-	EquipSuitAttr       *EquipSuitAttrTable
-	QuickBuying         *QuickBuyingTable
-	GiftGroup           *GiftGroupTable
-	GiftCode            *GiftCodeTable
-	LanguageTips        *LanguageTipsTable
-	XianShiLiBao        *XianShiLiBaoTable
-	LoginGift           *LoginGiftTable
-	SignGift            *SignGiftTable
-	Vip                 *VipTable
-	Mail                *MailTable
-	DailyWeeklyTask     *DailyWeeklyTaskTable
-	DailyWeeklyGiftBox  *DailyWeeklyGiftBoxTable
-	AchievementTask     *AchievementTaskTable
-	AchievementPoints   *AchievementPointsTable
-	ShopType            *ShopTypeTable
-	ExchangeShop        *ExchangeShopTable
-	PrivilegeNormal     *PrivilegeNormalTable
-	RechargeProduct     *RechargeProductTable
-	FirstRecharge       *FirstRechargeTable
-	DayRecharge         *DayRechargeTable
-	HeroPrizedraw       *HeroPrizedrawTable
-	DrawRate            *DrawRateTable
-	HeroRecruitSpecial  *HeroRecruitSpecialTable
-	TreasureHouse       *TreasureHouseTable
-	RankReward          *RankRewardTable
-	Fairyland           *FairylandTable
-	FairylandMonster    *FairylandMonsterTable
-	VillageRank         *VillageRankTable
-	DungeonBook         *DungeonBookTable
-	Dungeon             *DungeonTable
-	DungeonMonster      *DungeonMonsterTable
-	Purgatory           *PurgatoryTable
-	PurgatoryAttr       *PurgatoryAttrTable
-	PurgatoryMonster    *PurgatoryMonsterTable
-	PurgatoryRefine     *PurgatoryRefineTable
-	PurgatoryRank       *PurgatoryRankTable
-	Tower               *TowerTable
-	PrivilegeBoost      *PrivilegeBoostTable
-	PrivilegeBoostType  *PrivilegeBoostTypeTable
-	TrainingGeneralCamp *TrainingGeneralCampTable
-	TrainingExpertCamp  *TrainingExpertCampTable
-	HandbookCatalog     *HandbookCatalogTable
-	HandbookIdentity    *HandbookIdentityTable
-	HandbookLevel       *HandbookLevelTable
-	HandbookSuit        *HandbookSuitTable
-	HandbookProcessor   *HandbookProcessorTable
-	EvilCatalog         *EvilCatalogTable
-	EvilType            *EvilTypeTable
-	EvilSuit            *EvilSuitTable
-	EvilSoul            *EvilSoulTable
-	Maps                *MapCache
+	NameRandom              *NameRandom
+	BattleConst             *BattleConstTable
+	BattleType              *BattleTypeTable
+	GoldenPigStage          *GoldenPigStageTable
+	FunctionOpen            *FunctionOpenTable
+	HomeProducePool         *HomeProducePoolTable
+	HomeStoreHouse          *HomeStoreHouseTable
+	Guide                   *GuideTable
+	MainlineTask            *MainlineTaskTable
+	MainlineScene           *MainlineSceneTable
+	HeroType                *HeroTypeTable
+	Item                    *ItemTable
+	HeroLevel               *HeroLevelTable
+	SkillLevel              *SkillLevelTable
+	HeroAwaken              *HeroAwakenTable
+	NpcBuilding             *NpcBuildingTable
+	SceneFog                *SceneFogTable
+	SceneTeleport           *SceneTeleportTable
+	SceneNpc                *SceneNpcTable
+	Harvest                 *HarvestTable
+	MainlineTreasureBox     *MainlineTreasureBoxTable
+	ItemRandomPack          *ItemRandomPackTable
+	Monster                 *MonsterTable
+	OfflineBenefits         *OfflineBenefitsTable
+	ExpLimit                *ExpLimitTable
+	SceneZone               *SceneZoneTable
+	PlayerLevel             *PlayerLevelTable
+	Equip                   *EquipTable
+	EquipRate               *EquipRateTable
+	EquipattrStash          *EquipattrStashTable
+	EquipSuitAttr           *EquipSuitAttrTable
+	QuickBuying             *QuickBuyingTable
+	GiftGroup               *GiftGroupTable
+	GiftCode                *GiftCodeTable
+	LanguageTips            *LanguageTipsTable
+	XianShiLiBao            *XianShiLiBaoTable
+	LoginGift               *LoginGiftTable
+	SignGift                *SignGiftTable
+	Vip                     *VipTable
+	Mail                    *MailTable
+	DailyWeeklyTask         *DailyWeeklyTaskTable
+	DailyWeeklyGiftBox      *DailyWeeklyGiftBoxTable
+	AchievementTask         *AchievementTaskTable
+	AchievementPoints       *AchievementPointsTable
+	ShopType                *ShopTypeTable
+	ExchangeShop            *ExchangeShopTable
+	PrivilegeNormal         *PrivilegeNormalTable
+	RechargeProduct         *RechargeProductTable
+	FirstRecharge           *FirstRechargeTable
+	DayRecharge             *DayRechargeTable
+	HeroPrizedraw           *HeroPrizedrawTable
+	DrawRate                *DrawRateTable
+	HeroRecruitSpecial      *HeroRecruitSpecialTable
+	TreasureHouse           *TreasureHouseTable
+	RankReward              *RankRewardTable
+	Fairyland               *FairylandTable
+	FairylandMonster        *FairylandMonsterTable
+	VillageRank             *VillageRankTable
+	DungeonBook             *DungeonBookTable
+	Dungeon                 *DungeonTable
+	DungeonMonster          *DungeonMonsterTable
+	Purgatory               *PurgatoryTable
+	PurgatoryAttr           *PurgatoryAttrTable
+	PurgatoryMonster        *PurgatoryMonsterTable
+	PurgatoryRefine         *PurgatoryRefineTable
+	PurgatoryRank           *PurgatoryRankTable
+	Tower                   *TowerTable
+	ActiveTemplate          *ActiveTemplateTable
+	TongTianTaTeQuanProduct *TongTianTaTeQuanProductTable
+	TongTianTaTeQuanReward  *TongTianTaTeQuanRewardTable
+	ChengZhangJiJin         *ChengZhangJiJinTable
+	ZhiGouLiBao             *ZhiGouLiBaoTable
+	PrivilegeBoost          *PrivilegeBoostTable
+	PrivilegeBoostType      *PrivilegeBoostTypeTable
+	TrainingGeneralCamp     *TrainingGeneralCampTable
+	TrainingExpertCamp      *TrainingExpertCampTable
+	HandbookCatalog         *HandbookCatalogTable
+	HandbookIdentity        *HandbookIdentityTable
+	HandbookLevel           *HandbookLevelTable
+	HandbookSuit            *HandbookSuitTable
+	HandbookProcessor       *HandbookProcessorTable
+	EvilCatalog             *EvilCatalogTable
+	EvilType                *EvilTypeTable
+	EvilSuit                *EvilSuitTable
+	EvilSoul                *EvilSoulTable
+	Maps                    *MapCache
 }
 
 // LoadTables loads all tables needed by the game server from csvPath.
@@ -171,6 +176,11 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"PurgatoryRefine", func(t *Tables, raw *Table) { t.PurgatoryRefine = newPurgatoryRefineTable(raw) }},
 		{"PurgatoryRank", func(t *Tables, raw *Table) { t.PurgatoryRank = newPurgatoryRankTable(raw) }},
 		{"Tower", func(t *Tables, raw *Table) { t.Tower = newTowerTable(raw) }},
+		{"ActiveTemplate", func(t *Tables, raw *Table) { t.ActiveTemplate = newActiveTemplateTable(raw) }},
+		{"TongTianTaTeQuanProduct", func(t *Tables, raw *Table) { t.TongTianTaTeQuanProduct = newTongTianTaTeQuanProductTable(raw) }},
+		{"TongTianTaTeQuanReward", func(t *Tables, raw *Table) { t.TongTianTaTeQuanReward = newTongTianTaTeQuanRewardTable(raw) }},
+		{"ChengZhangJiJin", func(t *Tables, raw *Table) { t.ChengZhangJiJin = newChengZhangJiJinTable(raw) }},
+		{"ZhiGouLiBao", func(t *Tables, raw *Table) { t.ZhiGouLiBao = newZhiGouLiBaoTable(raw) }},
 		{"RankReward", func(t *Tables, raw *Table) { t.RankReward = newRankRewardTable(raw) }},
 		{"Fairyland", func(t *Tables, raw *Table) { t.Fairyland = newFairylandTable(raw) }},
 		{"FairylandMonster", func(t *Tables, raw *Table) { t.FairylandMonster = newFairylandMonsterTable(raw) }},
