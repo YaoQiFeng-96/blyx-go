@@ -141,8 +141,25 @@ func (s *Service) functionConditionMet(ctx context.Context, playerID int64, kind
 		}
 		return s.openedDay(si, time.Now()) >= int32(cond)
 	case OpenTypeDungeon:
-		// TODO: 副本模块迁入后按 DungeonCfg.type 判断（当前 FunctionOpen 表未配置该条件）
-		return false
+		// DungeonCondition.functionOpenOrNot
+		cfg := s.tables.Dungeon.Get(int32(cond))
+		if cfg == nil {
+			return false
+		}
+		if cfg.Type == 1 {
+			d, err := s.getDungeonEntity(ctx, playerID)
+			if err != nil {
+				return false
+			}
+			return contains32(parseNormalDungeons(d.NormalDungeonsJSON), int32(cond))
+		} else if cfg.Type == 2 {
+			scene, err := s.mainlineScenes.GetByPidAndIdentity(ctx, playerID, cfg.MainlineID)
+			if err != nil || scene == nil {
+				return false
+			}
+			return contains32(parseInt32List(jsonOr(scene.DungeonsJSON, "[]")), int32(cond))
+		}
+		return true
 	case OpenTypeMainlineTask:
 		mp, err := s.loadMainlinePlayer(ctx, playerID)
 		if err != nil {

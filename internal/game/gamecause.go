@@ -3,6 +3,11 @@ package game
 // GameCause codes/descriptions ported from x1-design constant/GameCause.java
 // (only the causes used by migrated modules so far).
 const (
+	GameCauseDungeonEnter      int32 = 2200001
+	GameCauseDungeonDrop       int32 = 2200002
+	GameCauseDungeonPass       int32 = 2200003
+	GameCauseDungeonRankFinish int32 = 2200004
+
 	GameCauseBattleEnter     int32 = 300002
 	GameCauseMainlineHarvest int32 = 400001
 	GameCauseMainlineNpcOpen int32 = 400003
@@ -62,12 +67,22 @@ const (
 	GameCauseGoldenPigPass   int32 = 1700001
 	GameCauseGoldenPigTicket int32 = 1700002
 
+	GameCauseTowerPass   int32 = 1800001
+	GameCauseTowerReward int32 = 1800002
+
 	GameCauseVillageTicket     int32 = 2700001
 	GameCauseVillageComplete   int32 = 2700002
 	GameCauseVillageSweep      int32 = 2700003
 	GameCauseVillageChallenge  int32 = 2700004
 	GameCauseVillageBuild      int32 = 2700005
 	GameCauseVillageRankFinish int32 = 2700006
+
+	GameCausePurgatoryPass       int32 = 2600001
+	GameCausePurgatoryBuyRefine  int32 = 2600002
+	GameCausePurgatoryBuyPlus    int32 = 2600003
+	GameCausePurgatoryRefine     int32 = 2600004
+	GameCausePurgatoryChallenge  int32 = 2600005
+	GameCausePurgatoryRankFinish int32 = 2600006
 
 	GameCauseRecharge        int32 = 1900001
 	GameCauseRechargeVirtual int32 = 1900002
@@ -86,6 +101,10 @@ const (
 )
 
 var gameCauseTexts = map[int32]string{
+	GameCauseDungeonEnter:               "地下城进入",
+	GameCauseDungeonDrop:                "地下城战斗掉落",
+	GameCauseDungeonPass:                "地下城挑战通关",
+	GameCauseDungeonRankFinish:          "副本赛季结算奖励",
 	GameCauseMainlineHarvest:            "主线资源收割",
 	GameCauseMainlineNpcOpen:            "NPC开启",
 	GameCauseMainlineFinTask:            "完成主线任务",
@@ -129,12 +148,20 @@ var gameCauseTexts = map[int32]string{
 	GameCausePrivilegeNormalExp:         "普通特权经验池奖励",
 	GameCauseGoldenPigPass:              "黄金猪挑战通关",
 	GameCauseGoldenPigTicket:            "黄金猪挑战门票",
+	GameCauseTowerPass:                  "试炼之塔挑战通关",
+	GameCauseTowerReward:                "爬塔每日邮件",
 	GameCauseVillageTicket:              "村庄保卫门票",
 	GameCauseVillageComplete:            "挑战村庄保卫",
 	GameCauseVillageSweep:               "村庄保卫扫荡",
 	GameCauseVillageChallenge:           "村庄保卫挑战",
 	GameCauseVillageBuild:               "村庄保卫建造栅栏",
 	GameCauseVillageRankFinish:          "村庄保卫赛季结算奖励",
+	GameCausePurgatoryPass:              "炼狱轮回挑战通过",
+	GameCausePurgatoryBuyRefine:         "购买洗炼道具",
+	GameCausePurgatoryBuyPlus:           "购买洗炼道具",
+	GameCausePurgatoryRefine:            "洗炼",
+	GameCausePurgatoryChallenge:         "炼狱轮回挑战",
+	GameCausePurgatoryRankFinish:        "炼狱轮回赛季结算奖励",
 	GameCauseRecharge:                   "充值",
 	GameCauseRechargeVirtual:            "虚拟充值GM充值",
 	GameCauseRechargeVoucher:            "代金券充值",

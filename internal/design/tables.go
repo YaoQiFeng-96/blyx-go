@@ -71,6 +71,14 @@ type Tables struct {
 	FairylandMonster    *FairylandMonsterTable
 	VillageRank         *VillageRankTable
 	DungeonBook         *DungeonBookTable
+	Dungeon             *DungeonTable
+	DungeonMonster      *DungeonMonsterTable
+	Purgatory           *PurgatoryTable
+	PurgatoryAttr       *PurgatoryAttrTable
+	PurgatoryMonster    *PurgatoryMonsterTable
+	PurgatoryRefine     *PurgatoryRefineTable
+	PurgatoryRank       *PurgatoryRankTable
+	Tower               *TowerTable
 	PrivilegeBoost      *PrivilegeBoostTable
 	PrivilegeBoostType  *PrivilegeBoostTypeTable
 	TrainingGeneralCamp *TrainingGeneralCampTable
@@ -157,11 +165,19 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"DrawRate", func(t *Tables, raw *Table) { t.DrawRate = newDrawRateTable(raw) }},
 		{"HeroRecruitSpecial", func(t *Tables, raw *Table) { t.HeroRecruitSpecial = newHeroRecruitSpecialTable(raw) }},
 		{"TreasureHouse", func(t *Tables, raw *Table) { t.TreasureHouse = newTreasureHouseTable(raw) }},
+		{"Purgatory", func(t *Tables, raw *Table) { t.Purgatory = newPurgatoryTable(raw) }},
+		{"PurgatoryAttr", func(t *Tables, raw *Table) { t.PurgatoryAttr = newPurgatoryAttrTable(raw) }},
+		{"PurgatoryMonster", func(t *Tables, raw *Table) { t.PurgatoryMonster = newPurgatoryMonsterTable(raw) }},
+		{"PurgatoryRefine", func(t *Tables, raw *Table) { t.PurgatoryRefine = newPurgatoryRefineTable(raw) }},
+		{"PurgatoryRank", func(t *Tables, raw *Table) { t.PurgatoryRank = newPurgatoryRankTable(raw) }},
+		{"Tower", func(t *Tables, raw *Table) { t.Tower = newTowerTable(raw) }},
 		{"RankReward", func(t *Tables, raw *Table) { t.RankReward = newRankRewardTable(raw) }},
 		{"Fairyland", func(t *Tables, raw *Table) { t.Fairyland = newFairylandTable(raw) }},
 		{"FairylandMonster", func(t *Tables, raw *Table) { t.FairylandMonster = newFairylandMonsterTable(raw) }},
 		{"VillageRank", func(t *Tables, raw *Table) { t.VillageRank = newVillageRankTable(raw) }},
 		{"DungeonBook", func(t *Tables, raw *Table) { t.DungeonBook = newDungeonBookTable(raw) }},
+		{"Dungeon", func(t *Tables, raw *Table) { t.Dungeon = newDungeonTable(raw) }},
+		{"DungeonMonster", func(t *Tables, raw *Table) { t.DungeonMonster = newDungeonMonsterTable(raw) }},
 		{"PrivilegeBoost", func(t *Tables, raw *Table) { t.PrivilegeBoost = newPrivilegeBoostTable(raw) }},
 		{"PrivilegeBoostType", func(t *Tables, raw *Table) { t.PrivilegeBoostType = newPrivilegeBoostTypeTable(raw) }},
 		{"TrainingGeneralCamp", func(t *Tables, raw *Table) { t.TrainingGeneralCamp = newTrainingGeneralCampTable(raw) }},

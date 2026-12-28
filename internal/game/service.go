@@ -74,6 +74,11 @@ type Service struct {
 	villages             *store.VillageRepo
 	villageSystems       *store.VillageSystemRepo
 	villageLogs          *store.VillageLogRepo
+	purgatories          *store.PurgatoryRepo
+	purgatorySystems     *store.PurgatorySystemRepo
+	purgatoryLogs        *store.PurgatoryLogRepo
+	towers               *store.TowerRepo
+	dungeons             *store.DungeonRepo
 	privilegeBoosts      *store.PrivilegeBoostRepo
 	mailsRepo            *store.MailRepo
 	mailPlayers          *store.MailPlayerRepo
@@ -129,6 +134,9 @@ type Service struct {
 	battleCtxs   map[int64]*battleContext // Java MainlineBattleProcessor.playerToContextMap
 	goldenPigCtx map[int64]*battleContext // Java GoldenPigBattleProcessor.playerToContextMap
 	villageCtx   map[int64]*battleContext // Java VillageDefenseBattleProcessor.playerToContextMap
+	purgatoryCtx map[int64]*battleContext // Java PurgatoryBattleProcessor.playerToContextMap
+	towerCtx     map[int64]*battleContext // Java BaseTowerBattleProcessor.playerToContextMap (one per tower battle type, shared map here)
+	dungeonCtx   map[int64]*battleContext // Java DungeonBattleProcessor.playerToContextMap
 	currBattle   map[int64]*battleContext // Java BaseBattleProcessor.currBattleContexts
 
 	pushMu  sync.RWMutex
@@ -187,6 +195,11 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		villages:             store.NewVillageRepo(db),
 		villageSystems:       store.NewVillageSystemRepo(db),
 		villageLogs:          store.NewVillageLogRepo(logDB),
+		purgatories:          store.NewPurgatoryRepo(db),
+		purgatorySystems:     store.NewPurgatorySystemRepo(db),
+		purgatoryLogs:        store.NewPurgatoryLogRepo(logDB),
+		towers:               store.NewTowerRepo(db),
+		dungeons:             store.NewDungeonRepo(db),
 		privilegeBoosts:      store.NewPrivilegeBoostRepo(db),
 		mailsRepo:            store.NewMailRepo(db),
 		mailPlayers:          store.NewMailPlayerRepo(db),
@@ -219,6 +232,9 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		battleCtxs:           map[int64]*battleContext{},
 		goldenPigCtx:         map[int64]*battleContext{},
 		villageCtx:           map[int64]*battleContext{},
+		purgatoryCtx:         map[int64]*battleContext{},
+		towerCtx:             map[int64]*battleContext{},
+		dungeonCtx:           map[int64]*battleContext{},
 		currBattle:           map[int64]*battleContext{},
 	}
 	s.sensitive = loadSensitiveMatcher(tables.CSVPath)
@@ -584,10 +600,13 @@ func (s *Service) Logout(ctx context.Context, playerID int64, logoutType int32) 
 	}
 	s.reportPlayer(p)
 	// PlayerLogoutEvent listeners ported so far: MainlinePlayerService.listen and
-	// BaseBattleProcessor.listen (cleanOnLogout for GOLDEN_PIG / VILLAGE_DEFENSE).
+	// BaseBattleProcessor.listen (cleanOnLogout for GOLDEN_PIG / VILLAGE_DEFENSE / PURGATORY).
 	s.onMainlineLogout(ctx, playerID)
 	s.onGoldenPigLogout(playerID)
 	s.onVillageLogout(playerID)
+	s.onPurgatoryLogout(playerID)
+	s.onTowerLogout(playerID)
+	s.onDungeonLogout(playerID)
 }
 
 // ChangeName ports PlayerHandler.changeName (first rename is free, later renames are TODO).

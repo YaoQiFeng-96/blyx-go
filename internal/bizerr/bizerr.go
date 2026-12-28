@@ -181,12 +181,32 @@ const (
 	GoldenPigChallenging    int32 = 1700006
 	GoldenPigMaxStage       int32 = 1700007
 
-	DungeonSettlementTime  int32 = 2200005
-	VillageOnlyOneZone     int32 = 2700001
-	VillageTicketEmpty     int32 = 2700002
-	VillageLevelUnfinished int32 = 2700003
-	VillagePointLack       int32 = 2700004
-	VillageBuildLimit      int32 = 2700005
+	TowerOnlyOneZone    int32 = 1800001
+	TowerNoHeroSwitch   int32 = 1800002
+	TowerNoRevive       int32 = 1800003
+	TowerChallengeFront int32 = 1800004
+	TowerChallenging    int32 = 1800005
+	TowerNeedElement    int32 = 1800006
+	TowerNoChallenge    int32 = 1800007
+
+	DungeonZoneOver                   int32 = 2200001
+	DungeonZonePass                   int32 = 2200002
+	DungeonTickenLack                 int32 = 2200003
+	DungeonPreconditionNotCompleted   int32 = 2200004
+	DungeonSettlementTime             int32 = 2200005
+	DungeonZoneWrong                  int32 = 2200006
+	DungeonZoneNotClear               int32 = 2200007
+	PurgatoryZoneOver       int32 = 2600001
+	PurgatoryBeforeUndone   int32 = 2600002
+	PurgatoryHaveFreeTimes  int32 = 2600003
+	PurgatoryLevelNotDone   int32 = 2600004
+	PurgatoryPlusTimesEmpty int32 = 2600005
+	PurgatoryZoneWrong      int32 = 2600006
+	VillageOnlyOneZone      int32 = 2700001
+	VillageTicketEmpty      int32 = 2700002
+	VillageLevelUnfinished  int32 = 2700003
+	VillagePointLack        int32 = 2700004
+	VillageBuildLimit       int32 = 2700005
 
 	RechargeServiceMiss int32 = 1900001
 
@@ -384,7 +404,26 @@ var texts = map[int32]string{
 	GoldenPigChallengeFront:          "需要先通关上一难度才能挑战",
 	GoldenPigChallenging:             "当前已经正在挑战黄金猪",
 	GoldenPigMaxStage:                "没有更高难度的黄金猪挑战",
+	TowerOnlyOneZone:                 "试炼之塔挑战只有一个区域",
+	TowerNoHeroSwitch:                "试炼之塔挑战中不能更换英雄",
+	TowerNoRevive:                    "试炼之塔挑战中不能进行团灭复活",
+	TowerChallengeFront:              "需要先通关上一难度才能挑战",
+	TowerChallenging:                 "当前已经正在挑战试炼之塔",
+	TowerNeedElement:                 "该试炼之塔挑战只能上阵指定种族的英雄",
+	TowerNoChallenge:                 "该塔在当前时间不可挑战",
+	DungeonZoneOver:                  "该地下城区域已完结",
+	DungeonZonePass:                  "该主线地下城已通过",
+	DungeonTickenLack:                "该地下城门票不足",
+	DungeonPreconditionNotCompleted:  "上一关卡未完成",
 	DungeonSettlementTime:            "副本处于赛季结算时间",
+	DungeonZoneWrong:                 "请按顺序挑战副本",
+	DungeonZoneNotClear:              "还没有完全击败副本中的怪物",
+	PurgatoryZoneOver:                "该炼狱区域已探索完成",
+	PurgatoryBeforeUndone:            "上一阶未通过",
+	PurgatoryHaveFreeTimes:           "还有免费洗炼次数",
+	PurgatoryLevelNotDone:            "当前关卡未通过",
+	PurgatoryPlusTimesEmpty:          "加成次数已用完",
+	PurgatoryZoneWrong:               "请按顺序挑战副本",
 	VillageOnlyOneZone:               "仙境守卫只有一个区域",
 	VillageTicketEmpty:               "仙境守卫门票不足",
 	VillageLevelUnfinished:           "当前关卡未通过",

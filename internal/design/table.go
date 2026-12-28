@@ -100,7 +100,7 @@ func LoadTable(path string) (*Table, error) {
 			// EvilType 首列是 identity（#unique identity）；PrivilegeBoost/PrivilegeBoostType
 			// 首列是 type（#unique type）；ShopType 首列是 shopId（#unique shopId）；
 			// HeroPrizedraw 首列是 quality（#unique quality）
-			if v == "id" || v == "idx" || v == "equipId" || v == "level" || v == "identity" || v == "type" || v == "shopId" || v == "quality" {
+			if v == "id" || v == "idx" || v == "equipId" || v == "level" || v == "identity" || v == "type" || v == "shopId" || v == "quality" || v == "times" {
 				headerIdx = i
 				break
 			}

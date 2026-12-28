@@ -621,6 +621,82 @@ func TestLoadTables(t *testing.T) {
 			"\"1\",\"1\",\"2500\"\n"+
 			"\"2\",\"2\",\"2500\"\n")
 
+	writeCSV(t, dir, "M秘境副本配置表_Dungeon.csv",
+		"\"#name Dungeon\",\"#unique id\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"name\",\"type\",\"mainlineId\",\"fighting\",\"enterCost\",\"sceneId\",\"firstDrop\",\"firstBossDrop\",\"drop\",\"bossDrop\",\"needLevel\",\"precopy\",\"aid\"\n"+
+			"\"int\",\"lang\",\"int\",\"int\",\"int\",\"cost\",\"int\",\"int[]\",\"int[]\",\"int[]\",\"int[]\",\"int\",\"int\",\"int[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"S\",\"S\",\"S\",\"S\",\"*\",\"*\",\"S\"\n"+
+			"\"秘境副本ID\",\"秘境副本名字\",\"秘境类型\",\"大陆ID\",\"推荐战力\",\"进入消耗\",\"关联场景ID\",\"首通小怪掉落\",\"首通boss掉落\",\"非首通小怪掉落\",\"非首通boss掉落\",\"需要等级\",\"前置副本ID\",\"援助伙伴\"\n"+
+			"\"1000001\",\"洛水平原(普通)\",\"1\",\"0\",\"6000\",\"2001003#10\",\"9001\",\"601401#601402\",\"601601\",\"601001\",\"601201\",\"10\",\"0\",\"\"\n"+
+			"\"1000002\",\"洛水平原(稀有)\",\"2\",\"1001\",\"6000\",\"2001004#3\",\"9001\",\"601501\",\"601701\",\"601101\",\"601301\",\"10\",\"1000001\",\"7001001#7001002\"\n")
+
+	writeCSV(t, dir, "M秘境副本刷怪表_DungeonMonster.csv",
+		"\"#name DungeonMonster\",\"#unique id\",\"#index sceneId zoneId refreshId\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"sceneId\",\"zoneId\",\"refreshId\",\"monsterId\",\"refreshType\",\"num\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"副本ID\",\"场景区域ID\",\"怪物刷新点\",\"怪物ID\",\"刷怪点类型\",\"刷怪数量\"\n"+
+			"\"1\",\"1000001\",\"1\",\"1\",\"7001001\",\"1\",\"5\"\n"+
+			"\"2\",\"1000001\",\"2\",\"2\",\"7001002\",\"0\",\"2\"\n"+
+			"\"3\",\"1000001\",\"2\",\"2\",\"7001003\",\"1\",\"3\"\n")
+
+	writeCSV(t, dir, "L炼狱轮回_Purgatory.csv",
+		"\"#name Purgatory\",\"#unique id\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"sceneId\",\"boostDrop\",\"bossDrop\",\"attrStash\",\"plusCost\"\n"+
+			"\"int\",\"int\",\"int[]\",\"int[]\",\"int\",\"cost\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"炼狱阶数\",\"关联场景ID\",\"加成掉落\",\"加成Boss掉落\",\"属性库ID\",\"加成消耗\"\n"+
+			"\"1\",\"9001\",\"2203#2204\",\"2205\",\"1001\",\"2000010#1\"\n"+
+			"\"2\",\"9002\",\"2206\",\"\",\"1002\",\"2000010#2\"\n")
+
+	writeCSV(t, dir, "L炼狱属性库_PurgatoryAttr.csv",
+		"\"#name PurgatoryAttr\",\"#unique id\",\"#collector stashId\",\"\"\n"+
+			"\"id\",\"stashId\",\"attr\",\"weight\"\n"+
+			"\"int\",\"int\",\"attr\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"属性库ID\",\"属性\",\"权重\"\n"+
+			"\"1\",\"1001\",\"203#24\",\"600\"\n"+
+			"\"2\",\"1001\",\"203#48\",\"300\"\n"+
+			"\"3\",\"1002\",\"205#10\",\"1000\"\n")
+
+	writeCSV(t, dir, "L炼狱轮回怪物表_PurgatoryMonster.csv",
+		"\"#name PurgatoryMonster\",\"#unique id\",\"#collector difficulty\",\"#index difficulty zoneId refreshId\",\"\",\"\",\"\"\n"+
+			"\"id\",\"difficulty\",\"zoneId\",\"refreshId\",\"monster\",\"refreshType\",\"time\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"keyv[]\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"难度\",\"场景区域ID\",\"怪物刷新点\",\"怪物\",\"刷怪点类型\",\"时间\"\n"+
+			"\"1\",\"1\",\"1\",\"1\",\"7000002#5\",\"0\",\"60\"\n"+
+			"\"2\",\"1\",\"1\",\"2\",\"7000003#2|7000002#1\",\"1\",\"70\"\n"+
+			"\"3\",\"2\",\"2\",\"1\",\"7000004#1\",\"0\",\"80\"\n")
+
+	writeCSV(t, dir, "L炼狱洗练消耗_PurgatoryRefine.csv",
+		"\"#name PurgatoryRefine\",\"#unique times\",\"\"\n"+
+			"\"times\",\"passCost\",\"cost\"\n"+
+			"\"int\",\"cost\",\"cost\"\n"+
+			"\"*\",\"*\",\"*\"\n"+
+			"\"洗练次数\",\"通关消耗\",\"消耗\"\n"+
+			"\"1\",\"2000006#10\",\"2000008#1\"\n"+
+			"\"2\",\"2000006#20\",\"2000008#2\"\n")
+
+	writeCSV(t, dir, "L炼狱排行奖励_PurgatoryRank.csv",
+		"\"#name PurgatoryRank\",\"#unique id\",\"\",\"\"\n"+
+			"\"id\",\"rankMax\",\"rankMin\",\"reward\"\n"+
+			"\"int\",\"int\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"最高排名\",\"最低排名\",\"排行奖励\"\n"+
+			"\"1\",\"1\",\"1\",\"2#600|1#3000\"\n"+
+			"\"2\",\"2\",\"10\",\"2#100\"\n"+
+			"\"3\",\"51\",\"0\",\"1#500\"\n")
+
+	writeCSV(t, dir, "T通天塔_Tower.csv",
+		"\"#name Tower\",\"#unique id\",\"#index type layer\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"type\",\"layer\",\"rewards\",\"monster\",\"refreshType\",\"dailyRewards\"\n"+
+			"\"int\",\"int\",\"int\",\"reward[]\",\"monster[]\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"S\"\n"+
+			"\"序号\",\"塔类型\",\"层数\",\"通关奖励\",\"怪物\",\"刷怪点类型（0固定 1随机）\",\"爬塔每日奖励\"\n"+
+			"\"1\",\"1\",\"1\",\"1#10|6#10|2003017#10\",\"1#7002001#1|2#7002002#2\",\"0\",\"1#30|5#60\"\n"+
+			"\"2\",\"1\",\"2\",\"1#10|6#11\",\"1#7002003#1\",\"1\",\"\"\n"+
+			"\"3\",\"2\",\"1\",\"2#50\",\"1#7002004#1\",\"0\",\"1#30\"\n")
 	writeCSV(t, dir, "Z珍宝阁_TreasureHouse.csv",
 		"\"#name TreasureHouse\",\"#unique id\",\"#index type period rechargeId\",\"#collector type period\",\"#index type period rewardId\",\"\",\"\",\"\",\"\"\n"+
 			"\"id\",\"type\",\"period\",\"rechargeId\",\"rewardId\",\"condition\",\"limitType\",\"limitNum\",\"reward\"\n"+
@@ -1369,6 +1445,96 @@ func TestLoadTables(t *testing.T) {
 	}
 	if rows := tb.DungeonBook.All(); len(rows) != 2 || rows[0].ID != 1 || rows[0].SkillID != 1 || rows[0].Weight != 2500 || rows[1].ID != 2 {
 		t.Fatalf("dungeon book = %+v", rows)
+	}
+	// Purgatory / PurgatoryAttr / PurgatoryMonster / PurgatoryRefine / PurgatoryRank
+	if pr := tb.Purgatory.Get(1); pr == nil || pr.SceneID != 9001 || len(pr.BoostDrop) != 2 || pr.BoostDrop[0] != 2203 || pr.BoostDrop[1] != 2204 ||
+		len(pr.BossDrop) != 1 || pr.BossDrop[0] != 2205 || pr.AttrStash != 1001 || len(pr.PlusCost) != 1 || pr.PlusCost[0].Item != 2000010 || pr.PlusCost[0].Num != 1 {
+		t.Fatalf("purgatory 1 = %+v", pr)
+	}
+	if pr := tb.Purgatory.Get(2); pr == nil || pr.SceneID != 9002 || len(pr.BoostDrop) != 1 || len(pr.BossDrop) != 0 || pr.AttrStash != 1002 {
+		t.Fatalf("purgatory 2 = %+v", pr)
+	}
+	if pr := tb.Purgatory.Get(99); pr != nil || len(tb.Purgatory.All()) != 2 {
+		t.Fatalf("purgatory 99 = %+v rows=%d", pr, len(tb.Purgatory.All()))
+	}
+	if rows := tb.PurgatoryAttr.InStashCollector(1001); len(rows) != 2 || rows[0].ID != 1 || rows[0].Attr.Key != 203 || rows[0].Attr.Value != 24 || rows[0].Weight != 600 || rows[1].ID != 2 {
+		t.Fatalf("purgatory attr 1001 = %+v", rows)
+	}
+	if rows := tb.PurgatoryAttr.InStashCollector(9999); rows != nil || len(tb.PurgatoryAttr.All()) != 3 {
+		t.Fatalf("purgatory attr 9999 = %+v rows=%d", rows, len(tb.PurgatoryAttr.All()))
+	}
+	if pm := tb.PurgatoryMonster.FindInDifficultyZoneIdRefreshIdIndex(1, 1, 2); pm == nil || pm.ID != 2 || pm.RefreshType != 1 || pm.Time != 70 ||
+		len(pm.Monster) != 2 || pm.Monster[0].Key != 7000003 || pm.Monster[0].Value != 2 || pm.Monster[1].Key != 7000002 || pm.Monster[1].Value != 1 {
+		t.Fatalf("purgatory monster 1/1/2 = %+v", pm)
+	}
+	if pm := tb.PurgatoryMonster.FindInDifficultyZoneIdRefreshIdIndex(2, 1, 2); pm != nil {
+		t.Fatalf("purgatory monster 2/1/2 = %+v", pm)
+	}
+	if rows := tb.PurgatoryMonster.FindInDifficultyCollector(1); len(rows) != 2 || rows[0].ID != 1 || rows[1].ID != 2 {
+		t.Fatalf("purgatory monster collector 1 = %+v", rows)
+	}
+	if rows := tb.PurgatoryMonster.FindInDifficultyCollector(9); rows != nil || len(tb.PurgatoryMonster.All()) != 3 {
+		t.Fatalf("purgatory monster collector 9 = %+v rows=%d", rows, len(tb.PurgatoryMonster.All()))
+	}
+	if rf := tb.PurgatoryRefine.Get(1); rf == nil || rf.Times != 1 || len(rf.PassCost) != 1 || rf.PassCost[0].Item != 2000006 || rf.PassCost[0].Num != 10 ||
+		len(rf.Cost) != 1 || rf.Cost[0].Item != 2000008 || rf.Cost[0].Num != 1 {
+		t.Fatalf("purgatory refine 1 = %+v", rf)
+	}
+	if rf := tb.PurgatoryRefine.Get(99); rf != nil || len(tb.PurgatoryRefine.All()) != 2 {
+		t.Fatalf("purgatory refine 99 = %+v rows=%d", rf, len(tb.PurgatoryRefine.All()))
+	}
+	if r := tb.PurgatoryRank.GetRankReward(1); len(r) != 2 || r[0].Item != 2 || r[0].Num != 600 || r[1].Item != 1 || r[1].Num != 3000 {
+		t.Fatalf("purgatory rank reward 1 = %+v", r)
+	}
+	if r := tb.PurgatoryRank.GetRankReward(10); len(r) != 1 || r[0].Item != 2 || r[0].Num != 100 {
+		t.Fatalf("purgatory rank reward 10 = %+v", r)
+	}
+	if r := tb.PurgatoryRank.GetRankReward(100); len(r) != 1 || r[0].Item != 1 || r[0].Num != 500 {
+		t.Fatalf("purgatory rank reward 100 = %+v", r)
+	}
+	// Tower
+	if tw := tb.Tower.GetInTypeLayerIndex(1, 1); tw == nil || tw.ID != 1 || tw.Type != 1 || tw.Layer != 1 || tw.RefreshType != 0 ||
+		len(tw.Rewards) != 3 || tw.Rewards[0].Item != 1 || tw.Rewards[0].Num != 10 || tw.Rewards[2].Item != 2003017 ||
+		len(tw.Monster) != 2 || tw.Monster[0].Pos != 1 || tw.Monster[0].MonsterID != 7002001 || tw.Monster[0].Num != 1 ||
+		tw.Monster[1].Pos != 2 || tw.Monster[1].MonsterID != 7002002 || tw.Monster[1].Num != 2 ||
+		len(tw.DailyRewards) != 2 || tw.DailyRewards[0].Item != 1 || tw.DailyRewards[0].Num != 30 ||
+		tw.DailyRewards[1].Item != 5 || tw.DailyRewards[1].Num != 60 {
+		t.Fatalf("tower 1/1 = %+v", tw)
+	}
+	if tw := tb.Tower.FindInTypeLayerIndex(1, 2); tw == nil || tw.ID != 2 || tw.RefreshType != 1 || len(tw.Monster) != 1 ||
+		tw.Monster[0].MonsterID != 7002003 || len(tw.DailyRewards) != 0 {
+		t.Fatalf("tower 1/2 = %+v", tw)
+	}
+	if tw := tb.Tower.GetInTypeLayerIndex(2, 1); tw == nil || tw.ID != 3 || len(tw.Rewards) != 1 || tw.Rewards[0].Item != 2 ||
+		tw.Rewards[0].Num != 50 || len(tw.DailyRewards) != 1 {
+		t.Fatalf("tower 2/1 = %+v", tw)
+	}
+	if tw := tb.Tower.GetInTypeLayerIndex(9, 1); tw != nil || len(tb.Tower.All()) != 3 {
+		t.Fatalf("tower 9/1 = %+v rows=%d", tw, len(tb.Tower.All()))
+	}
+	// Dungeon / DungeonMonster
+	if d := tb.Dungeon.Get(1000001); d == nil || d.ID != 1000001 || d.Type != 1 || d.SceneID != 9001 || d.PreCopy != 0 ||
+		len(d.EnterCost) != 1 || d.EnterCost[0].Item != 2001003 || d.EnterCost[0].Num != 10 ||
+		len(d.FirstDrop) != 2 || d.FirstDrop[0] != 601401 || d.FirstDrop[1] != 601402 ||
+		len(d.FirstBossDrop) != 1 || d.FirstBossDrop[0] != 601601 ||
+		len(d.Drop) != 1 || d.Drop[0] != 601001 || len(d.BossDrop) != 1 || d.BossDrop[0] != 601201 || len(d.Aid) != 0 {
+		t.Fatalf("dungeon 1000001 = %+v", d)
+	}
+	if d := tb.Dungeon.Get(1000002); d == nil || d.Type != 2 || d.MainlineID != 1001 || d.PreCopy != 1000001 ||
+		len(d.Aid) != 2 || d.Aid[0] != 7001001 || d.Aid[1] != 7001002 {
+		t.Fatalf("dungeon 1000002 = %+v", d)
+	}
+	if d := tb.Dungeon.Get(9); d != nil || len(tb.Dungeon.All()) != 2 {
+		t.Fatalf("dungeon 9 = %+v rows=%d", d, len(tb.Dungeon.All()))
+	}
+	if dm := tb.DungeonMonster.FindInSceneIdZoneIdRefreshIdIndex(1000001, 1, 1); dm == nil || dm.ID != 1 || dm.MonsterID != 7001001 || dm.RefreshType != 1 || dm.Num != 5 {
+		t.Fatalf("dungeon monster 1000001/1/1 = %+v", dm)
+	}
+	if dm := tb.DungeonMonster.FindInSceneIdZoneIdRefreshIdIndex(1000001, 2, 2); dm == nil || dm.ID != 3 || dm.MonsterID != 7001003 || dm.Num != 3 {
+		t.Fatalf("dungeon monster 1000001/2/2 = %+v", dm)
+	}
+	if dm := tb.DungeonMonster.FindInSceneIdZoneIdRefreshIdIndex(1000001, 2, 1); dm != nil || len(tb.DungeonMonster.All()) != 3 {
+		t.Fatalf("dungeon monster 1000001/2/1 = %+v rows=%d", dm, len(tb.DungeonMonster.All()))
 	}
 }
 

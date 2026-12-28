@@ -16,10 +16,16 @@ import (
 
 // BattleType values (Java module.battle.constant.BattleType).
 const (
-	BattleTypeMainline       int32 = 1
-	BattleTypeGoldenPig      int32 = 6
-	BattleTypeVillageDefense int32 = 8
-	battleTypeCount                = 11 // MAINLINE(1) .. ARENA_DEF(11)
+	BattleTypeMainline        int32 = 1
+	BattleTypeTower           int32 = 2
+	BattleTypeTowerOfStrength int32 = 3
+	BattleTypeTowerOfAgility  int32 = 4
+	BattleTypeTowerOfWisdom   int32 = 5
+	BattleTypeGoldenPig       int32 = 6
+	BattleTypePurgatory       int32 = 7
+	BattleTypeVillageDefense  int32 = 8
+	BattleTypeDungeon         int32 = 9
+	battleTypeCount                 = 11 // MAINLINE(1) .. ARENA_DEF(11)
 )
 
 // heroPos mirrors Java module.formation.struct.HeroPos (JSON: identity, pos).
@@ -124,6 +130,16 @@ func (s *Service) createFormation(ctx context.Context, playerID int64, battleTyp
 		}
 		if int32(len(pos)) >= limit {
 			continue
+		}
+		// BaseTowerBattleProcessor.canAutoIntoFormation: element restriction
+		if allow := towerAllowElementForBattle(battleType); allow != 0 {
+			ht := s.tables.HeroType.Get(h.Identity)
+			if ht == nil {
+				return nil, bizerr.New(bizerr.DesignNotFound)
+			}
+			if ht.Element != allow {
+				continue
+			}
 		}
 		if f.MainHeroIdentity == 0 {
 			f.MainHeroIdentity = h.Identity

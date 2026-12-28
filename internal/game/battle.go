@@ -13,6 +13,7 @@ import (
 	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
+	"github.com/YaoQiFeng-96/blyx-go/internal/eventbus"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
 )
 
@@ -89,9 +90,11 @@ func buildPbHarvest(h *harvestThing) *pb.PbHarvest {
 
 // battleZone mirrors com.xiugou.x1.battle.sprite.Zone.
 type battleZone struct {
-	ID       int32
-	Sprites  []*battleSprite
-	Harvests map[int32]*harvestThing
+	ID             int32
+	Sprites        []*battleSprite
+	Harvests       map[int32]*harvestThing
+	AidSprite      *battleSprite
+	RemoveSpriteID int32
 }
 
 func buildPbZone(z *battleZone) *pb.PbZone {
@@ -107,6 +110,10 @@ func buildPbZone(z *battleZone) *pb.PbZone {
 	for _, id := range ids {
 		out.Harvests = append(out.Harvests, buildPbHarvest(z.Harvests[id]))
 	}
+	if z.AidSprite != nil {
+		out.AidSprite = buildPbSprite(z.AidSprite)
+	}
+	out.RemoveSpriteId = z.RemoveSpriteID
 	return out
 }
 
@@ -176,7 +183,16 @@ type battleContext struct {
 	mainHeroIdentity int32
 	clientParams     []byte
 	idGen            int32
-	villageParam     *villageParam // VILLAGE_DEFENSE extraParam (soul stone exp, fence count)
+	villageParam     *villageParam   // VILLAGE_DEFENSE extraParam (soul stone exp, fence count)
+	extraParam       any             // PURGATORY extraParam (*purgatoryParam)
+	drops            map[int32]int64 // PURGATORY accumulated BattleDrop item -> num
+}
+
+func (c *battleContext) addDrop(item int32, num int64) {
+	if c.drops == nil {
+		c.drops = map[int32]int64{}
+	}
+	c.drops[item] += num
 }
 
 func newBattleContext(playerID int64, battleType, sceneID int32) *battleContext {
@@ -404,14 +420,23 @@ func (s *Service) buildZone(ctx context.Context, c *battleContext, zoneID int32,
 		// monsters; GoldenPig/VillageDefense refreshMonster spawns the stage
 		// monsters matching each spawn point.
 		for _, mp := range mapData.MapMonsterPts {
-			if c.battleType != BattleTypeGoldenPig && c.battleType != BattleTypeVillageDefense {
+			if c.battleType != BattleTypeGoldenPig && c.battleType != BattleTypePurgatory &&
+				c.battleType != BattleTypeVillageDefense && c.battleType != BattleTypeDungeon &&
+				!isTowerBattleType(c.battleType) {
 				continue
 			}
 			var monsters []*battleSprite
 			var err error
-			if c.battleType == BattleTypeGoldenPig {
+			switch {
+			case c.battleType == BattleTypeGoldenPig:
 				monsters, err = s.goldenPigRefreshMonster(c, mp)
-			} else {
+			case c.battleType == BattleTypePurgatory:
+				monsters, err = s.purgatoryRefreshMonster(ctx, c, zoneID, mp)
+			case c.battleType == BattleTypeDungeon:
+				monsters, err = s.dungeonRefreshMonster(ctx, c, zoneID, mp)
+			case isTowerBattleType(c.battleType):
+				monsters, err = s.towerRefreshMonster(ctx, c, mp)
+			default:
 				monsters, err = s.villageRefreshMonster(ctx, c, mp)
 			}
 			if err != nil {
@@ -475,6 +500,19 @@ func (s *Service) updateFormation(ctx context.Context, pid int64, battleType, ma
 	if int32(len(result)) > s.formationLimit(ctx, pid) {
 		return nil, 0, bizerr.New(bizerr.BattleHeroLimit)
 	}
+	// BaseTowerBattleProcessor.checkFormation: element restriction of the
+	// strength/agility/wisdom towers.
+	if allow := towerAllowElementForBattle(battleType); allow != 0 {
+		for _, hp := range result {
+			ht := s.tables.HeroType.Get(hp.hero.Identity)
+			if ht == nil {
+				return nil, 0, bizerr.New(bizerr.DesignNotFound)
+			}
+			if ht.Element != allow {
+				return nil, 0, bizerr.New(bizerr.TowerNeedElement)
+			}
+		}
+	}
 	if _, err := s.checkAndUpdateFormation(ctx, pid, battleType, resultMain, result); err != nil {
 		return nil, 0, err
 	}
@@ -502,10 +540,16 @@ func (s *Service) EnterBattle(ctx context.Context, pid int64, req *pb.EnterBattl
 	switch bt {
 	case BattleTypeMainline:
 		return s.enterMainlineBattle(ctx, pid, req)
+	case BattleTypeTower, BattleTypeTowerOfStrength, BattleTypeTowerOfAgility, BattleTypeTowerOfWisdom:
+		return s.enterTowerBattle(ctx, pid, req)
 	case BattleTypeGoldenPig:
 		return s.enterGoldenPigBattle(ctx, pid, req)
+	case BattleTypePurgatory:
+		return s.enterPurgatoryBattle(ctx, pid, req)
 	case BattleTypeVillageDefense:
 		return s.enterVillageBattle(ctx, pid, req)
+	case BattleTypeDungeon:
+		return s.enterDungeonBattle(ctx, pid, req)
 	default:
 		return nil, bizerr.WithText(bizerr.RequestFailed, fmt.Sprintf("战斗类型%d暂未迁移", bt))
 	}
@@ -695,6 +739,132 @@ func (s *Service) enterVillageBattle(ctx context.Context, pid int64, req *pb.Ent
 	return resp, nil
 }
 
+// enterPurgatoryBattle ports BaseBattleProcessor.enter +
+// PurgatoryBattleProcessor.canEnter/doEnterSetParam.
+func (s *Service) enterPurgatoryBattle(ctx context.Context, pid int64, req *pb.EnterBattleRequest) (*pb.EnterBattleResponse, error) {
+	var params pb.PbPurgatoryBattleParam
+	if err := proto.Unmarshal(req.GetBattleParams(), &params); err != nil {
+		return nil, bizerr.New(bizerr.BattleParamMiss)
+	}
+	// canEnter: settlement window, level+1, plus times
+	ps, err := s.getPurgatorySystemEntity(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settlement := s.tables.BattleConst.Int("dungeon_settlement_time")
+	endTime := time.UnixMilli(time.Now().UnixMilli() + settlement*1000)
+	if !ps.NextResetTime.After(endTime) {
+		return nil, bizerr.New(bizerr.DungeonSettlementTime)
+	}
+	p, err := s.getPurgatoryEntity(ctx, pid)
+	if err != nil {
+		return nil, err
+	}
+	if req.GetMapId() > p.Level+1 {
+		return nil, bizerr.New(bizerr.PurgatoryBeforeUndone)
+	}
+	if params.PlusFlag == 1 && !(p.FreeTimes < 2 || p.PlusTimes > 0) {
+		return nil, bizerr.New(bizerr.PurgatoryPlusTimesEmpty)
+	}
+	// updateFormation (BaseBattleProcessor: training camp max troop limit)
+	result, resultMain, err := s.updateFormation(ctx, pid, BattleTypePurgatory, req.GetMainHero(), req.GetPosList())
+	if err != nil {
+		return nil, err
+	}
+	// hasCurrContext always returns null in Java (BaseBattleProcessor); new context
+	bc := s.newBattleContext(pid, BattleTypePurgatory, req.GetMapId())
+	bc.mainHeroIdentity = resultMain
+	heroes := make([]*store.Hero, len(result))
+	for i, hp := range result {
+		heroes[i] = hp.hero
+	}
+	s.setHeroes(bc, heroes, teamAtk)
+	bc.clientParams = append([]byte(nil), req.GetBattleParams()...)
+	// doEnterSetParam
+	p, err = s.getPurgatoryEntity(ctx, pid)
+	if err != nil {
+		return nil, err
+	}
+	bc.extraParam = &purgatoryParam{PlusFlag: params.PlusFlag, FormationPlus: 0, Round: p.Round}
+	battleAttr := newBattleAttr()
+	for _, a := range parsePurgatoryAttrs(p.AttrsJSON) {
+		battleAttrAddByID(battleAttr, a.AttrID, a.Value)
+	}
+	for _, sp := range bc.atkTeam.alive {
+		if sp.Attr == nil {
+			sp.Attr = newBattleAttr()
+		}
+		battleAttrMerge(sp.Attr, battleAttr)
+	}
+	s.setPurgatoryContext(pid, bc)
+
+	resp := &pb.EnterBattleResponse{
+		BattleType:   req.GetBattleType(),
+		MapId:        req.GetMapId(),
+		MainHero:     bc.mainHeroIdentity,
+		BattleParams: bc.clientParams,
+		Type:         req.GetType(),
+	}
+	for _, sp := range bc.atkTeam.sortedSprites() {
+		resp.Heroes = append(resp.Heroes, buildPbSprite(sp))
+	}
+	return resp, nil
+}
+
+// enterTowerBattle ports BaseBattleProcessor.enter +
+// BaseTowerBattleProcessor.canEnter/doEnterSetParam for the four tower battle
+// types (2..5 -> tower types 1..4).
+func (s *Service) enterTowerBattle(ctx context.Context, pid int64, req *pb.EnterBattleRequest) (*pb.EnterBattleResponse, error) {
+	bt := req.GetBattleType()
+	towerType := towerTypeOfBattle(bt)
+	// Java BaseTowerBattleProcessor.parseParams returns the default instance on
+	// protobuf parse errors (PbTowerBattleParam has no fields).
+	var params pb.PbTowerBattleParam
+	_ = proto.Unmarshal(req.GetBattleParams(), &params)
+	// canEnter
+	if s.getTowerContext(pid) != nil {
+		return nil, bizerr.New(bizerr.TowerChallenging)
+	}
+	if !s.towerCheckOptionDate(towerType, time.Now()) {
+		return nil, bizerr.New(bizerr.TowerNoChallenge)
+	}
+	// updateFormation (training camp max troop limit + tower element check)
+	result, resultMain, err := s.updateFormation(ctx, pid, bt, req.GetMainHero(), req.GetPosList())
+	if err != nil {
+		return nil, err
+	}
+	// hasCurrContext always returns null in Java (BaseBattleProcessor); new context
+	bc := s.newBattleContext(pid, bt, req.GetMapId())
+	bc.mainHeroIdentity = resultMain
+	heroes := make([]*store.Hero, len(result))
+	for i, hp := range result {
+		heroes[i] = hp.hero
+	}
+	s.setHeroes(bc, heroes, teamAtk)
+	bc.clientParams = append([]byte(nil), req.GetBattleParams()...)
+	// doEnterSetParam
+	tower, err := s.getTowerEntity(ctx, pid)
+	if err != nil {
+		return nil, err
+	}
+	bc.stage = towerLayerOf(tower, towerType)
+	bc.startTime = time.Now().UnixMilli()
+	eventbus.Post(ctx, s.events, TowerChallengeTimesEvent{PlayerID: pid, TowerType: towerType})
+	s.setTowerContext(pid, bc)
+
+	resp := &pb.EnterBattleResponse{
+		BattleType:   bt,
+		MapId:        req.GetMapId(),
+		MainHero:     bc.mainHeroIdentity,
+		BattleParams: bc.clientParams,
+		Type:         req.GetType(),
+	}
+	for _, sp := range bc.atkTeam.sortedSprites() {
+		resp.Heroes = append(resp.Heroes, buildPbSprite(sp))
+	}
+	return resp, nil
+}
+
 // EnterZone ports BattleHandler.enterZone.
 func (s *Service) EnterZone(ctx context.Context, pid int64, zoneID int32) (*pb.EnterZoneResponse, error) {
 	bc := s.getCurrBattleContext(pid)
@@ -716,6 +886,27 @@ func (s *Service) EnterZone(ctx context.Context, pid int64, zoneID int32) (*pb.E
 func (s *Service) battleHasThisZone(c *battleContext, zoneID int32) error {
 	if (c.battleType == BattleTypeGoldenPig || c.battleType == BattleTypeVillageDefense) && zoneID != 1 {
 		return bizerr.New(bizerr.GoldenPigOnlyOneZone)
+	}
+	if isTowerBattleType(c.battleType) {
+		if zoneID != 1 {
+			return bizerr.New(bizerr.TowerOnlyOneZone)
+		}
+	}
+	if c.battleType == BattleTypePurgatory {
+		cfg := s.tables.Purgatory.Get(c.sceneID)
+		if cfg == nil {
+			return bizerr.New(bizerr.DesignNotFound)
+		}
+		zones := s.tables.SceneZone.ByScene(cfg.SceneID)
+		if zoneID > int32(len(zones)) {
+			return bizerr.New(bizerr.PurgatoryZoneOver)
+		}
+		if zoneID != c.currZoneID+1 {
+			return bizerr.New(bizerr.PurgatoryZoneWrong)
+		}
+	}
+	if c.battleType == BattleTypeDungeon {
+		return s.dungeonHasThisZone(c, zoneID)
 	}
 	return nil
 }
@@ -740,10 +931,16 @@ func (s *Service) ZoneInfo(ctx context.Context, pid int64, zoneID int32) (*pb.Zo
 	var zone *battleZone
 	var err error
 	switch bc.battleType {
+	case BattleTypeTower, BattleTypeTowerOfStrength, BattleTypeTowerOfAgility, BattleTypeTowerOfWisdom:
+		zone, err = s.getTowerZoneInfo(ctx, bc, zoneID)
 	case BattleTypeGoldenPig:
 		zone, err = s.getGoldenPigZoneInfo(ctx, bc, zoneID)
+	case BattleTypePurgatory:
+		zone, err = s.getPurgatoryZoneInfo(ctx, bc, zoneID)
 	case BattleTypeVillageDefense:
 		zone, err = s.getVillageZoneInfo(ctx, bc, zoneID)
+	case BattleTypeDungeon:
+		zone, err = s.getDungeonZoneInfo(ctx, bc, zoneID)
 	default:
 		zone, err = s.getZoneInfo(ctx, bc, zoneID)
 	}
@@ -765,6 +962,38 @@ func (s *Service) getGoldenPigZoneInfo(ctx context.Context, c *battleContext, zo
 	}
 	mapData := s.tables.Maps.Get(cfg.MapData)
 	c.startTime = time.Now().UnixMilli()
+	return s.buildZone(ctx, c, zoneID, mapData)
+}
+
+// getPurgatoryZoneInfo ports PurgatoryBattleProcessor.getZoneInfo: the
+// Purgatory(sceneID) row maps the battle scene id to a SceneZone scene id;
+// startTime is intentionally left 0 like Java.
+func (s *Service) getPurgatoryZoneInfo(ctx context.Context, c *battleContext, zoneID int32) (*battleZone, error) {
+	cfg := s.tables.Purgatory.Get(c.sceneID)
+	if cfg == nil {
+		return nil, bizerr.New(bizerr.DesignNotFound)
+	}
+	sz := s.tables.SceneZone.Get(cfg.SceneID, zoneID)
+	if sz == nil {
+		return nil, bizerr.New(bizerr.DesignNotFound)
+	}
+	mapData := s.tables.Maps.Get(sz.MapData)
+	return s.buildZone(ctx, c, zoneID, mapData)
+}
+
+// getTowerZoneInfo ports BaseTowerBattleProcessor.getZoneInfo: the battle
+// type's defaultScene picks the SceneZone row for zoneId; unlike GoldenPig it
+// does not touch startTime (set at enter).
+func (s *Service) getTowerZoneInfo(ctx context.Context, c *battleContext, zoneID int32) (*battleZone, error) {
+	bt := s.tables.BattleType.Get(c.battleType)
+	if bt == nil {
+		return nil, bizerr.New(bizerr.DesignNotFound)
+	}
+	cfg := s.tables.SceneZone.Get(bt.DefaultScene, zoneID)
+	if cfg == nil {
+		return nil, bizerr.New(bizerr.DesignNotFound)
+	}
+	mapData := s.tables.Maps.Get(cfg.MapData)
 	return s.buildZone(ctx, c, zoneID, mapData)
 }
 
@@ -827,8 +1056,9 @@ func (s *Service) SwitchBattleHero(ctx context.Context, pid int64, req *pb.Switc
 	if bc == nil {
 		return nil, bizerr.New(bizerr.BattleContextMiss)
 	}
-	if bc.battleType == BattleTypeGoldenPig || bc.battleType == BattleTypeVillageDefense {
-		// GoldenPig/VillageDefense inherit BaseBattleProcessor.switchHeroes
+	if bc.battleType == BattleTypeGoldenPig || bc.battleType == BattleTypePurgatory ||
+		bc.battleType == BattleTypeVillageDefense || bc.battleType == BattleTypeDungeon || isTowerBattleType(bc.battleType) {
+		// GoldenPig/Purgatory/VillageDefense/Dungeon/Tower inherit BaseBattleProcessor.switchHeroes
 		return nil, bizerr.New(bizerr.BattleCantSwitchHero, fmt.Sprint(bc.battleType))
 	}
 	mainHero, err := s.switchHeroes(ctx, bc, req.GetMainHero(), req.GetPosList())
@@ -866,8 +1096,9 @@ func (s *Service) BattleRevive(ctx context.Context, pid int64) (*pb.BattleRevive
 	if bc.battleType == BattleTypeGoldenPig {
 		return nil, bizerr.New(bizerr.GoldenPigNoRevive)
 	}
-	if bc.battleType == BattleTypeVillageDefense {
-		// VillageDefense inherits BaseBattleProcessor.doTeamRevive
+	if bc.battleType == BattleTypePurgatory || bc.battleType == BattleTypeVillageDefense ||
+		bc.battleType == BattleTypeDungeon || isTowerBattleType(bc.battleType) {
+		// Purgatory/VillageDefense/Dungeon/Tower inherit BaseBattleProcessor.doTeamRevive
 		return nil, bizerr.New(bizerr.BattleCantReviveTeam, fmt.Sprint(bc.battleType))
 	}
 	if _, err := s.ThingCost(ctx, pid, s.tables.BattleConst.Items("mainline_revive_cost"), NoticeSilent); err != nil {
@@ -900,8 +1131,23 @@ func (s *Service) BattleGiveUp(ctx context.Context, pid int64) (*pb.BattleGiveUp
 		s.returnToMainlineScene(pid)
 		return &pb.BattleGiveUpResponse{}, nil
 	}
+	if bc.battleType == BattleTypePurgatory {
+		s.removePurgatoryContext(pid)
+		s.returnToMainlineScene(pid)
+		return &pb.BattleGiveUpResponse{}, nil
+	}
 	if bc.battleType == BattleTypeVillageDefense {
 		s.removeVillageContext(pid)
+		s.returnToMainlineScene(pid)
+		return &pb.BattleGiveUpResponse{}, nil
+	}
+	if bc.battleType == BattleTypeDungeon {
+		s.removeDungeonContext(pid)
+		s.returnToMainlineScene(pid)
+		return &pb.BattleGiveUpResponse{}, nil
+	}
+	if isTowerBattleType(bc.battleType) {
+		s.removeTowerContext(pid)
 		s.returnToMainlineScene(pid)
 		return &pb.BattleGiveUpResponse{}, nil
 	}
@@ -918,8 +1164,20 @@ func (s *Service) BattleKillSprite(ctx context.Context, pid int64, req *pb.Battl
 	var err error
 	if bc.battleType == BattleTypeGoldenPig {
 		sprites = s.goldenPigOnKillSprite(bc, req.GetSpriteIds())
+	} else if bc.battleType == BattleTypePurgatory {
+		sprites, err = s.purgatoryOnKillSprite(ctx, bc, req.GetSpriteIds())
+		if err != nil {
+			return nil, err
+		}
 	} else if bc.battleType == BattleTypeVillageDefense {
 		sprites = s.villageOnKillSprite(bc, req.GetSpriteIds())
+	} else if bc.battleType == BattleTypeDungeon {
+		sprites, err = s.dungeonOnKillSprite(ctx, bc, req.GetSpriteIds())
+		if err != nil {
+			return nil, err
+		}
+	} else if isTowerBattleType(bc.battleType) {
+		sprites = s.towerOnKillSprite(bc, req.GetSpriteIds())
 	} else {
 		sprites, err = s.onKillSprite(ctx, bc, req.GetSpriteIds())
 		if err != nil {
@@ -1240,8 +1498,17 @@ func (s *Service) checkBattleEnd(ctx context.Context, c *battleContext) (*pb.PbB
 	if c.battleType == BattleTypeGoldenPig {
 		return s.checkGoldenPigBattleEnd(ctx, c)
 	}
+	if c.battleType == BattleTypePurgatory {
+		return s.checkPurgatoryBattleEnd(ctx, c)
+	}
 	if c.battleType == BattleTypeVillageDefense {
 		return s.checkVillageBattleEnd(ctx, c)
+	}
+	if c.battleType == BattleTypeDungeon {
+		return s.checkDungeonBattleEnd(ctx, c)
+	}
+	if isTowerBattleType(c.battleType) {
+		return s.checkTowerBattleEnd(ctx, c)
 	}
 	if !s.isAtkTeamAllDead(c) {
 		return &pb.PbBattleEndData{Status: pb.PbBattleEndStatus_BATTLING}, nil
@@ -1278,6 +1545,19 @@ func (s *Service) tryAutoIntoFormations(ctx context.Context, c *battleContext, h
 		return
 	}
 	if int32(len(pos)) >= s.formationLimitForBattle(ctx, c.playerID, c.battleType) {
+		return
+	}
+	// BaseTowerBattleProcessor.canAutoIntoFormation element check
+	if allow := towerAllowElementForBattle(c.battleType); allow != 0 {
+		ht := s.tables.HeroType.Get(heroIdentity)
+		if ht == nil || ht.Element != allow {
+			return
+		}
+	}
+	if isTowerBattleType(c.battleType) {
+		// Java processor.switchHeroes throws BATTLE_CANT_SWITCH_HERO for tower
+		// battles; tryAutoIntoFormations catches and logs the failure.
+		slog.Error("尝试自动上阵失败", "playerID", c.playerID, "hero", heroIdentity, "battleType", c.battleType)
 		return
 	}
 	ids := make([]int32, 0, len(pos))

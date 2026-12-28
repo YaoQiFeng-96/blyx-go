@@ -63,6 +63,7 @@ func (s *Service) registerStorers() {
 		achievementPointStorer{},
 		recruitPointStorer{},
 		villagePointStorer{},
+		purgatoryPointStorer{},
 		heroStorer{},
 		itemStorer{},
 		equipStorer{},

@@ -504,4 +504,20 @@ func RegisterModules(r *Registry, svc *game.Service) {
 	r.Register(&pb.VillageBuildRequest{}, true, func(ctx *Context) (proto.Message, error) {
 		return svc.VillageBuild(context.Background(), ctx.Sess.PlayerID())
 	})
+
+	// ---------- PurgatoryHandler (炼狱轮回) ----------
+
+	// buyRefineItem (2600005)
+	r.Register(&pb.PurgatoryBuyRefineItemRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.PurgatoryBuyRefineItem(context.Background(), ctx.Sess.PlayerID())
+	})
+	// buyPlusTimes (2600002)
+	r.Register(&pb.PurgatoryBuyPlusTimesRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.PurgatoryBuyPlusTimes(context.Background(), ctx.Sess.PlayerID())
+	})
+	// refine (2600003)
+	r.Register(&pb.PurgatoryRefineRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.PurgatoryRefineRequest)
+		return svc.PurgatoryRefine(context.Background(), ctx.Sess.PlayerID(), req.GetLevel(), req.GetStatus())
+	})
 }

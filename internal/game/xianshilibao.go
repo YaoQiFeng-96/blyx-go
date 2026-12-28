@@ -34,7 +34,7 @@ const (
 
 // registerXianShiLiBaoEvents ports the @Subscribe methods of
 // XianShiLiBaoService for the events posted by the migrated modules.
-// Death/tower/recruit/vip listeners wait for those modules to be migrated.
+// Death/recruit listeners wait for those modules to be migrated.
 func (s *Service) registerXianShiLiBaoEvents() {
 	eventbus.Subscribe(s.events, func(ctx context.Context, e PlayerUpLevelEvent) {
 		if e.Player == nil {
@@ -59,6 +59,21 @@ func (s *Service) registerXianShiLiBaoEvents() {
 	})
 	eventbus.Subscribe(s.events, func(ctx context.Context, e GoldenPigLoseEvent) {
 		s.checkXianShiLiBaoGiftConditions(ctx, e.PlayerID, XSLBTypeGoldenPigDead)
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e TowerWinEvent) {
+		s.checkXianShiLiBaoGiftConditions(ctx, e.PlayerID, XSLBTypeTower)
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e TowerLoseEvent) {
+		s.checkXianShiLiBaoGiftConditions(ctx, e.PlayerID, XSLBTypeTowerDead)
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e DungeonLoseEvent) {
+		if e.DungeonType == 2 {
+			// 主线副本
+			s.checkXianShiLiBaoGiftConditions(ctx, e.PlayerID, XSLBTypeMLDungeonDead)
+		} else {
+			// 秘境副本
+			s.checkXianShiLiBaoGiftConditions(ctx, e.PlayerID, XSLBTypeDungeonDead)
+		}
 	})
 }
 
@@ -263,7 +278,16 @@ func (s *Service) checkXianShiLiBaoGiftConditions(ctx context.Context, pid int64
 				flag = true
 			}
 		case 6:
-			// 通天塔礼包：依赖 TowerService（未迁移，层数按 0 处理）
+			// 通天塔礼包: layer of tower type condition[0] equals condition[1]
+			tower, err := s.getTowerEntity(ctx, pid)
+			if err != nil {
+				slog.Error("xian shi li bao: load tower failed", "playerID", pid, "err", err)
+				return
+			}
+			layer := towerLayerOf(tower, condAt(0))
+			if layer == condAt(1) {
+				flag = true
+			}
 		case 7:
 			// 主线野外死亡礼包
 			mp, err := s.loadMainlinePlayer(ctx, pid)

@@ -307,10 +307,12 @@ func (s *Service) onPlayerCreate(ctx context.Context, playerID int64) error {
 // through their getEntity which inserts createWhenNull (daily_time/weekly_time
 // now) and immediately runs the reset; achievement builds its task map from
 // AchievementTask (all tasks unstarted); privilege_normal, golden_pig,
-// recharge_player, first_recharge, day_recharge, recruit and village go through
-// their getEntity (createWhenNull + immediate daily reset like login_sign). Rows
-// of unmigrated modules (arena_player, dungeon, p7_qi_ri_mu_biao, purgatory,
-// rank_player, tower, ...) are created when those modules are migrated.
+// recharge_player, first_recharge, day_recharge, recruit, village and purgatory
+// go through their getEntity (createWhenNull + immediate daily reset like
+// login_sign); tower likewise goes through getTowerEntity, dungeon goes
+// through getDungeonEntity (createWhenNull + daily_time advance, empty
+// doDailyReset). Rows of unmigrated modules (arena_player, p7_qi_ri_mu_biao,
+// ...) are created when those modules are migrated.
 // shop_player is a one-to-many (pid, shop_id) table created lazily by the
 // ExchangeShop DETAIL push / exchange, not here.
 func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) error {
@@ -339,6 +341,15 @@ func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) 
 		return err
 	}
 	if _, err := s.getVillageEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getPurgatoryEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getTowerEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getDungeonEntity(ctx, playerID); err != nil {
 		return err
 	}
 	if _, err := s.getVipEntity(ctx, playerID); err != nil {

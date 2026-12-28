@@ -327,11 +327,11 @@ func (s *Service) getRankRewardEntity(ctx context.Context, typ int32) (*store.Ra
 }
 
 // rankServiceRegistered reports whether PlayerRankService.getService(rankType)
-// is non-nil in Java. Types 5/8/11 are registered by their modules
-// (purgatory/promotions/tower) which are not migrated yet.
+// is non-nil in Java. Type 8 is registered by its module (promotions) which is
+// not migrated yet.
 func rankServiceRegistered(typ int32) bool {
 	switch typ {
-	case 1, 2, 3, 4, 6, 7:
+	case 1, 2, 3, 4, 5, 6, 7, 11:
 		return true
 	}
 	return false
@@ -501,8 +501,8 @@ func (s *Service) calculateInitFighting(ctx context.Context, pid int64, identity
 
 // rankInitWhenMyRankNotFound ports PlayerRankService.initWhenMyRankNotFound
 // for the migrated rank types (1 level, 2 mainline fighting, 3 hero base
-// fighting, 4 equip, 7 fog). Types 5/6/8/11 are wired when their modules are
-// migrated.
+// fighting, 4 equip, 5 purgatory, 6 village, 7 fog, 11 tower normal). Type 8
+// is wired when its module is migrated.
 func (s *Service) rankInitWhenMyRankNotFound(ctx context.Context, typ int32, pid int64) (bool, error) {
 	switch typ {
 	case 1:
@@ -577,6 +577,18 @@ func (s *Service) rankInitWhenMyRankNotFound(ctx context.Context, typ int32, pid
 			return false, err
 		}
 		return true, nil
+	case 5:
+		purgatory, err := s.getPurgatoryEntity(ctx, pid)
+		if err != nil {
+			return false, err
+		}
+		if purgatory.Level <= 0 {
+			return false, nil
+		}
+		if err := s.updateRank(ctx, typ, pid, int64(purgatory.Level), 0); err != nil {
+			return false, err
+		}
+		return true, nil
 	case 6:
 		village, err := s.getVillageEntity(ctx, pid)
 		if err != nil {
@@ -605,6 +617,22 @@ func (s *Service) rankInitWhenMyRankNotFound(ctx context.Context, typ int32, pid
 			return false, err
 		}
 		if err := s.updateRankReward(ctx, typ, pid, score); err != nil {
+			return false, err
+		}
+		return true, nil
+	case 11:
+		tower, err := s.getTowerEntity(ctx, pid)
+		if err != nil {
+			return false, err
+		}
+		totalScore := int64(tower.NormalLayer)
+		if totalScore <= 0 {
+			return false, nil
+		}
+		if err := s.updateRank(ctx, typ, pid, totalScore, 0); err != nil {
+			return false, err
+		}
+		if err := s.updateRankReward(ctx, typ, pid, totalScore); err != nil {
 			return false, err
 		}
 		return true, nil
@@ -880,6 +908,14 @@ func (s *Service) registerRankEvents() {
 	// VillageRankService.listen(VillageLevelEvent)
 	eventbus.Subscribe(s.events, func(ctx context.Context, e VillageLevelEvent) {
 		s.rankVillageListen(ctx, e)
+	})
+	// PurgatoryRankService.listen(PurgatoryLevelEvent)
+	eventbus.Subscribe(s.events, func(ctx context.Context, e PurgatoryLevelEvent) {
+		s.rankPurgatoryListen(ctx, e)
+	})
+	// TowerNormalRankService.listen(TowerWinEvent)
+	eventbus.Subscribe(s.events, func(ctx context.Context, e TowerWinEvent) {
+		s.rankTowerListen(ctx, e)
 	})
 	// MainlineFogRankService.listen(FogOpenEvent)
 	eventbus.Subscribe(s.events, func(ctx context.Context, e FogOpenEvent) {

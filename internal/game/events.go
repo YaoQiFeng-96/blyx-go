@@ -73,6 +73,52 @@ type VillageLevelEvent struct {
 	Level int32
 }
 
+// PurgatoryLevelEvent ports module.purgatory.event.PurgatoryLevelEvent
+// (ITaskEvent: COMPLETE_DUPLICATE with condition 7 = BattleType.PURGATORY;
+// listener: PurgatoryRankService).
+type PurgatoryLevelEvent struct {
+	Pid   int64
+	Level int32
+}
+
+// TowerChallengeTimesEvent ports module.tower.event.TowerChallengeTimesEvent
+// (ITaskEvent: TOWER_CHALLENGE_TIMES condition towerType +1, TOWER_CHALLENGE_NUM
+// +1; posted by BaseTowerBattleProcessor.doEnterSetParam).
+type TowerChallengeTimesEvent struct {
+	PlayerID  int64
+	TowerType int32
+}
+
+// TowerWinEvent ports module.tower.event.TowerWinEvent (ITaskEvent:
+// TOWER_FLOOR condition towerType target layer; listeners: XianShiLiBaoService,
+// TowerNormalRankService, task systems).
+type TowerWinEvent struct {
+	PlayerID  int64
+	TowerType int32
+	Layer     int32
+}
+
+// TowerLoseEvent ports module.tower.event.TowerLoseEvent (listener:
+// XianShiLiBaoService type 11).
+type TowerLoseEvent struct {
+	PlayerID int64
+}
+
+// ChallengeDungeonsEvent ports module.dungeon.event.ChallengeDungeonsEvent
+// (ITaskEvent: CHALLENGE_DUNGEONS condition dungeonId +1, COMPLETE_DUPLICATE
+// condition BattleType.DUNGEON(9) +1; posted by DungeonBattleProcessor.checkBattleEnd).
+type ChallengeDungeonsEvent struct {
+	PlayerID  int64
+	DungeonID int32
+}
+
+// DungeonLoseEvent ports module.dungeon.event.DungeonLoseEvent (listener:
+// XianShiLiBaoService type 9 for type 2 mainline dungeon, otherwise type 10).
+type DungeonLoseEvent struct {
+	PlayerID    int64
+	DungeonType int32
+}
+
 // RechargeEvent ports module.recharge.event.RechargeEvent (ITaskEvent:
 // ACCUMULATE_RECHARGE with targetNum = virtual ? prePayMoney : payMoney;
 // concrete listener: PlayerService marks create_pay when created today).
@@ -252,6 +298,28 @@ func (s *Service) registerEvents() {
 	eventbus.Subscribe(s.events, func(ctx context.Context, e VillageLevelEvent) {
 		s.emitTaskChanges(ctx, e.Pid, []taskChange{
 			taskChangeOf(TaskCompleteDuplicate, []int32{BattleTypeVillageDefense}, 1),
+		})
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e PurgatoryLevelEvent) {
+		s.emitTaskChanges(ctx, e.Pid, []taskChange{
+			taskChangeOf(TaskCompleteDuplicate, []int32{BattleTypePurgatory}, 1),
+		})
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e TowerChallengeTimesEvent) {
+		s.emitTaskChanges(ctx, e.PlayerID, []taskChange{
+			taskChangeOf(TaskTowerChallengeTimes, []int32{e.TowerType}, 1),
+			taskChangeOfDefault(TaskTowerChallengeNum),
+		})
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e TowerWinEvent) {
+		s.emitTaskChanges(ctx, e.PlayerID, []taskChange{
+			taskChangeOf(TaskTowerFloor, []int32{e.TowerType}, int64(e.Layer)),
+		})
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e ChallengeDungeonsEvent) {
+		s.emitTaskChanges(ctx, e.PlayerID, []taskChange{
+			taskChangeOf(TaskChallengeDungeons, []int32{e.DungeonID}, 1),
+			taskChangeOf(TaskCompleteDuplicate, []int32{BattleTypeDungeon}, 1),
 		})
 	})
 	eventbus.Subscribe(s.events, func(ctx context.Context, e RechargeEvent) {
