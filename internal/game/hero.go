@@ -460,7 +460,7 @@ func (s *Service) afterHerosFightingChange(ctx context.Context, pid int64, chang
 	}
 	s.pushToPlayer(pid, msg)
 	s.writeHeroFightingLogs(ctx, pid, changed, oldFighting, cause, remark)
-	return s.onSomeHeroFightingChange(ctx, pid, oldFighting)
+	return s.onSomeHeroFightingChange(ctx, pid, oldFighting, cause)
 }
 
 // writeHeroFightingLogs ports HeroLogger.listen(SomeHeroFightingChangeEvent):
@@ -495,7 +495,7 @@ func (s *Service) writeHeroFightingLogs(ctx context.Context, pid int64, changed 
 // onSomeHeroFightingChange ports FormationService.listen(SomeHeroFightingChangeEvent):
 // recalculate fighting / equip_fighting of formations that contain a changed
 // hero, persist them and push FormationChangeMessage(1000002).
-func (s *Service) onSomeHeroFightingChange(ctx context.Context, pid int64, oldFighting map[int32]int64) error {
+func (s *Service) onSomeHeroFightingChange(ctx context.Context, pid int64, oldFighting map[int32]int64, cause int32) error {
 	if len(oldFighting) == 0 {
 		return nil
 	}
@@ -549,6 +549,13 @@ func (s *Service) onSomeHeroFightingChange(ctx context.Context, pid int64, oldFi
 	}
 	if mainFormation != nil {
 		num := int64(len(parseFormationPositions(mainFormation.PositionsJSON)))
+		eventbus.Post(ctx, s.events, MainlineFormationChangeEvent{
+			Pid:       pid,
+			Num:       int32(num),
+			Fighting:  mainFormation.Fighting,
+			Leader:    mainFormation.MainHeroIdentity,
+			GameCause: cause,
+		})
 		s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOf(TaskFormationNum, nil, num)})
 	}
 	msg := &pb.FormationChangeMessage{}

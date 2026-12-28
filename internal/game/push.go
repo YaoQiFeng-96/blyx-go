@@ -94,6 +94,7 @@ func (s *Service) registerModulePushes() {
 	s.RegisterPush(PriorityDetail, 160, "FirstRecharge", s.PushFirstRecharge)
 	s.RegisterPush(PriorityDetail, 170, "DayRecharge", s.PushDayRecharge)
 	s.RegisterPush(PriorityDetail, 180, "TreasureHouse", s.PushTreasureHouse)
+	s.RegisterPush(PriorityDetail, 190, "Rank", s.PushRank)
 }
 
 // jsonOr returns the raw JSON column or a fallback when it is blank.

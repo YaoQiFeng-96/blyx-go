@@ -3,6 +3,7 @@ package game
 // GameCause codes/descriptions ported from x1-design constant/GameCause.java
 // (only the causes used by migrated modules so far).
 const (
+	GameCauseBattleEnter     int32 = 300002
 	GameCauseMainlineHarvest int32 = 400001
 	GameCauseMainlineNpcOpen int32 = 400003
 	GameCauseMainlineFinTask int32 = 400005
@@ -73,6 +74,8 @@ const (
 	GameCauseRecruitActive  int32 = 1600003
 
 	GameCauseTreasureFreeReward int32 = 3000001
+
+	GameCauseRankReward int32 = 2300001
 )
 
 var gameCauseTexts = map[int32]string{
@@ -99,6 +102,7 @@ var gameCauseTexts = map[int32]string{
 	GameCauseHandbookLevelUp:            "图鉴升级",
 	GameCauseHandbookReward:             "图鉴进度奖励",
 	GameCauseHandbookSuit:               "图鉴套装激活",
+	GameCauseBattleEnter:                "进入主线战斗",
 	GameCauseEquipChange:                "装备变更",
 	GameCauseEquipSalvage:               "装备分解",
 	GameCauseEquipBagLimit:              "装备背包超限",
@@ -127,6 +131,7 @@ var gameCauseTexts = map[int32]string{
 	GameCauseRecruitRefresh:             "招募刷新",
 	GameCauseRecruitActive:              "招募解锁",
 	GameCauseTreasureFreeReward:         "珍宝阁免费奖励",
+	GameCauseRankReward:                 "排行榜奖励",
 }
 
 func gameCauseText(code int32) string {

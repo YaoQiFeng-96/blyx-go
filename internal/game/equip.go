@@ -15,6 +15,7 @@ import (
 	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
+	"github.com/YaoQiFeng-96/blyx-go/internal/eventbus"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
 )
 
@@ -559,6 +560,7 @@ func (s *Service) EquipChange(ctx context.Context, pid int64, equipID int64) (*p
 		return nil, err
 	}
 	// EquipWearChangEvent: WEAR_EQUIP
+	eventbus.Post(ctx, s.events, EquipWearChangEvent{Pid: pid})
 	s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOfDefault(TaskWearEquip)})
 	f, err := s.getFormationEntity(ctx, pid, BattleTypeMainline)
 	if err != nil {
@@ -742,6 +744,7 @@ func (s *Service) EquipOneClick(ctx context.Context, pid int64) (*pb.EquipOneCli
 		return nil, err
 	}
 	// EquipWearChangEvent: WEAR_EQUIP
+	eventbus.Post(ctx, s.events, EquipWearChangEvent{Pid: pid})
 	s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOfDefault(TaskWearEquip)})
 	f, err := s.getFormationEntity(ctx, pid, BattleTypeMainline)
 	if err != nil {

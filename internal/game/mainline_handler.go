@@ -13,6 +13,7 @@ import (
 	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
+	"github.com/YaoQiFeng-96/blyx-go/internal/eventbus"
 )
 
 // ---------- helpers ----------
@@ -144,13 +145,16 @@ func (s *Service) MainlineFogOpen(ctx context.Context, pid int64, fogID int32) (
 	if canOpen {
 		delete(openings, fogID)
 		fogs = append(fogs, fogID)
-		// FogOpenEvent
-		s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOf(TaskBuildingCleansing, []int32{fogID}, 1)})
 	}
 	scene.FogsJSON = encodeJSON(fogs, "[]")
 	scene.OpeningFogsJSON = encodeOpeningMap(openings)
 	if err := s.mainlineScenes.Update(ctx, scene); err != nil {
 		return nil, err
+	}
+	if canOpen {
+		// FogOpenEvent is posted after the scene update so listeners (rank fog count) observe the opened fog.
+		eventbus.Post(ctx, s.events, FogOpenEvent{PlayerID: pid, SceneID: bc.sceneID, FogID: fogID})
+		s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOf(TaskBuildingCleansing, []int32{fogID}, 1)})
 	}
 	resp := &pb.MainlineFogOpenResponse{}
 	if canOpen {

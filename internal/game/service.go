@@ -94,6 +94,10 @@ type Service struct {
 	recruitPrizeDrawLogs *store.RecruitPrizeDrawLogRepo
 	recruitRefreshLogs   *store.RecruitRefreshLogRepo
 	treasures            *store.TreasureRepo
+	rankers              *store.RankerRepo
+	rankRewards          *store.RankRewardRepo
+	rankPlayers          *store.RankPlayerRepo
+	playerFightingLogs   *store.PlayerFightingLogRepo
 
 	rechargeOrderings map[int32]rechargeOrderingService
 
@@ -110,6 +114,10 @@ type Service struct {
 	defaultHeroes   map[int32]*pb.PbHero
 	storers         map[int32]thingStorer
 	outerPush       playerPushFunc
+
+	rankMu       sync.Mutex
+	rankTops     map[int32]*rankTopList
+	rankRewardMu sync.Mutex
 
 	createMu sync.Mutex
 	locks    sync.Map // playerID -> *sync.Mutex
@@ -195,6 +203,10 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		recruitPrizeDrawLogs: store.NewRecruitPrizeDrawLogRepo(logDB),
 		recruitRefreshLogs:   store.NewRecruitRefreshLogRepo(logDB),
 		treasures:            store.NewTreasureRepo(db),
+		rankers:              store.NewRankerRepo(db),
+		rankRewards:          store.NewRankRewardRepo(db),
+		rankPlayers:          store.NewRankPlayerRepo(db),
+		playerFightingLogs:   store.NewPlayerFightingLogRepo(logDB),
 		chat:                 chatState{cds: map[int64]map[int32]int64{}},
 		events:               eventbus.New(),
 		battleCtxs:           map[int64]*battleContext{},

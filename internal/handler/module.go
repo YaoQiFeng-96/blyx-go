@@ -474,4 +474,17 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.TreasureTakeRewardRequest)
 		return svc.TreasureTakeReward(context.Background(), ctx.Sess.PlayerID(), req.GetShopId(), req.GetRewardId())
 	})
+
+	// ---------- RankHandler (排行榜) ----------
+
+	// info (2300001)
+	r.Register(&pb.RankRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.RankRequest)
+		return svc.RankInfo(context.Background(), ctx.Sess.PlayerID(), req.GetRankType(), req.GetPage())
+	})
+	// receiveReward (2300002)
+	r.Register(&pb.RankRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.RankRewardRequest)
+		return svc.RankRewardClaim(context.Background(), ctx.Sess.PlayerID(), req.GetRankType(), req.GetRewardId())
+	})
 }

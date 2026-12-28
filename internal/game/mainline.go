@@ -377,6 +377,9 @@ func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) 
 	if _, _, _, err := s.getAchievementEntity(ctx, playerID); err != nil {
 		return err
 	}
+	if _, err := s.getRankPlayerEntity(ctx, playerID); err != nil {
+		return err
+	}
 	return nil
 }
 

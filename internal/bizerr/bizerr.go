@@ -213,6 +213,12 @@ const (
 	TreasureBuyConditionSatisfy int32 = 3000001
 	TreasureBuyLimit            int32 = 3000002
 	TreasureChooseWrong         int32 = 3000003
+
+	RankNoData           int32 = 2300001
+	RankSelfNoData       int32 = 2300002
+	RankReceivedReward   int32 = 2300003
+	RankNoReceivedReward int32 = 2300004
+	RankTypeMiss         int32 = 2300005
 )
 
 var texts = map[int32]string{
@@ -398,6 +404,11 @@ var texts = map[int32]string{
 	TreasureBuyConditionSatisfy:      "未满足购买条件",
 	TreasureBuyLimit:                 "到达购买上限",
 	TreasureChooseWrong:              "未选择自选商品",
+	RankNoData:                       "该排行榜没有数据",
+	RankSelfNoData:                   "该排行榜自身数据丢失",
+	RankReceivedReward:               "该排行榜奖励已领取",
+	RankNoReceivedReward:             "该排行榜奖励未达成",
+	RankTypeMiss:                     "该排行榜类型错误",
 }
 
 // Error is a business error with a tips code and params.

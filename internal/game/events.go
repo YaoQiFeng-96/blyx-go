@@ -99,6 +99,91 @@ type RecruitRefreshEvent struct {
 	RefreshType int32
 }
 
+// MainlineFormationChangeEvent ports
+// module.mainline.event.MainlineFormationChangeEvent (ITaskEvent:
+// FORMATION_NUM; listeners: FightingRankService, HeroesRankService,
+// PlayerService.listen updates player fighting/image + PlayerFightingEvent).
+type MainlineFormationChangeEvent struct {
+	Pid       int64
+	Num       int32
+	Fighting  int64
+	Leader    int32
+	GameCause int32
+}
+
+// EquipWearChangEvent ports module.equip.event.EquipWearChangEvent
+// (ITaskEvent: WEAR_EQUIP; listener: EquipRankService).
+type EquipWearChangEvent struct {
+	Pid int64
+}
+
+// FogOpenEvent ports module.mainline.event.FogOpenEvent (ITaskEvent:
+// BUILDING_CLEANSING{scene}; listener: MainlineFogRankService).
+type FogOpenEvent struct {
+	PlayerID int64
+	SceneID  int32
+	FogID    int32
+}
+
+// PlayerFightingEvent ports module.player.event.PlayerFightingEvent
+// (ITaskEvent: FIGHTING_NUM; posted by PlayerService.listen on mainline
+// formation change).
+type PlayerFightingEvent struct {
+	Player *store.Player
+}
+
+// registerPlayerFightingEvents ports PlayerService.listen(MainlineFormationChangeEvent)
+// (updates player.fighting/image, posts PlayerFightingEvent and writes
+// player_fighting_log_YYYYMM) plus the ITaskEvent FIGHTING_NUM subscriber.
+func (s *Service) registerPlayerFightingEvents() {
+	eventbus.Subscribe(s.events, func(ctx context.Context, e MainlineFormationChangeEvent) {
+		p, err := s.players.GetByID(ctx, e.Pid)
+		if err != nil || p == nil {
+			if err != nil {
+				slog.Error("player fighting event: load player failed", "playerID", e.Pid, "err", err)
+			}
+			return
+		}
+		if p.Fighting == e.Fighting {
+			return
+		}
+		delta := e.Fighting - p.Fighting
+		p.Fighting = e.Fighting
+		p.Image = e.Leader
+		if err := s.players.Update(ctx, p); err != nil {
+			slog.Error("player fighting event: update player failed", "playerID", p.ID, "err", err)
+			return
+		}
+		s.reportPlayer(p)
+		eventbus.Post(ctx, s.events, PlayerFightingEvent{Player: p})
+		s.writePlayerFightingLog(ctx, &store.PlayerFightingLog{
+			OwnerID:       p.ID,
+			OwnerName:     p.Nick,
+			ThingName:     "战斗力",
+			Delta:         delta,
+			Curr:          p.Fighting,
+			GameCause:     e.GameCause,
+			GameCauseText: gameCauseText(e.GameCause),
+			Time:          time.Now(),
+		})
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e PlayerFightingEvent) {
+		if e.Player == nil {
+			return
+		}
+		s.emitTaskChanges(ctx, e.Player.ID, []taskChange{taskChangeOf(TaskFightingNum, nil, e.Player.Fighting)})
+	})
+}
+
+func (s *Service) writePlayerFightingLog(ctx context.Context, l *store.PlayerFightingLog) {
+	if s.playerFightingLogs == nil || l == nil {
+		return
+	}
+	if err := s.playerFightingLogs.Insert(ctx, l); err != nil {
+		slog.Error("player fighting log insert failed", "playerID", l.OwnerID, "err", err)
+	}
+}
+
 // registerRechargeEvents ports PlayerService.listen(RechargeEvent): when the
 // player was created on the same local calendar day (LocalDateTimeUtil.isSameDay,
 // plain date comparison, not the 05:00 game day), set create_pay=true.
@@ -134,6 +219,9 @@ func (s *Service) registerEvents() {
 	s.registerXianShiLiBaoEvents()
 	s.registerRechargeEvents()
 	s.registerRecruitEvents()
+	s.registerRankEvents()
+
+	s.registerPlayerFightingEvents()
 
 	// ITaskEvent listeners of TaskSystem/PlayerTaskSystem.
 	eventbus.Subscribe(s.events, func(ctx context.Context, e PlayerUpLevelEvent) {

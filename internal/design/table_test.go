@@ -573,6 +573,16 @@ func TestLoadTables(t *testing.T) {
 			"\"0\",\"1040001#0|1020001#10000\"\n"+
 			"\"2\",\"1020001#0|1040001#10000\"\n")
 
+	writeCSV(t, dir, "P排行榜奖励表_RankReward.csv",
+		"\"#name RankReward\",\"#unique id\",\"#index type rewardId\",\"#collector type\",\"\",\"\"\n"+
+			"\"id\",\"type\",\"rewardId\",\"condition\",\"reward\",\"tex\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"reward[]\",\"lang\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"类型\",\"奖励ID\",\"达到条件\",\"奖励\",\"条件描述\"\n"+
+			"\"1\",\"2\",\"1\",\"20000\",\"2#20\",\"首位战力20000\"\n"+
+			"\"2\",\"2\",\"2\",\"40000\",\"2#20|1#100\",\"首位战力40000\"\n"+
+			"\"3\",\"1\",\"1\",\"10\",\"1#50\",\"等级10\"\n")
+
 	writeCSV(t, dir, "Z珍宝阁_TreasureHouse.csv",
 		"\"#name TreasureHouse\",\"#unique id\",\"#index type period rechargeId\",\"#collector type period\",\"#index type period rewardId\",\"\",\"\",\"\",\"\"\n"+
 			"\"id\",\"type\",\"period\",\"rechargeId\",\"rewardId\",\"condition\",\"limitType\",\"limitNum\",\"reward\"\n"+
@@ -1269,6 +1279,22 @@ func TestLoadTables(t *testing.T) {
 	}
 	if rows := tb.TreasureHouse.FindInTypePeriodCollector(10005, 2); rows != nil || len(tb.TreasureHouse.All()) != 4 {
 		t.Fatalf("treasure house collector 10005/2 = %+v rows=%d", rows, len(tb.TreasureHouse.All()))
+	}
+	rr1, ok := tb.RankReward.GetInTypeRewardIdIndex(2, 1)
+	if !ok || rr1.ID != 1 || rr1.Type != 2 || rr1.RewardID != 1 || rr1.Condition != 20000 || len(rr1.Reward) != 1 || rr1.Reward[0].Item != 2 || rr1.Reward[0].Num != 20 || rr1.Tex != "首位战力20000" {
+		t.Fatalf("rank reward 2/1 = %+v ok=%v", rr1, ok)
+	}
+	if rr2 := tb.RankReward.FindInTypeRewardIdIndex(2, 2); rr2 == nil || rr2.Condition != 40000 || len(rr2.Reward) != 2 || rr2.Reward[1].Item != 1 || rr2.Reward[1].Num != 100 {
+		t.Fatalf("rank reward 2/2 = %+v", rr2)
+	}
+	if _, ok := tb.RankReward.GetInTypeRewardIdIndex(2, 9); ok {
+		t.Fatalf("rank reward 2/9 should be missing")
+	}
+	if rows := tb.RankReward.FindInTypeCollector(2); len(rows) != 2 || rows[0].ID != 1 || rows[1].ID != 2 {
+		t.Fatalf("rank reward collector type 2 = %+v", rows)
+	}
+	if rows := tb.RankReward.FindInTypeCollector(9); rows != nil || len(tb.RankReward.All()) != 3 {
+		t.Fatalf("rank reward collector type 9 = %+v rows=%d", rows, len(tb.RankReward.All()))
 	}
 }
 

@@ -20,6 +20,39 @@ import (
 	"github.com/YaoQiFeng-96/blyx-go/internal/protocol"
 )
 
+func printRanker(r *pb.PbRanker) string {
+	if r == nil {
+		return ""
+	}
+	return fmt.Sprintf("entityId=%d name=%s score=%d subScore=%d rank=%d head=%s dataLen=%d",
+		r.GetEntityId(), r.GetName(), r.GetScore(), r.GetSubScore(), r.GetRank(), r.GetHead(), len(r.GetData()))
+}
+
+func printRankers(list []*pb.PbRanker) string {
+	out := make([]string, 0, len(list))
+	for _, r := range list {
+		out = append(out, "{"+printRanker(r)+"}")
+	}
+	return strings.Join(out, ",")
+}
+
+func printInt32s(list []int32) string {
+	out := make([]string, 0, len(list))
+	for _, v := range list {
+		out = append(out, strconv.FormatInt(int64(v), 10))
+	}
+	return "[" + strings.Join(out, ",") + "]"
+}
+
+func printFirstReaches(list []*pb.PbRankFirstReach) string {
+	out := make([]string, 0, len(list))
+	for _, f := range list {
+		out = append(out, fmt.Sprintf("{id=%d playerId=%d nick=%s head=%s time=%d}",
+			f.GetId(), f.GetPlayerId(), f.GetNick(), f.GetHead(), f.GetTime()))
+	}
+	return strings.Join(out, ",")
+}
+
 func main() {
 	url := flag.String("url", "ws://127.0.0.1:10014/", "server websocket url")
 	openID := flag.String("open", "go_test_001", "openId")
@@ -1026,6 +1059,33 @@ func main() {
 			if proto.Unmarshal(w.Data, r) == nil {
 				fmt.Printf("   TreasureTakeRewardResponse: shopId=%d product=%d:%d\n", r.GetShopId(), r.GetProduct().GetKey(), r.GetProduct().GetValue())
 			}
+		case 2300001:
+			r := &pb.RankResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   RankResponse: rankType=%d page=%d rewardId=%s achieveId=%d rankList=[%s] selfRank={%s} firstReaches=[%s]\n",
+					r.GetRankType(), r.GetPage(), printInt32s(r.GetRewardId()), r.GetAchieveId(),
+					printRankers(r.GetRankList()), printRanker(r.GetSelfRank()), printFirstReaches(r.GetFirstReaches()))
+			}
+		case 2300002:
+			r := &pb.RankRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   RankRewardResponse: rankType=%d rewardId=%s\n", r.GetRankType(), printInt32s(r.GetRewardId()))
+			}
+		case 2300003:
+			r := &pb.RankInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				infos := make([]string, 0, len(r.GetRankInfos()))
+				for _, i := range r.GetRankInfos() {
+					infos = append(infos, fmt.Sprintf("{rankType=%d achieveId=%d rewardId=%s}", i.GetRankType(), i.GetAchieveId(), printInt32s(i.GetRewardId())))
+				}
+				fmt.Printf("   RankInfoResponse: rank_infos=[%s]\n", strings.Join(infos, ","))
+			}
+		case 2300004:
+			r := &pb.RankRewardPushMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   RankRewardPushMessage: rankType=%d achieveId=%d firstReaches=[%s]\n",
+					r.GetRankType(), r.GetAchieveId(), printFirstReaches(r.GetFirstReaches()))
+			}
 		}
 		return true
 	}
@@ -1425,6 +1485,12 @@ func main() {
 			case "treasuretake": // treasuretake:<shopId>:<rewardId>
 				req = &pb.TreasureTakeRewardRequest{ShopId: int32(atoi(1)), RewardId: int32(atoi(2))}
 				stop = 3000003
+			case "rankinfo": // rankinfo:<rankType>:<page>
+				req = &pb.RankRequest{RankType: int32(atoi(1)), Page: int32(atoi(2))}
+				stop = 2300001
+			case "rankreward": // rankreward:<rankType>:<rewardId>
+				req = &pb.RankRewardRequest{RankType: int32(atoi(1)), RewardId: int32(atoi(2))}
+				stop = 2300002
 			case "torder": // torder:<productId>:<shopId>:<chooseReward>
 				req = &pb.RechargeOrderRequest{ProductId: int32(atoi(1)), ProductData: fmt.Sprintf(`{"shopId":%d,"chooseReward":%d}`, atoi(2), atoi(3))}
 				stop = 1900002

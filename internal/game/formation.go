@@ -10,6 +10,7 @@ import (
 
 	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
+	"github.com/YaoQiFeng-96/blyx-go/internal/eventbus"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
 )
 
@@ -285,6 +286,13 @@ func (s *Service) checkAndUpdateFormation(ctx context.Context, playerID int64, b
 	}
 	if battleType == BattleTypeMainline {
 		num := int64(len(parseFormationPositions(f.PositionsJSON)))
+		eventbus.Post(ctx, s.events, MainlineFormationChangeEvent{
+			Pid:       playerID,
+			Num:       int32(num),
+			Fighting:  f.Fighting,
+			Leader:    f.MainHeroIdentity,
+			GameCause: GameCauseBattleEnter,
+		})
 		s.emitTaskChanges(ctx, playerID, []taskChange{taskChangeOf(TaskFormationNum, nil, num)})
 	}
 	msg := &pb.FormationChangeMessage{Formations: []*pb.PbFormation{buildPbFormation(f)}}
