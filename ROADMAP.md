@@ -625,6 +625,14 @@
 - 验收：`e2e_backstage_m5g.sh` 73 项通过（独立起 `bin/backstage` 9002 + mock 游戏服 21102：启动定时消费 recharge_today/one_date 累加与只读字段保持/productCount 过滤与 rate/rank 排序过滤分页与区间累计/manual OK/DUP/FAIL/NIL/NOT_CHECK 回写与插入/data 过滤/rechargeVirtual 缺玩家 400001、成功与失败状态、mock 参数与分页/重启定时二次累加/日志无 panic 且仅预期请求异常 ERROR；清理并恢复 recharge_* 表/game_server）；回归 `e2e_backstage.sh` 88、`e2e_backstage_m5b.sh` 164、`e2e_backstage_m5c.sh` 71、`e2e_backstage_m5d.sh` 63、`e2e_backstage_m5e.sh` 52、`e2e_backstage_m5f.sh` 46、`e2e_gameapi_m5f.sh` 15、`e2e_m3c11.sh` 31、`e2e_gameapi_m5b.sh` 16、`e2e_gameapi_m5c.sh` 36、`e2e_gameapi_m5d.sh` 50、`e2e_gameapi_m5e.sh` 22 全部通过
 - 未迁：热更、GM 命令、`/api/dbs` GameDb、issueplatform 充值回调、`api_doc` 自动同步等其余 M5 模块
 
+#### M5-H 游戏日志查询模块（12 类月表日志） ✅
+- `internal/backstage/admin_gamelog.go`、`server.go`（注册 `/gamelog/{itemLogs,equipLogs,goldLogs,diamondLogs,playerExpLogs,heroLogs,heroFightingLogs,meatLogs,woodLogs,mineLogs,mailLogs,playerFightingLogs}.auth`）
+- 查询逻辑对齐 Java `LogTableService.queryDatas`：`serverUid<=0` 或 `game_server` 不存在返回 200001 `未找到UID为%s的服务器信息`；日志库通过 `logDBFor`（`game_server.db_log_name` -> `game_db`，缺行回退默认 `logDB`）；月表 `base_YYYYMM` 的月份取 `startTime`（缺省当前时间）；过滤 `owner_id=playerId`（>0）、`time >= startTime`（秒转 `YYYY-MM-DD HH:MM:SS`）、`time <= endTime+1天`、`game_cause=cause`（>0）；`ORDER BY id DESC`，分页默认 1/50；`count` 为同条件总数
+- 返回结构：`NumberThingLog`（item/gold/diamond/hero/meat/wood/mine/player_fighting：insertTime/updateTime/id/ownerId/ownerName/thingId/thingName/delta/curr/gameCause/gameCauseText/time/remark）；`EquipLog` 追加 instanceId/instanceData；`PlayerExpLog` 追加 oldLevel/currLevel；`HeroFightingLog` 追加 heroId；`MailLog`（insertTime/updateTime/id/oriMailId/ownerId/ownerName/template/titleArgs/contentArgs/attachment/read/receive/expireTime/gameCause/gameCauseText/fromPoolId/time），布尔列 `read`/`receive` char(5) `true/false` 转 bool，时间字段均输出毫秒
+- Java quirk：`time` 为列名使用反引号；空字符串字段用 COALESCE 输出空串而非 null（Gson 默认省略 null 字段的差异）
+- 验收：`e2e_backstage_m5h.sh` 42 项通过（独立起 `bin/backstage` 9002：12 端点缺 serverUid/缺服务器 200001、itemLogs 默认排序与全字段/时间毫秒、playerId/cause/时间范围/组合/分页过滤、其余 7 张 NumberThing 表、equip/exp/heroFighting 扩展字段、mailLogs 布尔与字段过滤、跨月表 `item_log_<YYYYMM>` 切换、日志无 ERROR；清理测试 owner 行并恢复临时月表）；回归 M5-G 既有套件全部通过
+- 未迁：热更、GM 命令、`/api/dbs` GameDb、issueplatform 充值回调、`api_doc` 自动同步等其余 M5 模块
+
 ### M6 跨服 / 可选
 - 重写 `x1-cross-server`（独立进程、独立协议）
 - 若不做跨服，可在配置中关闭相关模块（原 Java 服不启 cross 也能跑）
