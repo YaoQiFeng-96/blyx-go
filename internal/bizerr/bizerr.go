@@ -30,6 +30,9 @@ const (
 	LoginsignSignRewardTook  int32 = 3300002
 	LoginsignLoginRewardMax  int32 = 3300003
 
+	VipLevelNotEnough    int32 = 3100001
+	VipGiftAlreadyBought int32 = 3100002
+
 	MeatLack int32 = 400008
 	WoodLack int32 = 400009
 	MineLack int32 = 400010
@@ -159,6 +162,8 @@ var texts = map[int32]string{
 	LoginsignLoginRewardTook:       "登陆天数不足",
 	LoginsignSignRewardTook:        "今天的签到奖励已经领取",
 	LoginsignLoginRewardMax:        "已经没有更多的登录奖励可领取",
+	VipLevelNotEnough:              "vip等级不足",
+	VipGiftAlreadyBought:           "该vip等级礼包已购买",
 	MeatLack:                       "肉不足",
 	WoodLack:                       "木材不足",
 	MineLack:                       "矿不足",

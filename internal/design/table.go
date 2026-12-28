@@ -97,8 +97,9 @@ func LoadTable(path string) (*Table, error) {
 		if len(rec) > 0 {
 			v := strings.TrimSpace(strings.TrimPrefix(rec[0], "\ufeff"))
 			// Equip.csv 的首列是 equipId（#unique equipId）；HandbookProcessor 首列是 level；
-			// EvilType 首列是 identity（#unique identity）
-			if v == "id" || v == "idx" || v == "equipId" || v == "level" || v == "identity" {
+			// EvilType 首列是 identity（#unique identity）；PrivilegeBoost/PrivilegeBoostType
+			// 首列是 type（#unique type）
+			if v == "id" || v == "idx" || v == "equipId" || v == "level" || v == "identity" || v == "type" {
 				headerIdx = i
 				break
 			}
@@ -130,7 +131,7 @@ func LoadTable(path string) (*Table, error) {
 			continue
 		}
 		first := strings.TrimSpace(rec[0])
-		if first == "id" || first == "idx" || first == "equipId" || first == "level" || first == "identity" {
+		if first == "id" || first == "idx" || first == "equipId" || first == "level" || first == "identity" || first == "type" {
 			break // next concatenated table
 		}
 		if _, err := strconv.ParseInt(first, 10, 64); err != nil {

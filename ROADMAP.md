@@ -56,7 +56,7 @@
 - 创号事件 `PlayerCreateEvent` / 登录事件 `PlayerLoginEvent`（涉及首充、新手背包、主线等模块）
 - 登录后各模块 BASE 数据推送（目前只推 `PlayerPushEndMessage`）
 - 改名：敏感词校验（`SensitiveUtil` / 渠道 `checkName`）；非首次改名的消耗（改名卡）已在 M3-B 接入
-- `PlayerOneToOneService` 的关联表建行（`player_detail` 已在 M3-C11 创号时建行；`bag`、`equip_wear` 等仍按需懒建）
+- `PlayerOneToOneService` 的关联表建行（`player_detail` 已在 M3-C11 创号时建行，`login_sign` 在 M3-C12、`privilege_boost` 在 M3-C13 创号时建行；`bag`、`equip_wear` 等仍按需懒建）
 - 玩家 actor 按 playerID 维度归并（目前是“每会话一个 worker”，同号并发登录瞬间由 `lockPlayer` 兜底；后续模块共享玩家内存态时再引入按 playerID 的 actor/mailbox）
 
 ### M2 后台 HTTP 兼容层 ✅
@@ -170,8 +170,18 @@
   - `PlayerVipUpLevelEvent` 订阅：`XianShiLiBaoService.listen(PlayerVipUpLevelEvent)` → `checkXianShiLiBaoGiftConditions(..., XSLBTypeAll)`（ALL 扫描全表并按其自身 type 规则判定，如仙玉不足触发 type 8 礼包）
   - Handler：`LoginSignTakeLoginRewardRequest/Response(3300002)`、`LoginSignTakeSignRewardRequest/Response(3300003)`；`testclient` 新增 `loginreward`/`signreward` 与 3300001/3300002/3300003 打印
   - 验收：e2e_loginsign.sh 47 项通过（创号建 login_sign 行并推进 05:00；领取登录奖励 TIPS 推送/金币+300/重复领 3300001；签到 NORMAL 推送/仙玉+20/重复签 3300002；跨日重置清空两个标记并推进 05:00；登录第 2 天发放英雄 1040007#50 且 GetNewHeroEvent 触发 type2 礼包 20007；签到第 2 天金币+200；第 3 天 VIP 经验 60 升 VIP1 并触发 ALL 扫描 type8 礼包 80001/daily_limits 8=1；sign_day=28 跨日归零；无 daily_time 重置时越界 10002 且行先更新；日志无 ERROR/panic）
-  - 未迁：VIP 模块其余部分（`VipInfoResponse` DETAIL 推送、`buyVipGift`、`VipService.boostRate/boostTimes` 特权加成、`privilege_boost` 表读写；当前金币/经验等加成仍按 0 处理）；`player_exp_log` 日志
-- 下一步：创号补齐其余 `PlayerOneToOneService` 关联表行（`bag`、`equip_wear`、`training_camp` 等，对齐 Java `createPlayerDatas`）；随后进入 M4 玩法模块（`mail`、`task` 日常/周常、`shop`、`recharge`、VIP 剩余部分等）
+  - 未迁：VIP 模块其余部分（`VipInfoResponse` DETAIL 推送、`buyVipGift`、`VipService.boostRate/boostTimes` 特权加成、`privilege_boost` 表读写；已于 M3-C13 补齐）；`player_exp_log` 日志
+- ✅ VIP 特权加成 / 等级礼包 / 信息推送 `M3-C13`：
+  - 设计表：新增 `PrivilegeBoost`（`VIP特权表_PrivilegeBoost`：首列 `type`/name/privilege `keyv[]`）与 `PrivilegeBoostType`（`VIP特权加成类型表_PrivilegeBoostType`：首列 `type`/path `int[]`；`design.LoadTable` 首列识别增加 `type`）；`Get/All` 索引与 Java Cache 一致
+  - `internal/store`：`privilege_boost`（`PrivilegeBoostRepo`，Get/INSERT/UPDATE；`privilege_list`/`vip_gift` 为 JSON int 数组）；`internal/game/vip.go` `getVipEntity` 对齐 `VipService.getEntity`（缺行插入 `[]`/`[]`，重复键回读），`onPlayerCreate` 创号时建行
+  - `VipInfoResponse(3100001)` DETAIL 推送（priority DETAIL order 80 `PushVip`）：`privilege_id`/`vip_level_gift` 来自行 JSON，`boosts` = 玩家 VIP 等级 `Vip.privilege` 的 `PbKeyV` + 每个已开通特权 `PrivilegeBoost.privilege`；配置缺失 → `DESIGN_NOT_FOUND`
+  - `VipBuyGiftRequest/Response(3100002)` 对齐 `VipHandler.buyVipGift`：`player.vip_level >= req.vip_level` 否则 `VIP_LEVEL_NOT_ENOUGH(3100001)`；`vip_gift` 已含该等级 → `VIP_GIFT_ALREADY_BOUGHT(3100002)`；`Vip.Get(level)` 缺失 → `DESIGN_NOT_FOUND(10001)`；`ThingCost` 仙玉（ItemType.DIAMOND thingId 2）`currentPrice` 静默推送；写入 `vip_gift` 后 `ThingAddCause(cfg.Rewards, NORMAL, VIP_BUY_LEVEL_GIFT=3100001)`
+  - `boostRate(pid, VipFuncType, causeCode)` 对齐 `VipService.boostRate`：`PrivilegeBoostType.Get(funcType)` 缺失返回 0；`path` 非空且不含 `causeCode` 返回 0（先于玩家/VIP 配置读取）；否则累加 `Vip(level).privilege` + 已开通 `PrivilegeBoost.privilege` 中 key 匹配的 value，`/ 10000.0`（float32）；`getOrThrow` 缺失 → `DESIGN_NOT_FOUND`；`boostTimes` 同口径实现（无 path 过滤，供后续黄金猪等模块）
+  - 接入 `GoldStorer`/`PlayerExpStorer`：`total = int64(float32(total) * (1 + boostRate))`（金币 `MAINLINE_GOLD_RATE=101`、经验 `MAINLINE_EXP_RATE=102`）；金币回执保持原始未加成奖励列表（Java `RewardReceipt(rewardThings)`），经验回执使用加成后的 total；`bizerr` 新增 `VIP_LEVEL_NOT_ENOUGH(3100001)`/`VIP_GIFT_ALREADY_BOUGHT(3100002)`，`GameCause` 新增 `VIP_BUY_LEVEL_GIFT(3100001)`
+  - Handler：`VipBuyGiftRequest/Response(3100002)`；`testclient` 新增 `vipbuy:<level>` 与 3100001/3100002 打印
+  - 验收：e2e_vip.sh 48 项通过（临时 CSV：VIP0 特权 `101#10000|102#10000`、新增特权 10003 `101#2500|102#5000`、101 path 追加 3300002；创号建 privilege_boost 行 `[]`/`[]`；VipInfoResponse boosts 随 VIP 等级与已开通特权变化；vipbuy 等级不足 3100001/仙玉不足 200007/购买成功扣 188 仙玉+奖励推送 `[6 x300,1 x1000,5 x600]`+vip_gift `[1]`/重复 3100002/缺配置 10001；签到第 2 天金币 200×2.25=450 且推送保持 200；登录奖励 cause 3300001 不在 path 金币+300 原样；主线击杀经验 8×2.5=20 且推送用加成值；VIP 经验 60 升 VIP1 后 boosts 更新；删行后懒重建；boostRate 缺 Vip/PrivilegeBoost 配置 10001 且行先更新；日志无 ERROR/panic）
+  - 未迁：`player_exp_log` 日志；`boostTimes` 调用方（黄金猪 GOLD_PIG_TIME=103 待黄金猪模块迁入）；家园产出加成（110/111/112）等其余 VipFuncType 随对应模块接入；`privilege_boost.privilege_list` 的开通来源（特权系统模块未迁）
+- 下一步：创号补齐其余 `PlayerOneToOneService` 关联表行（`bag`、`equip_wear`、`training_camp` 等，对齐 Java `createPlayerDatas`）；随后进入 M4 玩法模块（`mail`、`task` 日常/周常、`shop`、`recharge` 等）
 
 ### M4 玩法模块逐个迁移
 按客户端功能面板逐模块移植（achievement/arena/chat/dailyWeekly/dayRecharge/dungeon/evil/firstRecharge/friend/goldenpig/handbook/home/loginsign/mail/mainline/openFunction/privilege/promotion/purgatory/rank/recharge/recruit/shop/task/tower/trainingCamp/treasure/village/vip 等）。

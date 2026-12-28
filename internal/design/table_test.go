@@ -405,6 +405,23 @@ func TestLoadTables(t *testing.T) {
 			"\"vip等级\",\"贵族经验奖励\",\"vip特权\",\"vip奖励\",\"现价\"\n"+
 			"\"0\",\"60\",\"0\",\"\",\"0\"\n"+
 			"\"1\",\"300\",\"101#500\",\"6#300|1#1000\",\"188\"\n")
+	writeCSV(t, dir, "VIP特权表_PrivilegeBoost.csv",
+		"\"#name PrivilegeBoost\",\"#unique type\",\"\"\n"+
+			"\"type\",\"name\",\"privilege\"\n"+
+			"\"int\",\"string\",\"keyv[]\"\n"+
+			"\"*\",\"*\",\"*\"\n"+
+			"\"特权id\",\"名称\",\"特权类型\"\n"+
+			"\"10001\",\"秘境特权\",\"108#0\"\n"+
+			"\"10002\",\"秘境特权\",\"103#0\"\n")
+	writeCSV(t, dir, "VIP特权加成类型表_PrivilegeBoostType.csv",
+		"\"#name PrivilegeBoostType\",\"#unique type\",\"\",\"\"\n"+
+			"\"type\",\"path\"\n"+
+			"\"int\",\"int[]\"\n"+
+			"\"*\",\"*\"\n"+
+			"\"特权类型\",\"加成途径\"\n"+
+			"\"101\",\"1400001#400005#400007\"\n"+
+			"\"102\",\"400006\"\n"+
+			"\"103\",\"\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -783,6 +800,26 @@ func TestLoadTables(t *testing.T) {
 	}
 	if tb.Vip.Get(2) != nil {
 		t.Fatal("unexpected vip 2")
+	}
+	pb1 := tb.PrivilegeBoost.Get(10002)
+	if pb1 == nil || pb1.Name != "秘境特权" || len(pb1.Privilege) != 1 || pb1.Privilege[0].Key != 103 || pb1.Privilege[0].Value != 0 {
+		t.Fatalf("privilege boost 10002 = %+v", pb1)
+	}
+	if tb.PrivilegeBoost.Get(10003) != nil || len(tb.PrivilegeBoost.All()) != 2 {
+		t.Fatalf("privilege boost table = %+v", tb.PrivilegeBoost.All())
+	}
+	pbt1 := tb.PrivilegeBoostType.Get(101)
+	if pbt1 == nil || len(pbt1.Path) != 3 || pbt1.Path[0] != 1400001 || pbt1.Path[2] != 400007 {
+		t.Fatalf("privilege boost type 101 = %+v", pbt1)
+	}
+	if pbt2 := tb.PrivilegeBoostType.Get(102); pbt2 == nil || len(pbt2.Path) != 1 || pbt2.Path[0] != 400006 {
+		t.Fatalf("privilege boost type 102 = %+v", pbt2)
+	}
+	if pbt3 := tb.PrivilegeBoostType.Get(103); pbt3 == nil || len(pbt3.Path) != 0 {
+		t.Fatalf("privilege boost type 103 = %+v", pbt3)
+	}
+	if tb.PrivilegeBoostType.Get(104) != nil {
+		t.Fatal("unexpected privilege boost type 104")
 	}
 }
 

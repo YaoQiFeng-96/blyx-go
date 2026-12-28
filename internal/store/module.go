@@ -1448,3 +1448,51 @@ func (r *LoginSignRepo) Update(ctx context.Context, ls *LoginSign) error {
 		nullTime(time.Now()), ls.LoginDay, ls.SignDay, boolStr(ls.TakeSignReward), boolStr(ls.TakeLoginReward), nullTime(ls.DailyTime), ls.Pid)
 	return err
 }
+
+// ---------- privilege_boost ----------
+
+// PrivilegeBoost mirrors the `privilege_boost` table (Java
+// module.vip.model.Vip, @Table privilege_boost). PrivilegeListJSON and
+// VipGiftJSON are JSON arrays of int (Java List<Integer> columns).
+type PrivilegeBoost struct {
+	Pid               int64
+	PrivilegeListJSON string
+	VipGiftJSON       string
+}
+
+// PrivilegeBoostRepo provides CRUD for the privilege_boost table.
+type PrivilegeBoostRepo struct{ db *sql.DB }
+
+func NewPrivilegeBoostRepo(db *sql.DB) *PrivilegeBoostRepo { return &PrivilegeBoostRepo{db: db} }
+
+// Get returns the row of a player or (nil, nil).
+func (r *PrivilegeBoostRepo) Get(ctx context.Context, pid int64) (*PrivilegeBoost, error) {
+	pb := &PrivilegeBoost{}
+	err := r.db.QueryRowContext(ctx,
+		"SELECT pid, COALESCE(privilege_list,''), COALESCE(vip_gift,'') FROM privilege_boost WHERE pid = ? LIMIT 1", pid).
+		Scan(&pb.Pid, &pb.PrivilegeListJSON, &pb.VipGiftJSON)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return pb, nil
+}
+
+// Insert inserts a privilege_boost row.
+func (r *PrivilegeBoostRepo) Insert(ctx context.Context, pb *PrivilegeBoost) error {
+	now := time.Now()
+	_, err := r.db.ExecContext(ctx,
+		"INSERT INTO privilege_boost (insert_time, update_time, pid, privilege_list, vip_gift) VALUES (?,?,?,?,?)",
+		nullTime(now), nullTime(now), pb.Pid, pb.PrivilegeListJSON, pb.VipGiftJSON)
+	return err
+}
+
+// Update persists the mutable list columns of a privilege_boost row.
+func (r *PrivilegeBoostRepo) Update(ctx context.Context, pb *PrivilegeBoost) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE privilege_boost SET update_time=?, privilege_list=?, vip_gift=? WHERE pid=?",
+		nullTime(time.Now()), pb.PrivilegeListJSON, pb.VipGiftJSON, pb.Pid)
+	return err
+}

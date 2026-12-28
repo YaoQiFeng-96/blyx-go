@@ -333,4 +333,12 @@ func RegisterModules(r *Registry, svc *game.Service) {
 	r.Register(&pb.LoginSignTakeSignRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
 		return svc.LoginSignTakeSignReward(context.Background(), ctx.Sess.PlayerID())
 	})
+
+	// ---------- VipHandler ----------
+
+	// buyVipGift (3100002)
+	r.Register(&pb.VipBuyGiftRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.VipBuyGiftRequest)
+		return svc.VipBuyGift(context.Background(), ctx.Sess.PlayerID(), req.GetVipLevel())
+	})
 }

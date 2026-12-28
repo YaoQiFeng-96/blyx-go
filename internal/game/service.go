@@ -67,6 +67,7 @@ type Service struct {
 	xslbPlayers     *store.XianShiLiBaoPlayerRepo
 	playerDetails   *store.PlayerDetailRepo
 	loginSigns      *store.LoginSignRepo
+	privilegeBoosts *store.PrivilegeBoostRepo
 
 	events *eventbus.Bus
 
@@ -135,6 +136,7 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		xslbPlayers:     store.NewXianShiLiBaoPlayerRepo(db),
 		playerDetails:   store.NewPlayerDetailRepo(db),
 		loginSigns:      store.NewLoginSignRepo(db),
+		privilegeBoosts: store.NewPrivilegeBoostRepo(db),
 		events:          eventbus.New(),
 		battleCtxs:      map[int64]*battleContext{},
 		currBattle:      map[int64]*battleContext{},

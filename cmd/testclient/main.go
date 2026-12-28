@@ -366,6 +366,21 @@ func main() {
 				fmt.Printf("   LoginSignTakeSignRewardResponse: sign_day=%d take_sign=%v can_sign_day=%d\n",
 					r.GetSignDay(), r.GetTakeSign(), r.GetCanSignDay())
 			}
+		case 3100001:
+			r := &pb.VipInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				boosts := make([]string, 0, len(r.GetBoosts()))
+				for _, b := range r.GetBoosts() {
+					boosts = append(boosts, fmt.Sprintf("%d=%d", b.GetKey(), b.GetValue()))
+				}
+				fmt.Printf("   VipInfoResponse: privilege_id=%v vip_level_gift=%v boosts=[%s]\n",
+					r.GetPrivilegeId(), r.GetVipLevelGift(), strings.Join(boosts, ","))
+			}
+		case 3100002:
+			r := &pb.VipBuyGiftResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   VipBuyGiftResponse: vip_level=%d\n", r.GetVipLevel())
+			}
 		case 2100502:
 			r := &pb.XianShiLiPushDetailMessage{}
 			if proto.Unmarshal(w.Data, r) == nil {
@@ -996,6 +1011,9 @@ func main() {
 			case "signreward":
 				req = &pb.LoginSignTakeSignRewardRequest{}
 				stop = 3300003
+			case "vipbuy": // vipbuy:<vipLevel>
+				req = &pb.VipBuyGiftRequest{VipLevel: int32(atoi(1))}
+				stop = 3100002
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue

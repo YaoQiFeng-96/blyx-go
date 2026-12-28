@@ -271,8 +271,9 @@ func (s *Service) pushToPlayer(pid int64, msg proto.Message) {
 
 // ---------- numeric resource storers ----------
 
-// goldStorer ports GoldStorer. TODO: VIP privilege boost (privilegeBoostService
-// .boostRate) is not migrated, rate is treated as 0.
+// goldStorer ports GoldStorer: adds gold with the VIP MAINLINE_GOLD_RATE boost
+// ((long)(total * (1 + boostRate))); the receipt keeps the original unboosted
+// reward items (Java RewardReceipt(rewardThings)).
 type goldStorer struct{}
 
 func (goldStorer) kind() int32     { return design.ItemKindGold }
@@ -284,11 +285,16 @@ func (goldStorer) getCount(ctx context.Context, s *Service, pid int64, _ int32) 
 	}
 	return p.Gold, nil
 }
-func (goldStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, _ int32, _ string) ([]thingDetail, error) {
+func (goldStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, cause int32, _ string) ([]thingDetail, error) {
 	var total int64
 	for _, it := range items {
 		total += it.Num
 	}
+	rate, err := s.vipBoostRate(ctx, pid, VipFuncMainlineGoldRate, cause)
+	if err != nil {
+		return nil, err
+	}
+	total = int64(float32(total) * (1 + rate))
 	p, err := s.players.GetByID(ctx, pid)
 	if err != nil {
 		return nil, err
@@ -376,10 +382,10 @@ func (diamondStorer) doCost(ctx context.Context, s *Service, pid int64, items []
 	return detailsFromItems(items), nil
 }
 
-// expStorer ports PlayerExpStorer (ItemType.EXP, thing id 3): adds player exp,
+// expStorer ports PlayerExpStorer (ItemType.EXP, thing id 3): adds player exp
+// with the VIP MAINLINE_EXP_RATE boost ((long)(total * (1 + boostRate))),
 // levels up against PlayerLevel.csv, opens new functions and posts
-// PlayerUpLevelEvent (task ROLE_LEVEL). TODO: VIP privilege boost is not
-// migrated, boostRate is treated as 0.
+// PlayerUpLevelEvent (task ROLE_LEVEL). The receipt reports the boosted total.
 type expStorer struct{}
 
 func (expStorer) kind() int32     { return design.ItemKindExp }
@@ -395,11 +401,16 @@ func (expStorer) doCost(ctx context.Context, s *Service, pid int64, items []desi
 	// Java: throw new UnsupportedOperationException("不应该被调用的函数")
 	return nil, fmt.Errorf("exp cannot be cost")
 }
-func (expStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, _ int32, _ string) ([]thingDetail, error) {
+func (expStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, cause int32, _ string) ([]thingDetail, error) {
 	var total int64
 	for _, it := range items {
 		total += it.Num
 	}
+	rate, err := s.vipBoostRate(ctx, pid, VipFuncMainlineExpRate, cause)
+	if err != nil {
+		return nil, err
+	}
+	total = int64(float32(total) * (1 + rate))
 	p, err := s.players.GetByID(ctx, pid)
 	if err != nil {
 		return nil, err
