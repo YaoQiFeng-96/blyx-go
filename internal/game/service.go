@@ -84,6 +84,11 @@ type Service struct {
 	shopPlayers      *store.ShopPlayerRepo
 	shopSystems      *store.ShopSystemRepo
 	shopConds        *store.ShopConditionRepo
+	recharges        *store.RechargeRepo
+	rechargePlayers  *store.RechargePlayerRepo
+	rechargeLogs     *store.PlayerRechargeLogRepo
+
+	rechargeOrderings map[int32]rechargeOrderingService
 
 	chat        chatState
 	sensitive   *sensitiveMatcher
@@ -173,6 +178,9 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		shopPlayers:      store.NewShopPlayerRepo(db),
 		shopSystems:      store.NewShopSystemRepo(db),
 		shopConds:        store.NewShopConditionRepo(db),
+		recharges:        store.NewRechargeRepo(db),
+		rechargePlayers:  store.NewRechargePlayerRepo(db),
+		rechargeLogs:     store.NewPlayerRechargeLogRepo(logDB),
 		chat:             chatState{cds: map[int64]map[int32]int64{}},
 		events:           eventbus.New(),
 		battleCtxs:       map[int64]*battleContext{},
@@ -182,6 +190,7 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 	s.sensitive = loadSensitiveMatcher(tables.CSVPath)
 	s.initFightingSystems()
 	s.registerStorers()
+	s.registerRechargeOrderings()
 	s.initDefaultHeroes()
 	s.registerEvents()
 	s.registerModulePushes()

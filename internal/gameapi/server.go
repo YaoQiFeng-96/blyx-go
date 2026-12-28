@@ -1,0 +1,173 @@
+// Package gameapi hosts the HTTP APIs exposed by the Java game server's
+// embedded Tomcat (server.port, default 20004): recharge callback / virtual
+// recharge / recharge product config update. Later M5 endpoints (/mailApi/*,
+// GM APIs) can be registered on the same server.
+package gameapi
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/YaoQiFeng-96/blyx-go/internal/game"
+)
+
+// serverResponse mirrors pojo.xiugou.x1.pojo.module.server.ServerResponse
+// (Gson omits a null data field).
+type serverResponse struct {
+	Code    int32  `json:"code"`
+	Message string `json:"message"`
+	Data    string `json:"data,omitempty"`
+}
+
+type rechargeProductCfgForm struct {
+	ID    int32  `json:"id"`
+	Name  string `json:"name"`
+	Desc  string `json:"desc"`
+	Money int64  `json:"money"`
+}
+
+// Server is the game HTTP API server.
+type Server struct {
+	svc        *game.Service
+	mux        *http.ServeMux
+	httpSrv    *http.Server
+	listenAddr string
+}
+
+// New creates the game HTTP API server.
+func New(svc *game.Service) *Server {
+	s := &Server{svc: svc, mux: http.NewServeMux()}
+	s.mux.HandleFunc("/rechargeApi/rechargeCallback", s.handleRechargeCallback)
+	s.mux.HandleFunc("/rechargeApi/virtualRecharge", s.handleVirtualRecharge)
+	s.mux.HandleFunc("/rechargeProductCfgApi/update", s.handleRechargeProductCfgUpdate)
+	return s
+}
+
+// Handler exposes the mux (useful in tests).
+func (s *Server) Handler() http.Handler { return s.mux }
+
+// Start listens and serves HTTP on port.
+func (s *Server) Start(port int) error {
+	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	if err != nil {
+		return err
+	}
+	s.listenAddr = ln.Addr().String()
+	s.httpSrv = &http.Server{Handler: s.mux, ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		if err := s.httpSrv.Serve(ln); err != nil && err != http.ErrServerClosed {
+			slog.Error("game api http server stopped", "err", err)
+		}
+	}()
+	return nil
+}
+
+// Addr returns the listen address.
+func (s *Server) Addr() string { return s.listenAddr }
+
+// Shutdown stops the HTTP server.
+func (s *Server) Shutdown(ctx context.Context) error {
+	if s.httpSrv == nil {
+		return nil
+	}
+	return s.httpSrv.Shutdown(ctx)
+}
+
+func writeResponse(w http.ResponseWriter, res serverResponse) {
+	w.Header().Set("Content-Type", "application/json;charset=UTF-8")
+	_ = json.NewEncoder(w).Encode(res)
+}
+
+func failResponse(w http.ResponseWriter, err error) {
+	writeResponse(w, serverResponse{Code: 1, Message: err.Error()})
+}
+
+// GET/POST /rechargeApi/rechargeCallback?orderId=&payMoney=&test=&backstageOrderId=
+func (s *Server) handleRechargeCallback(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		failResponse(w, err)
+		return
+	}
+	orderID := r.FormValue("orderId")
+	payMoneyStr := r.FormValue("payMoney")
+	testStr := r.FormValue("test")
+	backstageOrderID := r.FormValue("backstageOrderId")
+	if orderID == "" || payMoneyStr == "" || testStr == "" || backstageOrderID == "" {
+		writeResponse(w, serverResponse{Code: 1, Message: "缺少参数"})
+		return
+	}
+	payMoney, err := strconv.ParseInt(payMoneyStr, 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "payMoney参数错误"})
+		return
+	}
+	test, err := strconv.ParseBool(testStr)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "test参数错误"})
+		return
+	}
+	slog.Info("收到充值回调", "orderID", orderID, "payMoney", payMoney, "test", test, "backstageOrderID", backstageOrderID)
+	code, err := s.svc.RechargeCallback(r.Context(), orderID, payMoney, test, backstageOrderID)
+	if err != nil {
+		slog.Error(fmt.Sprintf("充值订单%s处理异常", orderID), "err", err)
+		failResponse(w, err)
+		return
+	}
+	if code == game.RechargeCallbackRepeat {
+		slog.Error("充值订单已发货", "orderID", orderID)
+		writeResponse(w, serverResponse{Code: 1900001, Message: "订单重复"})
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS"})
+}
+
+// GET/POST /rechargeApi/virtualRecharge?playerId=&productId=
+func (s *Server) handleVirtualRecharge(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		failResponse(w, err)
+		return
+	}
+	playerID, err := strconv.ParseInt(r.FormValue("playerId"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "playerId参数错误"})
+		return
+	}
+	productID, err := strconv.Atoi(r.FormValue("productId"))
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "productId参数错误"})
+		return
+	}
+	if err := s.svc.VirtualRecharge(r.Context(), playerID, int32(productID)); err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS"})
+}
+
+// GET/POST /rechargeProductCfgApi/update
+func (s *Server) handleRechargeProductCfgUpdate(w http.ResponseWriter, r *http.Request) {
+	tbl := s.svc.Tables().RechargeProduct
+	list := make([]rechargeProductCfgForm, 0)
+	if tbl != nil {
+		for _, row := range tbl.All() {
+			list = append(list, rechargeProductCfgForm{
+				ID:    row.ID,
+				Name:  row.Name,
+				Desc:  row.Describe,
+				Money: row.Money,
+			})
+		}
+	}
+	data, err := json.Marshal(list)
+	if err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS", Data: string(data)})
+}

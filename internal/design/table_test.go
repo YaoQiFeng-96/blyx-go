@@ -514,6 +514,16 @@ func TestLoadTables(t *testing.T) {
 			"\"1\",\"1#200\",\"1#7000991#1\",\"0\",\"6001\"\n"+
 			"\"2\",\"1#300\",\"1#7000992#1\",\"0\",\"6001\"\n")
 
+	writeCSV(t, dir, "C充值商品表_RechargeProduct.csv",
+		"\"#name RechargeProduct\",\"#unique id\",\"#collector productType\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"name\",\"productType\",\"productParam\",\"money\",\"productCode\",\"rewards\",\"firstRewards\",\"noble\",\"describe\"\n"+
+			"\"int\",\"lang\",\"int\",\"string\",\"long\",\"string\",\"reward[]\",\"reward[]\",\"reward\",\"string\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"S\"\n"+
+			"\"充值商品ID\",\"商品名称\",\"商品逻辑类型\",\"商品充值参数\",\"金额单位分\",\"商品编码\",\"充值奖励\",\"首充额外奖励\",\"贵族经验奖励\",\"商品描述\"\n"+
+			"\"1001\",\"6元充值\",\"1\",\"\",\"600\",\"AA.sss.6\",\"1#500|2#120\",\"1#100|2#200\",\"7#60\",\"A\"\n"+
+			"\"11001\",\"普通月卡\",\"11\",\"\",\"600\",\"AA.sss.6\",\"\",\"\",\"\",\"M\"\n"+
+			"\"8001\",\"限时礼包1\",\"8\",\"\",\"3000\",\"AA.sss.30\",\"1#10\",\"\",\"\",\"X\"\n")
+
 	tb, err := LoadTables(dir)
 	if err != nil {
 		t.Fatalf("LoadTables: %v", err)
@@ -1090,6 +1100,25 @@ func TestLoadTables(t *testing.T) {
 	}
 	if len(tb.GoldenPigStage.All()) != 2 || tb.GoldenPigStage.Get(3) != nil {
 		t.Fatalf("golden pig stage table rows = %d", len(tb.GoldenPigStage.All()))
+	}
+	rp1001 := tb.RechargeProduct.Get(1001)
+	if rp1001 == nil || rp1001.Name != "6元充值" || rp1001.ProductType != 1 || rp1001.Money != 600 ||
+		rp1001.ProductCode != "AA.sss.6" || rp1001.Describe != "A" ||
+		len(rp1001.Rewards) != 2 || rp1001.Rewards[0].Item != 1 || rp1001.Rewards[0].Num != 500 ||
+		rp1001.Rewards[1].Item != 2 || rp1001.Rewards[1].Num != 120 ||
+		len(rp1001.FirstRewards) != 2 || rp1001.FirstRewards[1].Num != 200 ||
+		rp1001.Noble.Item != 7 || rp1001.Noble.Num != 60 {
+		t.Fatalf("recharge product 1001 = %+v", rp1001)
+	}
+	rp11001 := tb.RechargeProduct.Get(11001)
+	if rp11001 == nil || rp11001.ProductType != 11 || len(rp11001.Rewards) != 0 || rp11001.Noble.Item != 0 {
+		t.Fatalf("recharge product 11001 = %+v", rp11001)
+	}
+	if rows, ok := tb.RechargeProduct.InProductType(8); !ok || len(rows) != 1 || rows[0].ID != 8001 {
+		t.Fatalf("recharge product type 8 = %+v ok=%v", rows, ok)
+	}
+	if _, ok := tb.RechargeProduct.InProductType(99); ok || len(tb.RechargeProduct.All()) != 3 {
+		t.Fatalf("recharge product table rows = %d", len(tb.RechargeProduct.All()))
 	}
 }
 

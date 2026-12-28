@@ -2,6 +2,8 @@ package game
 
 import (
 	"context"
+	"log/slog"
+	"time"
 
 	"github.com/YaoQiFeng-96/blyx-go/internal/eventbus"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
@@ -63,6 +65,50 @@ type GoldenPigLoseEvent struct {
 	PlayerID int64
 }
 
+// RechargeEvent ports module.recharge.event.RechargeEvent (ITaskEvent:
+// ACCUMULATE_RECHARGE with targetNum = virtual ? prePayMoney : payMoney;
+// concrete listener: PlayerService marks create_pay when created today).
+type RechargeEvent struct {
+	PlayerID int64
+	Recharge *store.Recharge
+}
+
+// PayMoney ports RechargeEvent.getPayMoney.
+func (e RechargeEvent) PayMoney() int64 {
+	if e.Recharge == nil {
+		return 0
+	}
+	if e.Recharge.Virtual {
+		return e.Recharge.PrePayMoney
+	}
+	return e.Recharge.PayMoney
+}
+
+// registerRechargeEvents ports PlayerService.listen(RechargeEvent): when the
+// player was created on the same local calendar day (LocalDateTimeUtil.isSameDay,
+// plain date comparison, not the 05:00 game day), set create_pay=true.
+func (s *Service) registerRechargeEvents() {
+	eventbus.Subscribe(s.events, func(ctx context.Context, e RechargeEvent) {
+		p, err := s.players.GetByID(ctx, e.PlayerID)
+		if err != nil {
+			slog.Error("recharge event: load player failed", "playerID", e.PlayerID, "err", err)
+			return
+		}
+		if p == nil {
+			return
+		}
+		now := time.Now()
+		iy, im, id := p.InsertTime.Date()
+		ny, nm, nd := now.Date()
+		if iy == ny && im == nm && id == nd {
+			p.CreatePay = true
+			if err := s.players.Update(ctx, p); err != nil {
+				slog.Error("recharge event: update create_pay failed", "playerID", e.PlayerID, "err", err)
+			}
+		}
+	})
+}
+
 // registerEvents wires the event-bus subscribers ported so far.
 //
 // Java EventDispatcher merges handlers registered on the concrete event class
@@ -71,6 +117,7 @@ type GoldenPigLoseEvent struct {
 // listeners below.
 func (s *Service) registerEvents() {
 	s.registerXianShiLiBaoEvents()
+	s.registerRechargeEvents()
 
 	// ITaskEvent listeners of TaskSystem/PlayerTaskSystem.
 	eventbus.Subscribe(s.events, func(ctx context.Context, e PlayerUpLevelEvent) {
@@ -88,6 +135,11 @@ func (s *Service) registerEvents() {
 	eventbus.Subscribe(s.events, func(ctx context.Context, e ChallengeGoldenPigEvent) {
 		s.emitTaskChanges(ctx, e.PlayerID, []taskChange{
 			taskChangeOf(TaskCompleteDuplicate, []int32{BattleTypeGoldenPig}, 1),
+		})
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e RechargeEvent) {
+		s.emitTaskChanges(ctx, e.PlayerID, []taskChange{
+			taskChangeOf(TaskAccumulateRecharge, nil, e.PayMoney()),
 		})
 	})
 	// MainlineTaskRewardEvent has a listener in Java (XianShiLiBaoService) but

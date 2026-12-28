@@ -425,4 +425,17 @@ func RegisterModules(r *Registry, svc *game.Service) {
 	r.Register(&pb.PrivilegeNormalTakeExpRequest{}, true, func(ctx *Context) (proto.Message, error) {
 		return svc.PrivilegeNormalTakeExp(context.Background(), ctx.Sess.PlayerID())
 	})
+
+	// ---------- RechargeHandler ----------
+
+	// order (1900002)
+	r.Register(&pb.RechargeOrderRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.RechargeOrderRequest)
+		return svc.RechargeOrder(context.Background(), ctx.Sess.PlayerID(), req.GetProductId(), req.GetProductData())
+	})
+	// voucherOrder (1900003)
+	r.Register(&pb.RechargeVoucherOrderRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.RechargeVoucherOrderRequest)
+		return svc.RechargeVoucherOrder(context.Background(), ctx.Sess.PlayerID(), req.GetProductId(), req.GetProductData())
+	})
 }

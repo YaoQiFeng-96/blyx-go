@@ -17,6 +17,7 @@ import (
 	"github.com/YaoQiFeng-96/blyx-go/internal/config"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
 	"github.com/YaoQiFeng-96/blyx-go/internal/game"
+	"github.com/YaoQiFeng-96/blyx-go/internal/gameapi"
 	"github.com/YaoQiFeng-96/blyx-go/internal/gateway"
 	"github.com/YaoQiFeng-96/blyx-go/internal/handler"
 	"github.com/YaoQiFeng-96/blyx-go/internal/logx"
@@ -93,6 +94,17 @@ func main() {
 	})
 	svc.SetOnlineLister(srv.OnlinePlayerIDs)
 	svc.SetBroadcaster(srv.BroadcastPush)
+	// Embedded HTTP API (Java game server server.port): recharge callback,
+	// virtual recharge and recharge product config update.
+	var apiSrv *gameapi.Server
+	if cfg.HTTPPort > 0 {
+		apiSrv = gameapi.New(svc)
+		if err := apiSrv.Start(cfg.HTTPPort); err != nil {
+			slog.Error("start game api http server failed", "port", cfg.HTTPPort, "err", err)
+			os.Exit(1)
+		}
+		slog.Info("game api http server started", "addr", apiSrv.Addr())
+	}
 	// Java MailSystemService.start(): mail_system rows with post_time 0 take
 	// insert_time as post_time at startup.
 	if err := svc.FixMailSystemPostTime(context.Background()); err != nil {
@@ -120,6 +132,11 @@ func main() {
 	sched.Wait()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	if apiSrv != nil {
+		if err := apiSrv.Shutdown(shutdownCtx); err != nil {
+			slog.Warn("shutdown game api with error", "err", err)
+		}
+	}
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Warn("shutdown with error", "err", err)
 	}

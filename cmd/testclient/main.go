@@ -893,6 +893,32 @@ func main() {
 				fmt.Printf("   GoldenPigInfoResponse: challenge_num=%d max_stage=%d daily_time=%d\n",
 					r.GetChallengeNum(), r.GetMaxStage(), r.GetDailyTime())
 			}
+		case 1900001:
+			r := &pb.RechargeInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				ids := make([]string, 0, len(r.GetProductIds()))
+				for _, id := range r.GetProductIds() {
+					ids = append(ids, strconv.Itoa(int(id)))
+				}
+				fmt.Printf("   RechargeInfoResponse: product_ids=[%s]\n", strings.Join(ids, ","))
+			}
+		case 1900002:
+			r := &pb.RechargeOrderResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   RechargeOrderResponse: productId=%d orderId=%s extraInfo=%s channelIdentity=%s rechargeDataLen=%d\n",
+					r.GetProductId(), r.GetOrderId(), r.GetExtraInfo(), r.GetChannelIdentity(), len(r.GetRechargeData()))
+			}
+		case 1900003:
+			fmt.Printf("   RechargeVoucherOrderResponse: {}\n")
+		case 1900004:
+			r := &pb.RechargeGivingMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				things := make([]string, 0, len(r.GetThings()))
+				for _, t := range r.GetThings() {
+					things = append(things, fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum()))
+				}
+				fmt.Printf("   RechargeGivingMessage: productId=%d things=[%s]\n", r.GetProductId(), strings.Join(things, ","))
+			}
 		}
 		return true
 	}
@@ -1262,6 +1288,18 @@ func main() {
 			case "privexp":
 				req = &pb.PrivilegeNormalTakeExpRequest{}
 				stop = 3400003
+			case "order": // order:<productId>
+				req = &pb.RechargeOrderRequest{ProductId: int32(atoi(1))}
+				stop = 1900002
+			case "orderjson": // orderjson:<productId>:<giftId> -> productData {"giftId":N}
+				req = &pb.RechargeOrderRequest{ProductId: int32(atoi(1)), ProductData: fmt.Sprintf(`{"giftId":%d}`, atoi(2))}
+				stop = 1900002
+			case "vorder": // vorder:<productId>
+				req = &pb.RechargeVoucherOrderRequest{ProductId: int32(atoi(1))}
+				stop = 1900003
+			case "vorderjson": // vorderjson:<productId>:<giftId>
+				req = &pb.RechargeVoucherOrderRequest{ProductId: int32(atoi(1)), ProductData: fmt.Sprintf(`{"giftId":%d}`, atoi(2))}
+				stop = 1900003
 			case "recv": // recv:<ms>: print pushes arriving during the window
 				end := time.Now().Add(time.Duration(atoi(1)) * time.Millisecond)
 				for {

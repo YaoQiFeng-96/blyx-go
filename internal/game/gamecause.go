@@ -60,6 +60,10 @@ const (
 
 	GameCauseGoldenPigPass   int32 = 1700001
 	GameCauseGoldenPigTicket int32 = 1700002
+
+	GameCauseRecharge        int32 = 1900001
+	GameCauseRechargeVirtual int32 = 1900002
+	GameCauseRechargeVoucher int32 = 1900003
 )
 
 var gameCauseTexts = map[int32]string{
@@ -105,6 +109,9 @@ var gameCauseTexts = map[int32]string{
 	GameCausePrivilegeNormalExp:         "普通特权经验池奖励",
 	GameCauseGoldenPigPass:              "黄金猪挑战通关",
 	GameCauseGoldenPigTicket:            "黄金猪挑战门票",
+	GameCauseRecharge:                   "充值",
+	GameCauseRechargeVirtual:            "虚拟充值GM充值",
+	GameCauseRechargeVoucher:            "代金券充值",
 }
 
 func gameCauseText(code int32) string {

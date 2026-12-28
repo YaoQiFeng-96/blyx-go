@@ -150,12 +150,13 @@ func (r *PlayerRepo) Update(ctx context.Context, p *Player) error {
 		update_time=?, nick=?, head=?, image=?, sex=?, level=?, exp=?, vip_level=?, vip_exp=?,
 		gold=?, diamond=?, fighting=?, change_name_num=?, online=?, last_login_time=?,
 		last_logout_time=?, forbid_end_time=?, buy_privilege=?, daily_online=?, daily_time=?,
-		login_ip=?, login_device_type=?, login_device_id=?, login_version=?, lang_type=?
+		login_ip=?, login_device_type=?, login_device_id=?, login_version=?, lang_type=?,
+		create_pay=?
 		WHERE id=?`,
 		p.UpdateTime, p.Nick, p.Head, p.Image, p.Sex, p.Level, p.Exp, p.VipLevel, p.VipExp,
 		p.Gold, p.Diamond, p.Fighting, p.ChangeNameNum, boolStr(p.Online), nullTime(p.LastLoginTime),
 		nullTime(p.LastLogoutTime), nullTime(p.ForbidEndTime), boolStr(p.BuyPrivilege), p.DailyOnline, nullTime(p.DailyTime),
-		p.LoginIP, p.LoginDeviceType, p.LoginDeviceID, p.LoginVersion, p.LangType,
+		p.LoginIP, p.LoginDeviceType, p.LoginDeviceID, p.LoginVersion, p.LangType, boolStr(p.CreatePay),
 		p.ID,
 	)
 	return err
