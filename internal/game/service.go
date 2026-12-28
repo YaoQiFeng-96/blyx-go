@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 	"github.com/YaoQiFeng-96/blyx-go/internal/backstage"
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
 	"github.com/YaoQiFeng-96/blyx-go/internal/config"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
+	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 )
 
 // Logout types, from Java LogoutType.
@@ -38,32 +38,58 @@ const dayResetHour = 5 // TimeSetting.oClock default: game day resets at 05:00
 type Service struct {
 	cfg        *config.Config
 	db         *sql.DB
+	tables     *design.Tables
 	players    *store.PlayerRepo
 	serverInfo *store.ServerInfoRepo
 	forbid     *store.ForbidRepo
-	names      *design.NameRandom
 	reporter   *backstage.Reporter
+
+	formations      *store.FormationRepo
+	homes           *store.HomeRepo
+	openFunctions   *store.OpenFunctionRepo
+	mainlinePlayers *store.MainlinePlayerRepo
+	mainlineScenes  *store.MainlineSceneRepo
+	heroes          *store.HeroRepo
+	trainingCamp    *store.TrainingCampRepo
 
 	createMu sync.Mutex
 	locks    sync.Map // playerID -> *sync.Mutex
+
+	pushMu  sync.RWMutex
+	pushers []pushEntry
 }
 
 // NewService wires repositories for the game logic.
-func NewService(cfg *config.Config, db *sql.DB, names *design.NameRandom) *Service {
+func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service {
+	if tables == nil {
+		tables = &design.Tables{}
+	}
 	var reporter *backstage.Reporter
 	if cfg.BackstageURL != "" {
 		reporter = backstage.NewReporter(cfg.BackstageURL)
 	}
-	return &Service{
-		cfg:        cfg,
-		db:         db,
-		players:    store.NewPlayerRepo(db),
-		serverInfo: store.NewServerInfoRepo(db),
-		forbid:     store.NewForbidRepo(db),
-		names:      names,
-		reporter:   reporter,
+	s := &Service{
+		cfg:             cfg,
+		db:              db,
+		tables:          tables,
+		players:         store.NewPlayerRepo(db),
+		serverInfo:      store.NewServerInfoRepo(db),
+		forbid:          store.NewForbidRepo(db),
+		reporter:        reporter,
+		formations:      store.NewFormationRepo(db),
+		homes:           store.NewHomeRepo(db),
+		openFunctions:   store.NewOpenFunctionRepo(db),
+		mainlinePlayers: store.NewMainlinePlayerRepo(db),
+		mainlineScenes:  store.NewMainlineSceneRepo(db),
+		heroes:          store.NewHeroRepo(db),
+		trainingCamp:    store.NewTrainingCampRepo(db),
 	}
+	s.registerModulePushes()
+	return s
 }
+
+// Tables exposes the loaded design tables.
+func (s *Service) Tables() *design.Tables { return s.tables }
 
 // reportPlayer pushes a player snapshot to the backstage (Java:
 // PlayerService.addToReport + reportToBackstage).
@@ -282,6 +308,12 @@ func (s *Service) createPlayer(ctx context.Context, openID string, in LoginInput
 		err = s.players.Insert(ctx, p)
 		if err == nil {
 			slog.Info("player created", "id", p.ID, "openID", openID, "nick", nick)
+			// Java: PlayerCreateEvent listeners (hero reward, first formation,
+			// first mainline scene). Hero/thing initialization arrives with the
+			// bag module; mainline scene is created here.
+			if err := s.onPlayerCreate(ctx, p.ID); err != nil {
+				slog.Error("player create init failed", "id", p.ID, "err", err)
+			}
 			return p, nil
 		}
 		if store.IsDuplicateKey(err) {
@@ -326,8 +358,8 @@ func (s *Service) randomNick() string {
 	if rand.IntN(2) == 1 {
 		sex = 2
 	}
-	if s.names != nil {
-		if n, err := s.names.Generate(s.cfg.Language, sex); err == nil && n != "" {
+	if s.tables != nil && s.tables.NameRandom != nil {
+		if n, err := s.tables.NameRandom.Generate(s.cfg.Language, sex); err == nil && n != "" {
 			return n
 		}
 	}

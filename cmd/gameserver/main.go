@@ -44,20 +44,17 @@ func main() {
 	}
 	defer db.Close()
 
-	var names *design.NameRandom
-	if cfg.CSVPath != "" {
-		n, err := design.LoadNameRandom(cfg.CSVPath)
-		if err != nil {
-			slog.Warn("load NameRandom csv failed, using builtin fallback names", "csvPath", cfg.CSVPath, "err", err)
-		} else {
-			names = n
-		}
+	tables, err := design.LoadTables(cfg.CSVPath)
+	if err != nil {
+		slog.Error("load design tables failed", "csvPath", cfg.CSVPath, "err", err)
+		os.Exit(1)
 	}
 
-	svc := game.NewService(cfg, db, names)
+	svc := game.NewService(cfg, db, tables)
 
 	reg := handler.NewRegistry()
 	handler.RegisterPlayer(reg, svc)
+	handler.RegisterModules(reg, svc)
 
 	idle := time.Duration(cfg.NettyIdleSec) * time.Second
 	srv := gateway.New(fmt.Sprintf(":%d", cfg.Port), idle, reg, func(sess *session.Session, logoutType int32) {

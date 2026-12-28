@@ -26,6 +26,9 @@ func RegisterPlayer(r *Registry, svc *game.Service) {
 	r.Register(&pb.ChangeNameRequest{}, true, func(ctx *Context) (proto.Message, error) {
 		return handleChangeName(ctx, svc)
 	})
+	r.Register(&pb.PlayerMoreInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return handleMoreInfo(ctx, svc)
+	})
 }
 
 func handleLogin(ctx *Context, svc *game.Service) (proto.Message, error) {
@@ -59,7 +62,9 @@ func handleLogin(ctx *Context, svc *game.Service) (proto.Message, error) {
 	p := res.Player
 	ctx.RT.BindPlayer(ctx.Sess, p.ID, p.OpenID)
 
-	// Java: 推送玩家数据（各模块 BASE 信息）后推 PlayerPushEndMessage；模块尚未迁入，先推结束包。
+	// Java PlayerHandler.login(PlayerLoginMessage): push BASE info of every
+	// module, then PlayerPushEndMessage.
+	ctx.AfterResponse(svc.PushMessages(context.Background(), game.PriorityBase, p.ID)...)
 	ctx.AfterResponse(&pb.PlayerPushEndMessage{})
 	return buildLoginResponse(svc, p, res.IsCreate, res.OpenDay), nil
 }
@@ -75,8 +80,18 @@ func handleEasyLogin(ctx *Context, svc *game.Service) (proto.Message, error) {
 	}
 	p := res.Player
 	ctx.RT.BindPlayer(ctx.Sess, p.ID, p.OpenID)
+	ctx.AfterResponse(svc.PushMessages(context.Background(), game.PriorityBase, p.ID)...)
 	ctx.AfterResponse(&pb.PlayerPushEndMessage{})
 	return buildLoginResponse(svc, p, false, res.OpenDay), nil
+}
+
+// handleMoreInfo ports PlayerHandler.moreInfo: push DETAIL info of every
+// module, then PlayerMoreInfoEndMessage.
+func handleMoreInfo(ctx *Context, svc *game.Service) (proto.Message, error) {
+	pid := ctx.Sess.PlayerID()
+	ctx.AfterResponse(svc.PushMessages(context.Background(), game.PriorityDetail, pid)...)
+	ctx.AfterResponse(&pb.PlayerMoreInfoEndMessage{})
+	return &pb.PlayerMoreInfoResponse{}, nil
 }
 
 func buildLoginResponse(svc *game.Service, p *store.Player, isCreate bool, openDay int32) *pb.LoginResponse {

@@ -1,11 +1,15 @@
 // Command testclient is a small protocol smoke-test client for the Go game
-// server: login -> push end -> heartbeat -> optional rename -> logout.
+// server: login (reading all BASE pushes until PlayerPushEndMessage) ->
+// heartbeat -> optional save formation / finish guide / more info -> optional
+// rename -> logout.
 package main
 
 import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -21,6 +25,9 @@ func main() {
 	openID := flag.String("open", "go_test_001", "openId")
 	serverID := flag.Int("server", 4, "server id")
 	rename := flag.String("rename", "", "new nick name (optional, sends ChangeNameRequest)")
+	saveFormation := flag.String("saveformation", "", `formation to save "type:mainHero:identity@pos,..." (optional)`)
+	guide := flag.String("guide", "", `guide step to finish "group:step" (optional)`)
+	moreInfo := flag.Bool("moreinfo", false, "send PlayerMoreInfoRequest after login")
 	flag.Parse()
 
 	c, _, err := websocket.DefaultDialer.Dial(*url, nil)
@@ -32,6 +39,7 @@ func main() {
 
 	var loginStatus pb.LoginStatus
 	msgID := int32(0)
+	var lastProto int32
 	send := func(m proto.Message) {
 		pid, ok := pbmap.ProtoID(m)
 		if !ok {
@@ -59,6 +67,7 @@ func main() {
 			fmt.Println("decode failed:", err)
 			return false
 		}
+		lastProto = w.ProtoId
 		fmt.Printf("<- proto_id=%d id=%d len=%d\n", w.ProtoId, w.Id, len(w.Data))
 		switch w.ProtoId {
 		case 200001:
@@ -75,6 +84,8 @@ func main() {
 			}
 		case 200008:
 			fmt.Println("   PlayerPushEndMessage")
+		case 200011:
+			fmt.Println("   PlayerMoreInfoEndMessage")
 		case 200006:
 			r := &pb.ChangeNameResponse{}
 			if proto.Unmarshal(w.Data, r) == nil {
@@ -90,8 +101,88 @@ func main() {
 			if proto.Unmarshal(w.Data, r) == nil {
 				fmt.Printf("   TipsMessage: code=%d params=%v dev=%q\n", r.Code, r.Params, r.DevTips)
 			}
+		case 1000001:
+			r := &pb.FormationInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				for _, f := range r.GetFormations() {
+					pos := make([]string, 0, len(f.GetPosList()))
+					for _, p := range f.GetPosList() {
+						pos = append(pos, fmt.Sprintf("%d@%d", p.GetIdentity(), p.GetPos()))
+					}
+					fmt.Printf("   FormationInfoResponse: type=%d main=%d fighting=%d manual=%v pos=[%s]\n",
+						f.GetType(), f.GetMainHeroIdentity(), f.GetFighting(), f.GetManualChange(), strings.Join(pos, ","))
+				}
+			}
+		case 1000003:
+			r := &pb.FormationSaveResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				f := r.GetFormation()
+				fmt.Printf("   FormationSaveResponse: type=%d main=%d fighting=%d manual=%v pos=%d\n",
+					f.GetType(), f.GetMainHeroIdentity(), f.GetFighting(), f.GetManualChange(), len(f.GetPosList()))
+			}
+		case 1500001:
+			r := &pb.HomeInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   HomeInfoResponse: storeLv=%d producers=%d buildings=%d\n",
+					r.GetStoreLv(), len(r.GetProducers()), len(r.GetBuildings()))
+				for _, p := range r.GetProducers() {
+					fmt.Printf("     producer: id=%d level=%d startTime=%d produce=%d\n", p.GetId(), p.GetLevel(), p.GetStartTime(), p.GetProduce())
+				}
+				for _, b := range r.GetBuildings() {
+					fmt.Printf("     building: id=%d active=%v openingId=%d pay=%d\n", b.GetId(), b.GetActive(), b.GetOpening().GetId(), len(b.GetOpening().GetPay()))
+				}
+			}
+		case 400001:
+			r := &pb.MainlineInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineInfoResponse: nextBoxTime=%d campAdvNum=%d hangBossId=%d task={id=%d progress=%d status=%d}\n",
+					r.GetNextBoxTime(), r.GetCampAdvNum(), r.GetHangBossId(),
+					r.GetTask().GetId(), r.GetTask().GetProgress(), r.GetTask().GetStatus())
+				for _, s := range r.GetScenes() {
+					fmt.Printf("     scene: id=%d maxStage=%d currStage=%d firstStages=%v fogs=%v teleports=%v npcs=%v dungeons=%v portal=(%d,%d) openNext=%v openingTeleports=%d openingFogs=%d openingNpcs=%d\n",
+						s.GetSceneId(), s.GetMaxStage(), s.GetCurrStage(), s.GetFirstStages(), s.GetFogs(), s.GetTeleports(), s.GetNpcs(),
+						s.GetDungeons(), s.GetPortalX(), s.GetPortalY(), s.GetOpenNext(),
+						len(s.GetOpeningTeleports()), len(s.GetOpeningFogs()), len(s.GetOpeningNpcs()))
+				}
+			}
+		case 1100001:
+			r := &pb.OpenFunctionInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   OpenFunctionInfoResponse: ids=%v new=%v guides=%d\n",
+					r.GetOpenFunctionIds(), r.GetNewOpenFunctionIds(), len(r.GetGuides()))
+				for _, g := range r.GetGuides() {
+					fmt.Printf("     guide: group=%d step=%d\n", g.GetGroup(), g.GetStep())
+				}
+			}
+		case 1100003:
+			r := &pb.FinishGuideResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   FinishGuideResponse: group=%d step=%d\n", r.GetGuide().GetGroup(), r.GetGuide().GetStep())
+			}
+		case 700001:
+			r := &pb.HeroListResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   HeroListResponse: heroes=%d unactive=%d\n", len(r.GetHeroes()), len(r.GetUnactiveHeroes()))
+				for _, h := range r.GetHeroes() {
+					fmt.Printf("     hero: identity=%d level=%d fighting=%d fragment=%d awaken=%d\n",
+						h.GetIdentity(), h.GetLevel(), h.GetFighting(), h.GetFragment(), h.GetAwakenLevel())
+				}
+			}
+		case 200010:
+			fmt.Println("   PlayerMoreInfoResponse")
 		}
 		return true
+	}
+	// readUntil reads frames until stopProto arrives (or the read fails).
+	readUntil := func(stopProto int32) bool {
+		for {
+			if !readOne() {
+				return false
+			}
+			if lastProto == stopProto {
+				return true
+			}
+		}
 	}
 
 	send(&pb.LoginRequest{
@@ -108,12 +199,52 @@ func main() {
 		fmt.Printf("login status = %v, stop\n", loginStatus)
 		return
 	}
-	if !readOne() { // PlayerPushEndMessage
+	if !readUntil(200008) { // BASE pushes + PlayerPushEndMessage
 		os.Exit(1)
 	}
 	send(&pb.HeartBeatRequest{})
 	if !readOne() { // HeartBeatResponse
 		os.Exit(1)
+	}
+	if *saveFormation != "" {
+		parts := strings.SplitN(*saveFormation, ":", 3)
+		if len(parts) != 3 {
+			fmt.Println("bad -saveformation, want type:mainHero:identity@pos,...")
+			os.Exit(1)
+		}
+		typ, _ := strconv.Atoi(parts[0])
+		mainHero, _ := strconv.Atoi(parts[1])
+		req := &pb.FormationSaveRequest{Type: int32(typ), MainHero: int32(mainHero)}
+		for _, s := range strings.Split(parts[2], ",") {
+			kv := strings.SplitN(s, "@", 2)
+			if len(kv) != 2 {
+				continue
+			}
+			id, _ := strconv.Atoi(kv[0])
+			pos, _ := strconv.Atoi(kv[1])
+			req.PosList = append(req.PosList, &pb.PbFormationPos{Identity: int32(id), Pos: int32(pos)})
+		}
+		send(req)
+		if !readOne() {
+			os.Exit(1)
+		}
+	}
+	if *guide != "" {
+		parts := strings.SplitN(*guide, ":", 2)
+		if len(parts) == 2 {
+			g, _ := strconv.Atoi(parts[0])
+			s, _ := strconv.Atoi(parts[1])
+			send(&pb.FinishGuideRequest{Group: int32(g), Step: int32(s)})
+			if !readOne() {
+				os.Exit(1)
+			}
+		}
+	}
+	if *moreInfo {
+		send(&pb.PlayerMoreInfoRequest{})
+		if !readUntil(200011) { // PlayerMoreInfoResponse + DETAIL pushes + end
+			os.Exit(1)
+		}
 	}
 	if *rename != "" {
 		send(&pb.ChangeNameRequest{NewName: *rename})

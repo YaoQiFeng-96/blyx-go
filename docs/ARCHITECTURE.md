@@ -18,6 +18,24 @@ message MessageWrapper {
 - 请求/响应通常共用同一个 `proto_id`（如 `LoginRequest` 与 `LoginResponse` 都是 200001）。Go 侧 handler 按**请求消息类型**注册（`reg.Register(&pb.LoginRequest{}, ...)`），响应使用请求的 `proto_id` 和 `id` 回写。
 - 错误：handler 返回 `*bizerr.Error`（或任意 error）时，网关推送 `TipsMessage{proto_id=100001, id=请求 id, code, params, dev_tips}`，对应 Java `TipsHelper.onException`。
 
+### 设计表（CSV）加载
+
+`deploy/config/server-csv/<前缀>_<Name>.csv` 的布局：row0 `#name/#unique id/#index...`、row1 列名（首列 `id`）、row2 类型、row3 `*`/`S`、row4 中文说明、row5 起为数据。Go 侧 `internal/design.LoadTable` 按列名取值（不依赖列序），`Tables` 在启动时加载：
+
+| 表 | 用途 |
+|---|---|
+| `3常量表_BattleConst` | 常量：`hero_on_create`、`mainline_box_time`、`troop_init_num`、`hero_init_attr`… |
+| `G功能开启表_FunctionOpen` | 功能开启条件（`openCondition` keyv[]：1 等级 / 2 主线开启(废弃) / 3 训练营 / 4 开服天数 / 5 副本 / 6 主线任务） |
+| `J家园产出池等级表_HomeProducePool` | 产出池 `maxStore/produceGap/produce` |
+| `J家园仓库容量表_HomeStoreHouse` | 仓库容量（肉/木/矿） |
+| `X引导配置表_Guide` | 引导步骤校验（group + subId） |
+| `Z主线场景任务表_MainlineTask` | 主线任务（首个 `preTask=0` 为当前任务，其余进 `parallelTasks`） |
+| `Z主线场景表_MainlineScene` | 主线场景（首行 id 为首个主线场景） |
+| `Y英雄类型表_HeroType` | 英雄类型列表 |
+| `M名字随机_NameRandom` | 随机昵称（失败回退内置字库） |
+
+复合单元格用 `#` 分隔字段、`|` 分隔对象（对应 Java `X1SeparatorDesignParser`：`reward`/`cost`/`keyv`/`attr` 为 `item#num|item#num`，`int[]` 为 `1#1#1`）。
+
 ### 帧读写流程
 
 ```
@@ -91,16 +109,19 @@ client ──binary frame──▶ gorilla/websocket
 - 插入/更新时维护 `insert_time`/`update_time`（Java ORM 的隐式行为）。
 - 并发：同一玩家的写操作用 `game.Service.lockPlayer(playerID)` 串行；创号用 `createMu` + 唯一索引 `openid_serverid` 冲突重试。
 
-## 5. 后续模块接入方式（示例）
+## 5. 模块接入方式（M3-A 起）
 
-1. 在 `internal/game/<module>` 写 service（读 `internal/design` 配置 + `internal/store` DAO）。
-2. 在 `internal/handler/<module>.go` 写 `RegisterXxx(r *Registry, svc *Service)`：`r.Register(&pb.XxxRequest{}, needLogin, fn)`；返回响应消息，需要登录后紧跟的推送用 `ctx.AfterResponse(...)`。
-3. 登录推送：在 `handleLogin` 返回前按 Java `AbstractModuleHandler.InfoPriority.BASE / DETAIL` 顺序 `ctx.AfterResponse(...)`（最终以 `PlayerPushEndMessage` 收尾）。
-4. 定时/事件：后续提供 `internal/schedule`、`internal/eventbus`。
+1. 在 `internal/game/<module>.go` 写 service（读 `internal/design` 配置 + `internal/store` DAO）。
+2. 在 `internal/handler/module.go` 的 `RegisterModules` 写 handler：`r.Register(&pb.XxxRequest{}, needLogin, fn)`；返回响应消息，需要紧跟响应后的推送用 `ctx.AfterResponse(...)`。
+3. 登录推送：在 `NewService` → `registerModulePushes()` 中 `RegisterPush(PriorityBase|PriorityDetail, order, name, fn)`，fn 返回该模块的消息；`handleLogin` 在响应后依次推 BASE 消息 + `PlayerPushEndMessage`，`PlayerMoreInfoRequest(200010)` 推 DETAIL 消息 + `PlayerMoreInfoEndMessage(200011)`。单个模块出错只记日志跳过（对齐 Java 每 handler try/catch）。
+4. 模块行数据（`formation`/`home`/`open_function`/`mainline_player`/`mainline_scene`）按 Java `createWhenNull` 语义懒建行；JSON 列（`positions`、`producers`、`building_opening`、`function_ids`、`guides`、`task`、`parallel_tasks`、opening 等）字段名与 Java 实体一致，未修改的列原样写回。
+5. 创号事件：`createPlayer` 成功后调用 `onPlayerCreate`（Java `PlayerCreateEvent`：主线首场景 + `mainline_player.curr_scene=1000`；英雄赠送/首编队在 bag/hero 模块迁入后补上）。
+6. 定时/事件：后续提供 `internal/schedule`、`internal/eventbus`。
 
-## 6. 已知差异 / TODO（M1 阶段）
+## 6. 已知差异 / TODO
 
 - 同一账号的并发消息目前按“会话”串行，尚未按 `playerID` 归并 actor（Java 为每玩家一个 actor）；同号两个连接同时操作时靠 `lockPlayer` 兜底。
-- 尚未实现：渠道登录校验、维护白名单、创号/登录事件触发（新手礼包、首充、主线初始化等）、关联表建行（`player_detail`、`bag` 等）、登录后各模块数据推送。
+- 尚未实现：渠道登录校验、维护白名单、`bag`（ThingService）、`hero`（BASE 推送、创号送英雄 `hero_on_create`、未激活英雄默认数据）、`player_detail`、`equip`、`LanguageTips`、各类玩法 handler（home 激活/升级/领取、mainline 交互均需 `ThingService`）。
+- `OpenFunction` 的副本条件（type 5）待副本模块迁入；`onFunctionOpen` 回调未接。
 - 改名：敏感词、非首次消耗未接入。
 - `gaming-agent` 热更能力不复刻。

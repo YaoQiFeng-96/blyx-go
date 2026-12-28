@@ -38,7 +38,7 @@
 - `internal/pbmap`：从 protobuf descriptor 读取嵌套 `Proto.ID`，免代码生成注册表
 - `internal/protocol`：`MessageWrapper` 编解码
 
-### M1 登录链路 ✅（当前提交）
+### M1 登录链路 ✅
 - `internal/gateway`：WebSocket 服务（可配置读空闲超时）、每会话 inbox + worker 串行处理、在线会话表、异地登录踢人、断开/登出统一收尾
 - `internal/session`：连接封装 + 身份（playerID/openID/loggedIn/device/channelData）
 - `internal/handler`：handler 注册表（按请求消息类型注册，自动取 proto_id）、`NeedLogin` 校验、`AfterResponse` 顺序推送
@@ -59,24 +59,30 @@
 - `PlayerOneToOneService` 的关联表建行（`player_detail`、`bag` 等）
 - 玩家 actor 按 playerID 维度归并（目前是“每会话一个 worker”，同号并发登录瞬间由 `lockPlayer` 兜底；后续模块共享玩家内存态时再引入按 playerID 的 actor/mailbox）
 
-### M2 后台 HTTP 兼容层（下一步）
-- 目标：不启动 Java backstage 的情况下，客户端能完成“服务器列表 → 公告 → 登录界面”。
-- 对照 `x1-backstage` 中客户端实际调用的接口（`apiUrl` 目前指向同源 `/api`），用 `net/http`/gin 实现，直接读 `x1_backstage` 库：
-  - 公告 `bulletin`
-  - 服务器列表 `game_server` / `game_channel_server` / `game_region` / `game_channel`（`external_ip`、`tcp_port`）
-  - 客户端版本检查 `client_version`
-  - 后台下发参数/开关（如有）
-- 接口路径与返回 JSON 结构逐一对齐 Java 实现（RuoYi `AjaxResult`/自定义 `ResponseResult`）。
+### M2 后台 HTTP 兼容层 ✅
+- `internal/backstage`：Go 版后台 HTTP 层（默认 9002），对齐 `x1-backstage` 客户端接口（`/api/versionInfo`、`/api/serversList`、`/api/serverInRegion`、`/api/clientLog`、`/api/loginDot`、`/api/playerReport`），直接读写 `x1_backstage` 库
+- 返回结构对齐 `ResponseResultAdvice`：`{code:0,message:"SUCCESS",data}`；业务错误 `{code:<TipsCode>,message:<desc + params>,data:""}`
+- 游戏服通过 `backstage.url` 异步上报玩家快照（`playerReport`），支持不启 Java backstage 跑通“版本检查 → 服务器列表 → 公告 → 登录界面”
+- `cmd/backstage` 独立进程；`configs/backstage.properties` + `configs/backstage.db`
 
-### M3 设计表加载框架 + 玩家基础模块
-- `internal/design`：CSV 解析通用框架（表头 5 行元信息 + 类型行 + 索引注解），逐表生成/手写 Cache；优先迁 login 链路依赖的表（`BattleConst`、`LanguageTips`、`FunctionOpen`、`Mainline` 等）
-- `internal/design`：`LanguageTips`（Tips 文案多语言，替换目前硬编码的 TipsCode 文案）
-- 模块（按客户端进入主界面顺序）：
-  - `bag`（ThingService：道具增删查、货币 Storer）
-  - `player` 的 `player_detail`、`PlayerSpace`
-  - `hero` / `formation` / `equip`
-  - `function`（功能开启）、`mainline`（主线）
-  - 每个模块：model（表）+ service + handler + 登录推送（对应 `AbstractModuleHandler.InfoPriority.BASE/DETAIL`）
+### M3 设计表加载框架 + 玩家基础模块（进行中）
+
+#### M3-A 设计表框架 + BASE 登录推送 ✅
+- `internal/design`：通用 CSV 表解析（5 行表头元信息 + 类型行；`#` 字段分隔、`|` 对象分隔，对应 `X1SeparatorDesignParser`），`Tables` 启动加载：
+  `BattleConst`、`FunctionOpen`、`HomeProducePool`、`HomeStoreHouse`、`Guide`、`MainlineTask`、`MainlineScene`、`HeroType`、`NameRandom`
+- `internal/store/module.go`：`formation` / `home` / `open_function` / `mainline_player` / `mainline_scene` / `hero`（读）/ `training_camp`（读）表访问（JSON 列原样存取，字段名对齐 Java 实体）
+- 登录推送注册表（`internal/game/push.go`，对应 `AbstractModuleHandler.InfoPriority.BASE/DETAIL`）：
+  - `Formation`：`FormationInfoResponse(1000001)`，缺失的 BattleType(1..11) 按战力自动布阵并建行；`FormationSaveRequest(1000003)` 保存阵容（校验/战力/历史最高）
+  - `Home`：`HomeInfoResponse(1500001)`，按 `HomeProducePool` 结算产出池并持久化
+  - `Mainline`：`MainlineInfoResponse(400001)`，`mainline_player` 懒建行（首个任务 + 并行任务）、`checkFixTask`、`next_box_time = now + mainline_box_time`；创号时创建首个主线场景并设 `curr_scene`
+  - `OpenFunction`：`OpenFunctionInfoResponse(1100001)`，按 `FunctionOpen` 条件（等级/开服天数/主线任务/训练营/主线开启）结算并持久化，`new_open_function_ids`；`FinishGuideRequest(1100003)`
+  - `PlayerMoreInfoRequest(200010)`：推 DETAIL 模块 + `PlayerMoreInfoEndMessage(200011)`
+- 创号初始化：`onPlayerCreate`（主线首个场景 + `mainline_player`）
+
+#### M3-B 道具/背包 + 英雄（下一步）
+- `bag`（`ThingService`：道具增删查、货币 Storer、`bag` 表）
+- `hero`：`HeroListResponse(700001)`（含未激活英雄默认数据 `HeroService.start()` 预计算）、`hero_on_create` 创号送英雄、升级/觉醒、属性战力计算（`HeroFightingService` + 各 `AbstractHeroFightingSystem`）
+- `player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）、`equip`、`trainingCamp`、`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
 - 验收：Go 服 + 现有客户端能完成创号 → 进主界面 → 基础日常操作。
 
 ### M4 玩法模块逐个迁移

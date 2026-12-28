@@ -15,6 +15,13 @@ const (
 	OpenIDForbid           int32 = 200012
 	PlayerNameHasSensitive int32 = 200014
 	RepeatedNick           int32 = 200015
+
+	BattleTypeWrong     int32 = 300001
+	BattleHeroEmpty     int32 = 300008
+	BattleHeroCantRepeat int32 = 300013
+	BattlePosCantRepeat int32 = 300014
+
+	HeroNotExist int32 = 700003
 )
 
 var texts = map[int32]string{
@@ -27,6 +34,11 @@ var texts = map[int32]string{
 	OpenIDForbid:           "玩家账号被封禁",
 	PlayerNameHasSensitive: "将修改的名字中含有敏感词",
 	RepeatedNick:           "该昵称已被占用",
+	BattleTypeWrong:        "战斗类型参数错误",
+	BattleHeroEmpty:        "出战英雄不能为空",
+	BattleHeroCantRepeat:   "出战英雄不能重复",
+	BattlePosCantRepeat:    "出战站位不能重复",
+	HeroNotExist:           "没有该英雄%s",
 }
 
 // Error is a business error with a tips code and params.
