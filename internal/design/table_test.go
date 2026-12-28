@@ -544,6 +544,35 @@ func TestLoadTables(t *testing.T) {
 			"\"2\",\"1\",\"4002\"\n"+
 			"\"3\",\"2\",\"4003\"\n")
 
+	writeCSV(t, dir, "Y英雄抽取表_HeroPrizedraw.csv",
+		"\"#name HeroPrizedraw\",\"#unique quality\",\"\",\"\",\"\",\"\"\n"+
+			"\"quality\",\"weight\",\"fragment\",\"points\",\"gottaNum\",\"upStageNum\"\n"+
+			"\"int\",\"int\",\"int[]\",\"long\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"品质\",\"抽取权重\",\"碎片\",\"积分\",\"抽奖多少次后必定中\",\"提升阶段变化数量\"\n"+
+			"\"1\",\"320\",\"3#7\",\"5\",\"300\",\"0\"\n"+
+			"\"3\",\"80\",\"26#33\",\"5\",\"100\",\"10\"\n"+
+			"\"4\",\"40\",\"41#48\",\"5\",\"10\",\"15\"\n")
+
+	writeCSV(t, dir, "C抽奖概率表_DrawRate.csv",
+		"\"#name DrawRate\",\"#unique id\",\"#collector drawType\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"drawType\",\"group\",\"drawId\",\"num\",\"weight\",\"drawMayme\",\"drawMust\",\"openDay\",\"marqueeId\",\"needShow\",\"precondition\",\"drawNumMin\",\"drawNumMax\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"S\",\"S\",\"S\",\"S\",\"*\",\"*\",\"S\",\"S\",\"S\"\n"+
+			"\"序号\",\"抽奖类型\",\"奖励组\",\"奖项ID\",\"数量上限\",\"抽取权重\",\"抽取下限\",\"抽取上限\",\"要求开服天数\",\"广播ID\",\"抽中是否特殊展示\",\"纳入条件\",\"每日抽取次数下限\",\"每日抽取次数上限\"\n"+
+			"\"1001\",\"1\",\"1\",\"1040001\",\"0\",\"20\",\"30\",\"80\",\"0\",\"1\",\"0\",\"0\",\"0\",\"10\"\n"+
+			"\"1002\",\"1\",\"2\",\"1020001\",\"0\",\"160\",\"0\",\"0\",\"0\",\"2\",\"0\",\"0\",\"0\",\"10\"\n"+
+			"\"2001\",\"2\",\"1\",\"1040001\",\"0\",\"20\",\"0\",\"0\",\"0\",\"0\",\"0\",\"0\",\"0\",\"10\"\n")
+
+	writeCSV(t, dir, "Y英雄特殊招募表_HeroRecruitSpecial.csv",
+		"\"#name HeroRecruitSpecial\",\"#unique id\"\n"+
+			"\"id\",\"heroPool\"\n"+
+			"\"int\",\"keyv[]\"\n"+
+			"\"*\",\"*\"\n"+
+			"\"手动刷新次数\",\"英雄池\"\n"+
+			"\"0\",\"1040001#0|1020001#10000\"\n"+
+			"\"2\",\"1020001#0|1040001#10000\"\n")
+
 	tb, err := LoadTables(dir)
 	if err != nil {
 		t.Fatalf("LoadTables: %v", err)
@@ -1170,6 +1199,40 @@ func TestLoadTables(t *testing.T) {
 	}
 	if rows := tb.DayRecharge.FindInRoundCollector(3); rows != nil || len(tb.DayRecharge.All()) != 3 {
 		t.Fatalf("day recharge round 3 = %+v rows=%d", rows, len(tb.DayRecharge.All()))
+	}
+	hp3, ok := tb.HeroPrizedraw.GetInQualityIndex(3)
+	if !ok || hp3.Weight != 80 || len(hp3.Fragment) != 2 || hp3.Fragment[0] != 26 || hp3.Fragment[1] != 33 ||
+		hp3.Points != 5 || hp3.GottaNum != 100 || hp3.UpStageNum != 10 {
+		t.Fatalf("hero prizedraw 3 = %+v ok=%v", hp3, ok)
+	}
+	if hp := tb.HeroPrizedraw.FindInQualityIndex(4); hp == nil || hp.Weight != 40 || hp.UpStageNum != 15 {
+		t.Fatalf("hero prizedraw 4 = %+v", hp)
+	}
+	if _, ok := tb.HeroPrizedraw.GetInQualityIndex(2); ok || len(tb.HeroPrizedraw.All()) != 3 {
+		t.Fatalf("hero prizedraw rows = %d", len(tb.HeroPrizedraw.All()))
+	}
+	rows1, ok := tb.DrawRate.GetInDrawTypeCollector(1)
+	if !ok || len(rows1) != 2 || rows1[0].ID != 1001 || rows1[0].Group != 1 || rows1[0].DrawID != 1040001 ||
+		rows1[0].Weight != 20 || rows1[0].DrawMayme != 30 || rows1[0].DrawMust != 80 || rows1[0].MarqueeID != 1 ||
+		rows1[0].DrawNumMax != 10 || rows1[1].ID != 1002 || rows1[1].DrawID != 1020001 {
+		t.Fatalf("draw rate type 1 = %+v ok=%v", rows1, ok)
+	}
+	if rows2 := tb.DrawRate.FindInDrawTypeCollector(2); len(rows2) != 1 || rows2[0].ID != 2001 {
+		t.Fatalf("draw rate type 2 = %+v", rows2)
+	}
+	if rows := tb.DrawRate.FindInDrawTypeCollector(9); rows != nil || len(tb.DrawRate.All()) != 3 {
+		t.Fatalf("draw rate type 9 = %+v rows=%d", rows, len(tb.DrawRate.All()))
+	}
+	hrs0, ok := tb.HeroRecruitSpecial.GetInIDIndex(0)
+	if !ok || len(hrs0.HeroPool) != 2 || hrs0.HeroPool[0].Key != 1040001 || hrs0.HeroPool[0].Value != 0 ||
+		hrs0.HeroPool[1].Key != 1020001 || hrs0.HeroPool[1].Value != 10000 {
+		t.Fatalf("hero recruit special 0 = %+v ok=%v", hrs0, ok)
+	}
+	if hrs := tb.HeroRecruitSpecial.FindInIDIndex(2); hrs == nil || len(hrs.HeroPool) != 2 || hrs.HeroPool[1].Value != 10000 {
+		t.Fatalf("hero recruit special 2 = %+v", hrs)
+	}
+	if _, ok := tb.HeroRecruitSpecial.GetInIDIndex(1); ok || len(tb.HeroRecruitSpecial.All()) != 2 {
+		t.Fatalf("hero recruit special rows = %d", len(tb.HeroRecruitSpecial.All()))
 	}
 }
 

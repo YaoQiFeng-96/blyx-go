@@ -196,6 +196,19 @@ const (
 	DayRechargeReceivedFreeReward int32 = 2900002
 	DayRechargeNeedFirstRecharge  int32 = 2900003
 	DayRechargeRoundWrong         int32 = 2900004
+
+	RecruitFail                 int32 = 1600001
+	RecruitPoolIsEmpty          int32 = 1600002
+	RecruitRefreshWrong         int32 = 1600003
+	RecruitPointLack            int32 = 1600004
+	RecruitRefreshTypeWrong     int32 = 1600005
+	RecruitActivated            int32 = 1600006
+	RecruitNotOpening           int32 = 1600007
+	RecruitNotActivate          int32 = 1600008
+	RecruitInitialMultipleWrong int32 = 1600009
+	RecruitOpenMultiple         int32 = 1600010
+	RecruitSeeAdEmpty           int32 = 1600011
+	RecruitNoNeed               int32 = 1600012
 )
 
 var texts = map[int32]string{
@@ -366,6 +379,18 @@ var texts = map[int32]string{
 	DayRechargeReceivedFreeReward:    "免费好礼已经领取",
 	DayRechargeNeedFirstRecharge:     "首充后解锁",
 	DayRechargeRoundWrong:            "还没有达到购买该轮商品的条件",
+	RecruitFail:                      "招募随机英雄失败",
+	RecruitPoolIsEmpty:               "招募抽取池为空",
+	RecruitRefreshWrong:              "刷新条件不正确",
+	RecruitPointLack:                 "招募积分不足",
+	RecruitRefreshTypeWrong:          "刷新类型有误",
+	RecruitActivated:                 "酒馆已经激活",
+	RecruitNotOpening:                "功能未开启",
+	RecruitNotActivate:               "酒馆未激活",
+	RecruitInitialMultipleWrong:      "初始倍率不正确",
+	RecruitOpenMultiple:              "累计召唤10次后开放多倍召唤功能",
+	RecruitSeeAdEmpty:                "广告刷新次数已经用完",
+	RecruitNoNeed:                    "不需要进行这种类型的招募刷新",
 }
 
 // Error is a business error with a tips code and params.

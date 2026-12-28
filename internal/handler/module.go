@@ -449,4 +449,21 @@ func RegisterModules(r *Registry, svc *game.Service) {
 	r.Register(&pb.DayRechargeRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
 		return svc.DayRechargeReward(context.Background(), ctx.Sess.PlayerID())
 	})
+
+	// ---------- RecruitHandler (招募/酒馆) ----------
+
+	// info (1600001)
+	r.Register(&pb.RecruitInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.RecruitInfo(context.Background(), ctx.Sess.PlayerID())
+	})
+	// recruit (1600002)
+	r.Register(&pb.RecruitHeroRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.RecruitHeroRequest)
+		return svc.RecruitHero(context.Background(), ctx.Sess.PlayerID(), req.GetMultiple())
+	})
+	// refresh (1600003)
+	r.Register(&pb.RecruitRefreshRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.RecruitRefreshRequest)
+		return svc.RecruitRefresh(context.Background(), ctx.Sess.PlayerID(), req.GetCostType())
+	})
 }

@@ -61,6 +61,7 @@ func (s *Service) registerStorers() {
 		dayPointStorer{},
 		weekPointStorer{},
 		achievementPointStorer{},
+		recruitPointStorer{},
 		heroStorer{},
 		itemStorer{},
 		equipStorer{},
@@ -210,9 +211,22 @@ func (s *Service) ThingTryAdd(ctx context.Context, pid int64, items []design.Ite
 	return true, nil
 }
 
+// thingCauseCoster is implemented by storers that write audit logs needing the
+// GameCause/remark of the cost (Java NumberThingStorer.afterCost).
+type thingCauseCoster interface {
+	doCostCause(ctx context.Context, s *Service, pid int64, items []design.Item, cause int32, remark string) ([]thingDetail, error)
+}
+
 // ThingCost ports ThingService.cost: checks every group has enough first
 // (prepareCost), then deducts, pushing ThingChangeMessage (SLIENT).
 func (s *Service) ThingCost(ctx context.Context, pid int64, items []design.Item, notice int32) (*thingReceipt, error) {
+	return s.ThingCostCause(ctx, pid, items, notice, 0, "")
+}
+
+// ThingCostCause ports ThingService.cost(ownerId, costThings, cause, remark):
+// storers that implement thingCauseCoster receive the cause/remark so their
+// audit logs carry the game cause.
+func (s *Service) ThingCostCause(ctx context.Context, pid int64, items []design.Item, notice int32, cause int32, remark string) (*thingReceipt, error) {
 	if len(items) == 0 {
 		return &thingReceipt{}, nil
 	}
@@ -240,7 +254,13 @@ func (s *Service) ThingCost(ctx context.Context, pid int64, items []design.Item,
 	}
 	receipt := &thingReceipt{}
 	for _, g := range groups {
-		details, err := g.st.doCost(ctx, s, pid, g.items)
+		var details []thingDetail
+		var err error
+		if cc, ok := g.st.(thingCauseCoster); ok {
+			details, err = cc.doCostCause(ctx, s, pid, g.items, cause, remark)
+		} else {
+			details, err = g.st.doCost(ctx, s, pid, g.items)
+		}
 		if err != nil {
 			return nil, err
 		}

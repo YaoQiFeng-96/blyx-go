@@ -84,6 +84,21 @@ func (e RechargeEvent) PayMoney() int64 {
 	return e.Recharge.PayMoney
 }
 
+// RecruitNumEvent ports module.recruit.event.RecruitNumEvent (ITaskEvent:
+// RECRUIT_NUM + NUMBER_OF_DRAWS condition 1; listener: RecruitTimesLogger).
+type RecruitNumEvent struct {
+	PlayerID    int64
+	Multiple    int32
+	CostDiamond bool
+}
+
+// RecruitRefreshEvent ports module.recruit.event.RecruitRefreshEvent
+// (ITaskEvent: RECRUIT_REFRESH when countHand; listener: RecruitTimesLogger).
+type RecruitRefreshEvent struct {
+	PlayerID    int64
+	RefreshType int32
+}
+
 // registerRechargeEvents ports PlayerService.listen(RechargeEvent): when the
 // player was created on the same local calendar day (LocalDateTimeUtil.isSameDay,
 // plain date comparison, not the 05:00 game day), set create_pay=true.
@@ -118,6 +133,7 @@ func (s *Service) registerRechargeEvents() {
 func (s *Service) registerEvents() {
 	s.registerXianShiLiBaoEvents()
 	s.registerRechargeEvents()
+	s.registerRecruitEvents()
 
 	// ITaskEvent listeners of TaskSystem/PlayerTaskSystem.
 	eventbus.Subscribe(s.events, func(ctx context.Context, e PlayerUpLevelEvent) {
@@ -141,6 +157,17 @@ func (s *Service) registerEvents() {
 		s.emitTaskChanges(ctx, e.PlayerID, []taskChange{
 			taskChangeOf(TaskAccumulateRecharge, nil, e.PayMoney()),
 		})
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e RecruitNumEvent) {
+		s.emitTaskChanges(ctx, e.PlayerID, []taskChange{
+			taskChangeOfDefault(TaskRecruitNum),
+			taskChangeOf(TaskNumberOfDraws, []int32{1}, 1),
+		})
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e RecruitRefreshEvent) {
+		if isRefreshCountHand(e.RefreshType) {
+			s.emitTaskChanges(ctx, e.PlayerID, []taskChange{taskChangeOfDefault(TaskRecruitRefresh)})
+		}
 	})
 	// MainlineTaskRewardEvent has a listener in Java (XianShiLiBaoService) but
 	// is never posted by any Java caller, so it is intentionally not posted.

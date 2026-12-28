@@ -62,6 +62,9 @@ type Tables struct {
 	RechargeProduct     *RechargeProductTable
 	FirstRecharge       *FirstRechargeTable
 	DayRecharge         *DayRechargeTable
+	HeroPrizedraw       *HeroPrizedrawTable
+	DrawRate            *DrawRateTable
+	HeroRecruitSpecial  *HeroRecruitSpecialTable
 	PrivilegeBoost      *PrivilegeBoostTable
 	PrivilegeBoostType  *PrivilegeBoostTypeTable
 	TrainingGeneralCamp *TrainingGeneralCampTable
@@ -144,6 +147,9 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"RechargeProduct", func(t *Tables, raw *Table) { t.RechargeProduct = newRechargeProductTable(raw) }},
 		{"firstRecharge", func(t *Tables, raw *Table) { t.FirstRecharge = newFirstRechargeTable(raw) }},
 		{"DayRecharge", func(t *Tables, raw *Table) { t.DayRecharge = newDayRechargeTable(raw) }},
+		{"HeroPrizedraw", func(t *Tables, raw *Table) { t.HeroPrizedraw = newHeroPrizedrawTable(raw) }},
+		{"DrawRate", func(t *Tables, raw *Table) { t.DrawRate = newDrawRateTable(raw) }},
+		{"HeroRecruitSpecial", func(t *Tables, raw *Table) { t.HeroRecruitSpecial = newHeroRecruitSpecialTable(raw) }},
 		{"PrivilegeBoost", func(t *Tables, raw *Table) { t.PrivilegeBoost = newPrivilegeBoostTable(raw) }},
 		{"PrivilegeBoostType", func(t *Tables, raw *Table) { t.PrivilegeBoostType = newPrivilegeBoostTypeTable(raw) }},
 		{"TrainingGeneralCamp", func(t *Tables, raw *Table) { t.TrainingGeneralCamp = newTrainingGeneralCampTable(raw) }},

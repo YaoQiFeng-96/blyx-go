@@ -132,6 +132,14 @@ func main() {
 				strings.Join(m.GetTitle(), "|"), strings.Join(m.GetContent(), "|"), strings.Join(attach, ","), m.GetSendTime())
 		}
 	}
+	printRecruitSlots := func(list []*pb.PbRecruitSlot) string {
+		parts := make([]string, 0, len(list))
+		for _, sl := range list {
+			parts = append(parts, fmt.Sprintf("{identity=%d fragment=%d score=%d take=%d multipleScore=%v}",
+				sl.GetIdentity(), sl.GetFragment(), sl.GetScore(), sl.GetTake(), sl.GetMultipleScore()))
+		}
+		return strings.Join(parts, ",")
+	}
 	send := func(m proto.Message) {
 		pid, ok := pbmap.ProtoID(m)
 		if !ok {
@@ -973,6 +981,27 @@ func main() {
 				fmt.Printf("   DayRechargeBuyMessage: buy_all=%v day_recharge=[%s] buy_round=%d\n",
 					r.GetBuyAll(), strings.Join(ids, ","), r.GetBuyRound())
 			}
+		case 1600001:
+			r := &pb.RecruitInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   RecruitInfoResponse: stage=%d stageNum=%d refreshTime=%d discountNum=%d adFreeNum=%d multiple=%d activateFlag=%v totalNum=%d recruitPoint=%d slots=[%s]\n",
+					r.GetStage(), r.GetStageNum(), r.GetRefreshTime(), r.GetDiscountNum(), r.GetAdFreeNum(),
+					r.GetMultiple(), r.GetActivateFlag(), r.GetTotalNum(), r.GetRecruitPoint(), printRecruitSlots(r.GetSlots()))
+			}
+		case 1600002:
+			r := &pb.RecruitHeroResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   RecruitHeroResponse: multiple=%d discountNum=%d stage=%d stageNum=%d totalNum=%d recruitPoint=%d slot=[%s]\n",
+					r.GetMultiple(), r.GetDiscountNum(), r.GetStage(), r.GetStageNum(), r.GetTotalNum(),
+					r.GetRecruitPoint(), printRecruitSlots(r.GetSlot()))
+			}
+		case 1600003:
+			r := &pb.RecruitRefreshResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   RecruitRefreshResponse: refreshTime=%d multiple=%d adFreeNum=%d stage=%d stageNum=%d slots=[%s]\n",
+					r.GetRefreshTime(), r.GetMultiple(), r.GetAdFreeNum(), r.GetStage(), r.GetStageNum(),
+					printRecruitSlots(r.GetSlots()))
+			}
 		}
 		return true
 	}
@@ -1360,6 +1389,15 @@ func main() {
 			case "dayreward":
 				req = &pb.DayRechargeRewardRequest{}
 				stop = 2900002
+			case "recruitinfo":
+				req = &pb.RecruitInfoRequest{}
+				stop = 1600001
+			case "recruithero": // recruithero:<multiple>
+				req = &pb.RecruitHeroRequest{Multiple: int32(atoi(1))}
+				stop = 1600002
+			case "recruitrefresh": // recruitrefresh:<costType>
+				req = &pb.RecruitRefreshRequest{CostType: int32(atoi(1))}
+				stop = 1600003
 			case "recv": // recv:<ms>: print pushes arriving during the window
 				end := time.Now().Add(time.Duration(atoi(1)) * time.Millisecond)
 				for {

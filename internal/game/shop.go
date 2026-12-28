@@ -471,7 +471,7 @@ func (s *Service) ExchangeShopExchange(ctx context.Context, pid int64, shopID, p
 		}
 		if cfg.Cost.Num > 0 {
 			costs := []design.Item{{Item: cfg.Cost.Item, Num: cfg.Cost.Num * int64(num)}}
-			if _, err := s.ThingCost(ctx, pid, costs, NoticeSilent); err != nil {
+			if _, err := s.ThingCostCause(ctx, pid, costs, NoticeSilent, GameCauseExchangeProduct, ""); err != nil {
 				return nil, err
 			}
 		}
