@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/YaoQiFeng-96/blyx-go/internal/backstage"
+	"github.com/YaoQiFeng-96/blyx-go/internal/store"
 )
 
 // Server API response codes (pojo ServerResponseCode).
@@ -17,50 +18,69 @@ const (
 	ServerCodeServerOpened int32 = 100001
 )
 
+// mutateServerInfo serializes load-modify-write updates of the main server_info
+// row across the heartbeat, server API and statistics timers.
+func (s *Service) mutateServerInfo(ctx context.Context, fn func(si *store.ServerInfo) bool) (*store.ServerInfo, error) {
+	s.serverInfoMu.Lock()
+	defer s.serverInfoMu.Unlock()
+	si, err := s.mainServerInfo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !fn(si) {
+		return si, nil
+	}
+	if err := s.serverInfo.Update(ctx, si); err != nil {
+		return nil, err
+	}
+	return si, nil
+}
+
 // ServerOpenNow ports game ServerApi.openNow: ignore expected open time and
 // open immediately. Returns ServerCodeServerOpened when already open.
 func (s *Service) ServerOpenNow(ctx context.Context) (int32, error) {
-	si, err := s.mainServerInfo(ctx)
+	code := ServerCodeSuccess
+	_, err := s.mutateServerInfo(ctx, func(si *store.ServerInfo) bool {
+		now := time.Now()
+		if si.OpenTime.Before(now) || si.Opened {
+			code = ServerCodeServerOpened
+			return false
+		}
+		si.OpenTime = now
+		return true
+	})
 	if err != nil {
 		return ServerCodeFail, err
 	}
-	now := time.Now()
-	if si.OpenTime.Before(now) || si.Opened {
-		return ServerCodeServerOpened, nil
-	}
-	si.OpenTime = now
-	if err := s.serverInfo.Update(ctx, si); err != nil {
-		return ServerCodeFail, err
-	}
-	return ServerCodeSuccess, nil
+	return code, nil
 }
 
 // ServerSetOpenTime ports game ServerApi.setOpenTime.
 func (s *Service) ServerSetOpenTime(ctx context.Context, openTime time.Time) (int32, error) {
-	si, err := s.mainServerInfo(ctx)
+	code := ServerCodeSuccess
+	_, err := s.mutateServerInfo(ctx, func(si *store.ServerInfo) bool {
+		now := time.Now()
+		if si.OpenTime.Before(now) || si.Opened {
+			code = ServerCodeServerOpened
+			return false
+		}
+		si.OpenTime = openTime.In(now.Location())
+		return true
+	})
 	if err != nil {
 		return ServerCodeFail, err
 	}
-	now := time.Now()
-	if si.OpenTime.Before(now) || si.Opened {
-		return ServerCodeServerOpened, nil
-	}
-	si.OpenTime = openTime.In(now.Location())
-	if err := s.serverInfo.Update(ctx, si); err != nil {
-		return ServerCodeFail, err
-	}
-	return ServerCodeSuccess, nil
+	return code, nil
 }
 
 // ServerSetMaintain ports game ServerApi.maintain: update server_info.maintain
 // and kick all online players with LogoutMaintain when entering maintenance.
 func (s *Service) ServerSetMaintain(ctx context.Context, maintain bool) (int32, error) {
-	si, err := s.mainServerInfo(ctx)
+	_, err := s.mutateServerInfo(ctx, func(si *store.ServerInfo) bool {
+		si.Maintain = maintain
+		return true
+	})
 	if err != nil {
-		return ServerCodeFail, err
-	}
-	si.Maintain = maintain
-	if err := s.serverInfo.Update(ctx, si); err != nil {
 		return ServerCodeFail, err
 	}
 	if maintain && s.onlineLister != nil {
@@ -83,30 +103,36 @@ func (s *Service) SetLogoutKicker(fn func(playerID int64, logoutType int32)) { s
 // ServerLifecycle ports ServerInfoService.runForOpen + runForHeartBeat. It is
 // meant to be called once per second by the scheduler.
 func (s *Service) ServerLifecycle(ctx context.Context) {
-	si, err := s.mainServerInfo(ctx)
-	if err != nil {
-		slog.Warn("server lifecycle get serverInfo failed", "err", err)
-		return
-	}
 	now := time.Now()
-	if !si.Opened && now.After(si.OpenTime) {
-		si.Opened = true
-		if err := s.serverInfo.Update(ctx, si); err != nil {
-			slog.Error("server open update failed", "err", err)
-			return
+	openedNow := false
+	heartbeatNow := false
+	changed := false
+	var openTime time.Time
+	_, err := s.mutateServerInfo(ctx, func(si *store.ServerInfo) bool {
+		if !si.Opened && now.After(si.OpenTime) {
+			si.Opened = true
+			openedNow = true
+			changed = true
 		}
-		slog.Info(fmt.Sprintf("服务器%d执行开服逻辑，开服时间%s", s.cfg.GameServerID, si.OpenTime.Format("2006-01-02T15:04:05")))
-	}
-	// Java TimeSetting.needReset(heartBeatTime): nowTime.isAfter(resetTime)
-	if !now.After(si.HeartBeatTime) {
+		// Java TimeSetting.needReset(heartBeatTime): nowTime.isAfter(resetTime)
+		if now.After(si.HeartBeatTime) {
+			si.HeartBeatTime = now.Add(60 * time.Second)
+			heartbeatNow = true
+			changed = true
+		}
+		openTime = si.OpenTime
+		return changed
+	})
+	if err != nil {
+		slog.Warn("server lifecycle update serverInfo failed", "err", err)
 		return
 	}
-	si.HeartBeatTime = now.Add(60 * time.Second)
-	if err := s.serverInfo.Update(ctx, si); err != nil {
-		slog.Error("server heartbeat update failed", "err", err)
-		return
+	if openedNow {
+		slog.Info(fmt.Sprintf("服务器%d执行开服逻辑，开服时间%s", s.cfg.GameServerID, openTime.Format("2006-01-02T15:04:05")))
 	}
-	s.reportRuntimeHeartBeat(ctx, true, false)
+	if heartbeatNow {
+		s.reportRuntimeHeartBeat(ctx, true, false)
+	}
 }
 
 // ServerStopReport ports ServerInfoService.stop(): report running=false with

@@ -9,11 +9,15 @@ import (
 
 // ServerInfo mirrors the `server_info` table of x1_4_game.
 type ServerInfo struct {
-	ID            int32
-	Opened        bool
-	Maintain      bool
-	OpenTime      time.Time
-	HeartBeatTime time.Time
+	ID                int32
+	Opened            bool
+	Maintain          bool
+	OpenTime          time.Time
+	HeartBeatTime     time.Time
+	OnlineCountTime   time.Time
+	OnlineScatterTime time.Time
+	Online5minuteTime time.Time
+	ResumeCountTime   time.Time
 }
 
 // ServerInfoRepo provides access to the server_info table.
@@ -27,11 +31,11 @@ func NewServerInfoRepo(db *sql.DB) *ServerInfoRepo { return &ServerInfoRepo{db: 
 func (r *ServerInfoRepo) Get(ctx context.Context, id int32) (*ServerInfo, error) {
 	si := &ServerInfo{}
 	var opened, maintain string
-	var openTime, heartBeatTime sql.NullTime
+	var openTime, heartBeatTime, onlineCountTime, onlineScatterTime, online5minuteTime, resumeCountTime sql.NullTime
 	err := r.db.QueryRowContext(ctx,
-		"SELECT id, COALESCE(opened,'false'), COALESCE(maintain,'false'), open_time, heart_beat_time FROM server_info WHERE id = ? LIMIT 1",
+		"SELECT id, COALESCE(opened,'false'), COALESCE(maintain,'false'), open_time, heart_beat_time, online_count_time, online_scatter_time, online_5minute_time, resume_count_time FROM server_info WHERE id = ? LIMIT 1",
 		id,
-	).Scan(&si.ID, &opened, &maintain, &openTime, &heartBeatTime)
+	).Scan(&si.ID, &opened, &maintain, &openTime, &heartBeatTime, &onlineCountTime, &onlineScatterTime, &online5minuteTime, &resumeCountTime)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -42,6 +46,10 @@ func (r *ServerInfoRepo) Get(ctx context.Context, id int32) (*ServerInfo, error)
 	si.Maintain = parseBool(maintain)
 	si.OpenTime = timeVal(openTime)
 	si.HeartBeatTime = timeVal(heartBeatTime)
+	si.OnlineCountTime = timeVal(onlineCountTime)
+	si.OnlineScatterTime = timeVal(onlineScatterTime)
+	si.Online5minuteTime = timeVal(online5minuteTime)
+	si.ResumeCountTime = timeVal(resumeCountTime)
 	return si, nil
 }
 
@@ -66,8 +74,9 @@ func (r *ServerInfoRepo) Update(ctx context.Context, si *ServerInfo) error {
 		hb = si.HeartBeatTime
 	}
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE server_info SET update_time=?, opened=?, maintain=?, open_time=?, heart_beat_time=? WHERE id=?",
-		time.Now(), boolStr(si.Opened), boolStr(si.Maintain), nullTime(si.OpenTime), hb, si.ID,
+		"UPDATE server_info SET update_time=?, opened=?, maintain=?, open_time=?, heart_beat_time=?, online_count_time=?, online_scatter_time=?, online_5minute_time=?, resume_count_time=? WHERE id=?",
+		time.Now(), boolStr(si.Opened), boolStr(si.Maintain), nullTime(si.OpenTime), hb,
+		nullTime(si.OnlineCountTime), nullTime(si.OnlineScatterTime), nullTime(si.Online5minuteTime), nullTime(si.ResumeCountTime), si.ID,
 	)
 	return err
 }

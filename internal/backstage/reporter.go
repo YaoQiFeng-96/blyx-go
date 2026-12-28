@@ -73,6 +73,49 @@ func (r *Reporter) ReportHeartBeat(form ServerRuntimeReport) {
 	}()
 }
 
+// LoginTimingData / LoginTimingTable mirror pojo LoginTimingTable (used by
+// game PlayerService.reportCreateTiming -> /api/loginDotReport).
+type LoginTimingData struct {
+	ChannelID int32  `json:"channelId"`
+	OpenID    string `json:"openId"`
+	Timing    int32  `json:"timing"`
+	Time      int64  `json:"time"`
+}
+
+type LoginTimingTable struct {
+	Datas []LoginTimingData `json:"datas"`
+}
+
+// ReportLoginTiming asynchronously reports freshly created players to
+// /api/loginDotReport.
+func (r *Reporter) ReportLoginTiming(table LoginTimingTable) {
+	if r == nil || r.baseURL == "" {
+		return
+	}
+	b, err := json.Marshal(table)
+	if err != nil {
+		slog.Warn("backstage report: marshal loginTiming failed", "err", err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.baseURL+"/api/loginDotReport", bytes.NewReader(b))
+	if err != nil {
+		slog.Warn("backstage report: build loginDotReport request failed", "err", err)
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := r.client.Do(req)
+	if err != nil {
+		slog.Warn("backstage report: loginDotReport post failed", "url", r.baseURL, "err", err)
+		return
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		slog.Warn("backstage report: loginDotReport bad status", "status", resp.StatusCode)
+	}
+}
+
 // ReportPlayer asynchronously reports one player snapshot to /api/playerReport.
 func (r *Reporter) ReportPlayer(serverID int32, d PlayerData) {
 	if r == nil || r.baseURL == "" {

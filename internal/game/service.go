@@ -50,6 +50,10 @@ type Service struct {
 	forbid     *store.ForbidRepo
 	reporter   *backstage.Reporter
 
+	playerStatsLogs *store.PlayerStatsLogRepo
+	stats           playerStatsState
+	serverInfoMu    sync.Mutex
+
 	formations           *store.FormationRepo
 	homes                *store.HomeRepo
 	openFunctions        *store.OpenFunctionRepo
@@ -184,6 +188,8 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		serverInfo:           store.NewServerInfoRepo(db),
 		forbid:               store.NewForbidRepo(db),
 		reporter:             reporter,
+		playerStatsLogs:      store.NewPlayerStatsLogRepo(logDB),
+		stats:                newPlayerStatsState(),
 		formations:           store.NewFormationRepo(db),
 		homes:                store.NewHomeRepo(db),
 		openFunctions:        store.NewOpenFunctionRepo(db),
@@ -451,6 +457,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 			pushes = s.collectTaskChangeMessages(ctx, p.ID, []taskChange{taskChangeOfDefault(TaskLoginFirstEveryday)})
 		}
 	}
+	s.onPlayerLoginStats(ctx, p, isCreate)
 	s.reportPlayer(p)
 	return &LoginResult{
 		Status:   pb.LoginStatus_NORMAL,
@@ -500,6 +507,7 @@ func (s *Service) EasyLogin(ctx context.Context, serverID int32, openID, deviceT
 	} else {
 		pushes = s.collectTaskChangeMessages(ctx, p.ID, []taskChange{taskChangeOfDefault(TaskLoginFirstEveryday)})
 	}
+	s.onPlayerLoginStats(ctx, p, false)
 	s.reportPlayer(p)
 	return &LoginResult{
 		Status:   pb.LoginStatus_NORMAL,
@@ -557,6 +565,7 @@ func (s *Service) createPlayer(ctx context.Context, openID string, in LoginInput
 		err = s.players.Insert(ctx, p)
 		if err == nil {
 			slog.Info("player created", "id", p.ID, "openID", openID, "nick", nick)
+			s.addFreshPlayer(p)
 			// Java: PlayerCreateEvent listeners (hero reward, first formation,
 			// first mainline scene). Hero/thing initialization arrives with the
 			// bag module; mainline scene is created here.
@@ -642,6 +651,9 @@ func (s *Service) Logout(ctx context.Context, playerID int64, logoutType int32) 
 	}
 	if err := s.players.Update(ctx, p); err != nil {
 		slog.Error("logout: update player failed", "playerID", playerID, "err", err)
+	}
+	if logoutType != LogoutAnotherLogin {
+		s.statsRemoveOnline(playerID)
 	}
 	s.reportPlayer(p)
 	// PlayerLogoutEvent listeners ported so far: MainlinePlayerService.listen and

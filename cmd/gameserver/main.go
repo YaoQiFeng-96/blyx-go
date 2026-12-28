@@ -142,6 +142,9 @@ func main() {
 	sched.AddLoop("MainlineTimer-清理主线战斗", 0, *cleanInterval, svc.CleanBattle)
 	sched.AddLoop("PromotionTimer-活动流程控制", 0, time.Second, svc.RunPromotionSchedule)
 	sched.AddLoop("ServerInfoTimer-开服与心跳", 0, time.Second, svc.ServerLifecycle)
+	sched.AddLoop("ServerTimer-游戏汇总统计", 0, 10*time.Second, svc.RunServerResume)
+	sched.AddLoop("PlayerTimer-玩家数据统计", time.Second, time.Minute, svc.RunPlayerStatsMinute)
+	sched.AddLoop("PlayerTimer-后台数据上报", time.Second, 30*time.Second, svc.RunPlayerStatsReport)
 	sched.Start(ctx)
 	<-ctx.Done()
 
@@ -149,6 +152,7 @@ func main() {
 	sched.Wait()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	svc.PlayerStatsStop(shutdownCtx)
 	svc.ServerStopReport(shutdownCtx)
 	if apiSrv != nil {
 		if err := apiSrv.Shutdown(shutdownCtx); err != nil {

@@ -51,6 +51,22 @@ func main() {
 	}
 
 	srv := backstage.New(cfg.HTTPPort, db, backlogDB)
+	if cfg.LogMySQLDSN != "" {
+		if logDB, err := store.Open(cfg.LogMySQLDSN); err != nil {
+			slog.Warn("open log mysql failed", "err", err)
+		} else {
+			defer logDB.Close()
+			srv.SetLogDB(logDB)
+		}
+	}
+	if cfg.MySQLDSN != "" {
+		if gameDB, err := store.Open(cfg.MySQLDSN); err != nil {
+			slog.Warn("open game mysql failed", "err", err)
+		} else {
+			defer gameDB.Close()
+			srv.SetGameDB(gameDB)
+		}
+	}
 	if err := srv.Start(); err != nil {
 		slog.Error("start backstage failed", "port", cfg.HTTPPort, "err", err)
 		os.Exit(1)

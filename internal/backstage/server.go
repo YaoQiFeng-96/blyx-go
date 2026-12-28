@@ -131,6 +131,19 @@ type Server struct {
 
 	godFingerStopCh   chan struct{}
 	godFingerStopOnce sync.Once
+
+	logDB   *sql.DB
+	gameDB  *sql.DB
+	logDBMu sync.Mutex
+	logDBs  map[string]*sql.DB
+
+	loginDotMu      sync.Mutex
+	loginDotQueue   []*loginDotData
+	dotDataStopCh   chan struct{}
+	dotDataStopOnce sync.Once
+
+	statsStopCh   chan struct{}
+	statsStopOnce sync.Once
 }
 
 // New creates a backstage HTTP server. backlogDB is optional (x1_backlog for
@@ -143,6 +156,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 		adminTokens:     make(map[string]*adminSession),
 		adminUserTokens: make(map[int64]string),
 		adminAuth:       make(map[string]string),
+		logDBs:          map[string]*sql.DB{},
 	}
 	if len(backlogDB) > 0 {
 		s.backlog = backlogDB[0]
@@ -151,6 +165,8 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	registerAdminGameserver(s)
 	registerAdminMail(s)
 	registerAdminPlayer(s)
+	registerAdminStats(s)
+	registerAdminDotData(s)
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := s.SyncMenus(ctx); err != nil {
@@ -163,11 +179,21 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	s.mux.HandleFunc("/api/serverInRegion", s.guard(s.handleServerInRegion))
 	s.mux.HandleFunc("/api/clientLog", s.guard(s.handleClientLog))
 	s.mux.HandleFunc("/api/loginDot", s.guard(s.handleLoginDot))
+	s.mux.HandleFunc("/api/loginDotMain", s.guard(s.handleLoginDotMain))
+	s.mux.HandleFunc("/api/loginDotReport", s.guard(s.handleLoginDotReport))
 	s.mux.HandleFunc("/api/playerReport", s.guard(s.handlePlayerReport))
 	s.mux.HandleFunc("/api/heartBeat", s.handleHeartBeat)
 	s.mux.HandleFunc("/api/isWhiteList", s.handleIsWhiteList)
 	return s
 }
+
+// SetLogDB sets the default game log database (x1_4_log) used when game_db
+// has no row for a server (DataBaseManager.getLogDb fallback).
+func (s *Server) SetLogDB(db *sql.DB) { s.logDB = db }
+
+// SetGameDB sets the game database used by dot endpoints that need player
+// level distribution (Java BossDotData/FogDotData query player in log db).
+func (s *Server) SetGameDB(db *sql.DB) { s.gameDB = db }
 
 // Start listens and serves HTTP.
 func (s *Server) Start() error {
@@ -190,6 +216,14 @@ func (s *Server) Start() error {
 		s.godFingerStopCh = make(chan struct{})
 		go s.godFingerTimerLoop(s.godFingerStopCh)
 	}
+	if s.dotDataStopCh == nil {
+		s.dotDataStopCh = make(chan struct{})
+		go s.dotDataTimerLoop(s.dotDataStopCh)
+	}
+	if s.statsStopCh == nil {
+		s.statsStopCh = make(chan struct{})
+		go s.statsTimerLoop(s.statsStopCh)
+	}
 	return nil
 }
 
@@ -203,6 +237,12 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	}
 	if s.godFingerStopCh != nil {
 		s.godFingerStopOnce.Do(func() { close(s.godFingerStopCh) })
+	}
+	if s.dotDataStopCh != nil {
+		s.dotDataStopOnce.Do(func() { close(s.dotDataStopCh) })
+	}
+	if s.statsStopCh != nil {
+		s.statsStopOnce.Do(func() { close(s.statsStopCh) })
 	}
 	if s.httpSrv == nil {
 		return nil
@@ -475,26 +515,6 @@ var dotColumns = map[int]string{
 	18: "create_succ",
 	19: "req_server_push_data_end",
 	20: "in_game",
-}
-
-// GET /api/loginDot?channelId=&openId=&timing=
-func (s *Server) handleLoginDot(w http.ResponseWriter, r *http.Request) *Error {
-	channelID, ok := queryInt64(r, "channelId")
-	timing, err := strconv.Atoi(r.URL.Query().Get("timing"))
-	if !ok || err != nil {
-		return newError(tipsErrorParam, "参数错误")
-	}
-	col, known := dotColumns[timing]
-	if known {
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-		defer cancel()
-		if err := s.store.IncrementLoginDot(ctx, channelID, time.Now().Format("20060102"), col); err != nil {
-			// 打点失败不影响客户端流程
-			slog.Warn("loginDot increment failed", "err", err)
-		}
-	}
-	writeOK(w, nil)
-	return nil
 }
 
 // PlayerData is one player entry of the Java pojo PlayerTable.PlayerData.
