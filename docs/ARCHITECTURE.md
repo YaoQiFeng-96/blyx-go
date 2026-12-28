@@ -127,7 +127,8 @@ client ──binary frame──▶ gorilla/websocket
 ## 6. 已知差异 / TODO
 
 - 同一账号的并发消息目前按“会话”串行，尚未按 `playerID` 归并 actor（Java 为每玩家一个 actor）；同号两个连接同时操作时靠 `lockPlayer` 兜底。
-- 尚未实现：渠道登录校验、维护白名单、英雄升级/觉醒 handler、训练营/图鉴/装备/邪物属性系统、`equip`、`player_detail`、`LanguageTips`、各类玩法 handler（home 激活/升级/领取、mainline 交互等），以及创号时其余关联表建行。
+- 尚未实现：渠道登录校验、维护白名单、训练营/图鉴/装备/邪物属性系统、`equip`、`player_detail`、`LanguageTips`、各类玩法 handler（home 激活/升级/领取、mainline 交互等），以及创号时其余关联表建行。
+- 英雄升级/觉醒已实现；`calculateAttr` 在团队属性变化时会重算全部英雄并推 `HeroFightingChangeMessage`，编队战力同步更新并推 `FormationChangeMessage`；`HeroLogger` 战力日志（x1_4_log）与 `HeroUpLevelEvent` 等事件订阅者待对应模块迁入。
 - `BagInfoResponse.equips` 暂为空（待装备模块）；资源类 `ItemType` 中招募/村庄/炼狱/日常/周常/成就积分通过 `ResourceRepo` 读取对应模块表。
 - `OpenFunction` 的副本条件（type 5）待副本模块迁入；`onFunctionOpen` 回调未接。
 - 改名：敏感词待接入；非首次消耗已接入（`ThingCost` 改名卡）。

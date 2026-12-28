@@ -28,6 +28,8 @@ func main() {
 	saveFormation := flag.String("saveformation", "", `formation to save "type:mainHero:identity@pos,..." (optional)`)
 	guide := flag.String("guide", "", `guide step to finish "group:step" (optional)`)
 	moreInfo := flag.Bool("moreinfo", false, "send PlayerMoreInfoRequest after login")
+	levelUp := flag.Int("levelup", 0, "hero identity to level up (optional, sends HeroLevelUpRequest)")
+	awaken := flag.String("awaken", "", `hero awaken "identity:item@num,..." (optional, sends HeroAwakenRequest)`)
 	flag.Parse()
 
 	c, _, err := websocket.DefaultDialer.Dial(*url, nil)
@@ -120,6 +122,38 @@ func main() {
 				fmt.Printf("   FormationSaveResponse: type=%d main=%d fighting=%d manual=%v pos=%d\n",
 					f.GetType(), f.GetMainHeroIdentity(), f.GetFighting(), f.GetManualChange(), len(f.GetPosList()))
 			}
+		case 1000002:
+			r := &pb.FormationChangeMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				for _, f := range r.GetFormations() {
+					fmt.Printf("   FormationChangeMessage: type=%d main=%d fighting=%d equipFighting=%d\n",
+						f.GetType(), f.GetMainHeroIdentity(), f.GetFighting(), f.GetEquipFighting())
+				}
+			}
+		case 700002:
+			r := &pb.HeroLevelUpResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				h := r.GetHero()
+				fmt.Printf("   HeroLevelUpResponse: identity=%d level=%d fighting=%d fragment=%d awaken=%d maxHp=%d atk=%d\n",
+					h.GetIdentity(), h.GetLevel(), h.GetFighting(), h.GetFragment(), h.GetAwakenLevel(),
+					h.GetPanelAttr().GetMaxHp(), h.GetPanelAttr().GetAtk())
+			}
+		case 700003:
+			r := &pb.HeroFightingChangeMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				for _, h := range r.GetHeroes() {
+					fmt.Printf("   HeroFightingChangeMessage: identity=%d level=%d fighting=%d maxHp=%d atk=%d\n",
+						h.GetIdentity(), h.GetLevel(), h.GetFighting(), h.GetPanelAttr().GetMaxHp(), h.GetPanelAttr().GetAtk())
+				}
+			}
+		case 700004:
+			r := &pb.HeroAwakenResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				h := r.GetHero()
+				fmt.Printf("   HeroAwakenResponse: identity=%d level=%d fighting=%d fragment=%d awaken=%d maxHp=%d atk=%d\n",
+					h.GetIdentity(), h.GetLevel(), h.GetFighting(), h.GetFragment(), h.GetAwakenLevel(),
+					h.GetPanelAttr().GetMaxHp(), h.GetPanelAttr().GetAtk())
+			}
 		case 1500001:
 			r := &pb.HomeInfoResponse{}
 			if proto.Unmarshal(w.Data, r) == nil {
@@ -196,13 +230,13 @@ func main() {
 		}
 		return true
 	}
-	// readUntil reads frames until stopProto arrives (or the read fails).
+	// readUntil reads frames until stopProto (or an error Tips) arrives (or the read fails).
 	readUntil := func(stopProto int32) bool {
 		for {
 			if !readOne() {
 				return false
 			}
-			if lastProto == stopProto {
+			if lastProto == stopProto || lastProto == 100001 {
 				return true
 			}
 		}
@@ -259,6 +293,34 @@ func main() {
 			s, _ := strconv.Atoi(parts[1])
 			send(&pb.FinishGuideRequest{Group: int32(g), Step: int32(s)})
 			if !readOne() {
+				os.Exit(1)
+			}
+		}
+	}
+	if *levelUp != 0 {
+		send(&pb.HeroLevelUpRequest{Identity: int32(*levelUp)})
+		if !readUntil(700002) {
+			os.Exit(1)
+		}
+	}
+	if *awaken != "" {
+		parts := strings.SplitN(*awaken, ":", 2)
+		if len(parts) == 2 {
+			identity, _ := strconv.Atoi(parts[0])
+			req := &pb.HeroAwakenRequest{Identity: int32(identity)}
+			if parts[1] != "" {
+				for _, s := range strings.Split(parts[1], ",") {
+					kv := strings.SplitN(s, "@", 2)
+					if len(kv) != 2 {
+						continue
+					}
+					id, _ := strconv.Atoi(kv[0])
+					num, _ := strconv.ParseInt(kv[1], 10, 64)
+					req.Items = append(req.Items, &pb.PbItem{Item: int32(id), Num: num})
+				}
+			}
+			send(req)
+			if !readUntil(700004) {
 				os.Exit(1)
 			}
 		}

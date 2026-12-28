@@ -2,12 +2,14 @@ package game
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"math"
 
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
+	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
 )
@@ -310,4 +312,293 @@ func (s *Service) PushHero(ctx context.Context, playerID int64) (proto.Message, 
 		}
 	}
 	return resp, nil
+}
+
+// getHeroEntity ports HeroService.getEntity(playerId, identity).
+func (s *Service) getHeroEntity(ctx context.Context, pid int64, identity int32) (*store.Hero, error) {
+	return s.heroes.GetByPidAndIdentity(ctx, pid, identity)
+}
+
+// getHeroTroopEntity ports HeroTroopService.getEntity/createWhenNull: load the
+// player's hero_troop row, inserting a zero-attr row when missing.
+func (s *Service) getHeroTroopEntity(ctx context.Context, pid int64) (*store.HeroTroop, error) {
+	t, err := s.heroTroops.Get(ctx, pid)
+	if err != nil {
+		return nil, err
+	}
+	if t != nil {
+		return t, nil
+	}
+	t = &store.HeroTroop{Pid: pid, TroopAttrJSON: battleAttrToJSON(newBattleAttr())}
+	if err := s.heroTroops.Insert(ctx, t); err != nil {
+		if store.IsDuplicateKey(err) {
+			return s.heroTroops.Get(ctx, pid)
+		}
+		return nil, err
+	}
+	return t, nil
+}
+
+func (s *Service) fillEquipRelicFighting(ctx context.Context, hero *store.Hero, calc *attrCalculator, noEquipTroop, noRelicTroop *pb.PbBattleAttr) {
+	noEquip := s.buildAttrCalculator(ctx, hero, noEquipTroop, scopeEquip, true)
+	hero.EquipFighting = calc.newFighting - noEquip.newFighting
+	noRelic := s.buildAttrCalculator(ctx, hero, noRelicTroop, scopeRelic, true)
+	hero.RelicFighting = calc.newFighting - noRelic.newFighting
+}
+
+// calculateAttr ports HeroService.calculateAttr(hero, gameCause, remark): when
+// the troop attr changes every owned hero is recalculated, otherwise only the
+// given hero. Changed heroes are persisted, pushed via
+// HeroFightingChangeMessage(700003) and propagated to formations.
+func (s *Service) calculateAttr(ctx context.Context, hero *store.Hero) error {
+	troop, err := s.getHeroTroopEntity(ctx, hero.Pid)
+	if err != nil {
+		return err
+	}
+	troopAttr := s.calculateTroopAttr(ctx, hero.Pid, 0, false)
+	noEquipTroop := s.calculateTroopAttr(ctx, hero.Pid, scopeEquip, true)
+	noRelicTroop := s.calculateTroopAttr(ctx, hero.Pid, scopeRelic, true)
+
+	var changed []*store.Hero
+	oldFighting := map[int32]int64{}
+	if !battleAttrEqual(battleAttrFromJSON(troop.TroopAttrJSON), troopAttr) {
+		troop.TroopAttrJSON = battleAttrToJSON(troopAttr)
+		if err := s.heroTroops.Update(ctx, troop); err != nil {
+			return err
+		}
+		heroes, err := s.heroes.ListByPid(ctx, hero.Pid)
+		if err != nil {
+			return err
+		}
+		for i, h := range heroes {
+			// Java works on cached entities: the hero passed in carries the
+			// latest level/awaken changes that are not persisted yet.
+			if h.Identity == hero.Identity {
+				heroes[i] = hero
+				h = hero
+			}
+			calc := s.buildAttrCalculator(ctx, h, troopAttr, 0, false)
+			if calc.oldFighting == calc.newFighting {
+				continue
+			}
+			old := h.Fighting
+			h.Fighting = calc.newFighting
+			h.PanelAttrJSON = battleAttrToJSON(calc.battleAttr)
+			s.fillEquipRelicFighting(ctx, h, calc, noEquipTroop, noRelicTroop)
+			changed = append(changed, h)
+			oldFighting[h.Identity] = old
+		}
+	} else {
+		calc := s.buildAttrCalculator(ctx, hero, troopAttr, 0, false)
+		old := hero.Fighting
+		hero.Fighting = calc.newFighting
+		hero.PanelAttrJSON = battleAttrToJSON(calc.battleAttr)
+		s.fillEquipRelicFighting(ctx, hero, calc, noEquipTroop, noRelicTroop)
+		changed = append(changed, hero)
+		oldFighting[hero.Identity] = old
+	}
+	if err := s.afterHerosFightingChange(ctx, hero.Pid, changed, oldFighting); err != nil {
+		return err
+	}
+	// TODO: HeroLogger 写入 x1_4_log.HeroFightingLog（日志表未迁移）
+	return nil
+}
+
+// afterHerosFightingChange ports HeroService.afterHerosFightingChange: persist
+// changed heroes, push HeroFightingChangeMessage, then notify formation.
+func (s *Service) afterHerosFightingChange(ctx context.Context, pid int64, changed []*store.Hero, oldFighting map[int32]int64) error {
+	if len(changed) == 0 {
+		return nil
+	}
+	for _, h := range changed {
+		if err := s.heroes.Update(ctx, h); err != nil {
+			return err
+		}
+	}
+	msg := &pb.HeroFightingChangeMessage{}
+	for _, h := range changed {
+		msg.Heroes = append(msg.Heroes, buildPbHero(h, false))
+	}
+	s.pushToPlayer(pid, msg)
+	// SomeHeroFightingChangeEvent: FormationService.listen + HeroLogger.listen
+	return s.onSomeHeroFightingChange(ctx, pid, oldFighting)
+}
+
+// onSomeHeroFightingChange ports FormationService.listen(SomeHeroFightingChangeEvent):
+// recalculate fighting / equip_fighting of formations that contain a changed
+// hero, persist them and push FormationChangeMessage(1000002).
+func (s *Service) onSomeHeroFightingChange(ctx context.Context, pid int64, oldFighting map[int32]int64) error {
+	if len(oldFighting) == 0 {
+		return nil
+	}
+	heroes, err := s.heroes.ListByPid(ctx, pid)
+	if err != nil {
+		return err
+	}
+	heroMap := make(map[int32]*store.Hero, len(heroes))
+	for _, h := range heroes {
+		heroMap[h.Identity] = h
+	}
+	formations, err := s.formations.ListByPid(ctx, pid)
+	if err != nil {
+		return err
+	}
+	var updateList []*store.Formation
+	for _, f := range formations {
+		pos := parseFormationPositions(f.PositionsJSON)
+		hit := false
+		for identity := range oldFighting {
+			if _, ok := pos[identity]; ok {
+				hit = true
+				break
+			}
+		}
+		if !hit {
+			continue
+		}
+		var fighting, equipFighting int64
+		for heroIdentity := range pos {
+			if h := heroMap[heroIdentity]; h != nil {
+				fighting += h.Fighting
+				equipFighting += h.EquipFighting
+			}
+		}
+		f.Fighting = fighting
+		if fighting > f.MaxFighting {
+			f.MaxFighting = fighting
+		}
+		f.EquipFighting = equipFighting
+		updateList = append(updateList, f)
+	}
+	for _, f := range updateList {
+		if err := s.formations.Update(ctx, f); err != nil {
+			return err
+		}
+	}
+	msg := &pb.FormationChangeMessage{}
+	for _, f := range updateList {
+		msg.Formations = append(msg.Formations, buildPbFormation(f))
+	}
+	s.pushToPlayer(pid, msg)
+	// TODO: MainlineFormationChangeEvent（主线模块迁入后补）
+	return nil
+}
+
+// LevelUpHero ports HeroHandler.levelUp (700002): costs HeroLevel(identity,
+// level+1) materials + body fragments, raises the level and recalculates attrs.
+func (s *Service) LevelUpHero(ctx context.Context, pid int64, identity int32) (*pb.PbHero, error) {
+	hero, err := s.getHeroEntity(ctx, pid, identity)
+	if err != nil {
+		return nil, err
+	}
+	if hero == nil {
+		return nil, bizerr.New(bizerr.HeroNotExist, fmt.Sprint(identity))
+	}
+	level := hero.Level
+	cfg := s.tables.HeroLevel.Get(identity, level+1)
+	if cfg == nil {
+		return nil, bizerr.New(bizerr.DesignNotFound)
+	}
+	cost := make([]design.Item, 0, len(cfg.CostMaterial)+1)
+	cost = append(cost, cfg.CostMaterial...)
+	cost = append(cost, design.Item{Item: identity, Num: cfg.CostBody})
+	if _, err := s.ThingCost(ctx, pid, cost, NoticeSilent); err != nil {
+		return nil, err
+	}
+	// ThingCost 通过独立读取的 Hero 实体扣减碎片；重新同步碎片数，
+	// 避免 calculateAttr 持久化时用旧碎片数覆盖（Java 中为同一缓存实体）。
+	if fresh, err := s.getHeroEntity(ctx, pid, identity); err == nil && fresh != nil {
+		hero.Fragment = fresh.Fragment
+		hero.HisFragment = fresh.HisFragment
+	}
+	hero.Level = level + 1
+	if err := s.calculateAttr(ctx, hero); err != nil {
+		return nil, err
+	}
+	// TODO: HeroUpLevelEvent 订阅者（主线任务计数、限时礼包）
+	return buildPbHero(hero, false), nil
+}
+
+// AwakenHero ports HeroHandler.awaken (700004): checks body fragments, chosen
+// material hero fragments and awaken config, costs them and raises awaken level.
+func (s *Service) AwakenHero(ctx context.Context, pid int64, identity int32, items []*pb.PbItem) (*pb.PbHero, error) {
+	hero, err := s.getHeroEntity(ctx, pid, identity)
+	if err != nil {
+		return nil, err
+	}
+	if hero == nil {
+		return nil, bizerr.New(bizerr.HeroNotExist, fmt.Sprint(identity))
+	}
+	ht := s.tables.HeroType.Get(hero.Identity)
+	if ht == nil {
+		return nil, bizerr.New(bizerr.DesignNotFound)
+	}
+	cfg := s.tables.HeroAwaken.Find(ht.Quality, hero.AwakenLevel+1)
+	if cfg == nil {
+		return nil, bizerr.New(bizerr.DesignNotFound)
+	}
+	if hero.Fragment < int64(cfg.NeedBody) {
+		return nil, bizerr.New(bizerr.HeroFragmentLack2)
+	}
+	// costMap: 英雄碎片消耗（本体 + 素材英雄），保持插入顺序
+	costList := []design.Item{{Item: hero.Identity, Num: int64(cfg.NeedBody)}}
+	costIdx := map[int32]int{hero.Identity: 0}
+	choose := map[int32]bool{}
+	var totalNum int64
+	for _, pbItem := range items {
+		itemID, num := pbItem.GetItem(), pbItem.GetNum()
+		if choose[itemID] {
+			return nil, bizerr.New(bizerr.HeroSameHeroPiece)
+		}
+		otherHero, err := s.getHeroEntity(ctx, pid, itemID)
+		if err != nil {
+			return nil, err
+		}
+		if otherHero == nil {
+			return nil, bizerr.New(bizerr.HeroNotExist, fmt.Sprint(itemID))
+		}
+		otherHT := s.tables.HeroType.Get(otherHero.Identity)
+		if otherHT == nil {
+			return nil, bizerr.New(bizerr.DesignNotFound)
+		}
+		if otherHT.Quality != cfg.OtherQuality {
+			return nil, bizerr.New(bizerr.HeroQualityNotMatch)
+		}
+		// 素材英雄可以用本体英雄来代替，因此碎片消耗要加上本体已消耗的碎片数
+		var oriBodyCostNum int64
+		if idx, ok := costIdx[otherHero.Identity]; ok {
+			oriBodyCostNum = costList[idx].Num
+		}
+		if otherHero.Fragment < num+oriBodyCostNum {
+			return nil, bizerr.New(bizerr.HeroSubFragmentLack)
+		}
+		choose[otherHero.Identity] = true
+		n := num + oriBodyCostNum
+		if idx, ok := costIdx[otherHero.Identity]; ok {
+			costList[idx].Num = n
+		} else {
+			costIdx[otherHero.Identity] = len(costList)
+			costList = append(costList, design.Item{Item: otherHero.Identity, Num: n})
+		}
+		totalNum += num
+	}
+	if totalNum < int64(cfg.OtherBody) {
+		return nil, bizerr.New(bizerr.HeroSubFragmentLack)
+	}
+	costList = append(costList, cfg.Cost...)
+	if _, err := s.ThingCost(ctx, pid, costList, NoticeSilent); err != nil {
+		return nil, err
+	}
+	// 同步 ThingCost 扣减后的本体碎片数（见 LevelUpHero）
+	if fresh, err := s.getHeroEntity(ctx, pid, identity); err == nil && fresh != nil {
+		hero.Fragment = fresh.Fragment
+		hero.HisFragment = fresh.HisFragment
+	}
+	awakenLevel := hero.AwakenLevel
+	hero.AwakenLevel = awakenLevel + 1
+	if err := s.calculateAttr(ctx, hero); err != nil {
+		return nil, err
+	}
+	// TODO: HeroAwakenEvent 订阅者
+	return buildPbHero(hero, false), nil
 }

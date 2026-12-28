@@ -32,6 +32,12 @@ const (
 	BattlePosCantRepeat int32 = 300014
 
 	HeroNotExist int32 = 700003
+	HeroAwakenNeedLv       int32 = 700004
+	HeroFragmentLack2      int32 = 700005
+	HeroAwakenPieceNotSelf int32 = 700006
+	HeroQualityNotMatch    int32 = 700007
+	HeroSameHeroPiece      int32 = 700008
+	HeroSubFragmentLack    int32 = 700009
 )
 
 var texts = map[int32]string{
@@ -57,6 +63,12 @@ var texts = map[int32]string{
 	BattleHeroCantRepeat:   "出战英雄不能重复",
 	BattlePosCantRepeat:    "出战站位不能重复",
 	HeroNotExist:           "没有该英雄%s",
+	HeroAwakenNeedLv:       "该英雄等级还未达到觉醒要求",
+	HeroFragmentLack2:      "英雄碎片不足",
+	HeroAwakenPieceNotSelf: "觉醒中的素材英雄碎片不能是本英雄",
+	HeroQualityNotMatch:    "素材英雄的品质不符合要求",
+	HeroSameHeroPiece:      "相同英雄不能作为两种素材",
+	HeroSubFragmentLack:    "素材英雄碎片不足",
 }
 
 // Error is a business error with a tips code and params.
