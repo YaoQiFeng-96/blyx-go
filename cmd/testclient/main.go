@@ -537,6 +537,18 @@ func main() {
 			if proto.Unmarshal(w.Data, r) == nil {
 				fmt.Printf("   EquipBatchSalvageResponse: equips=%v\n", r.GetEquips())
 			}
+		case 900001:
+			r := &pb.TrainingCampInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   TrainingCampInfoResponse: trainLevel=%d expertTrainLevel=%d maxPeoples=%d\n",
+					r.GetTrainLevel(), r.GetExpertTrainLevel(), r.GetMaxPeoples())
+			}
+		case 900002:
+			r := &pb.TrainingCampActivateTalentResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   TrainingCampActivateTalentResponse: trainLevel=%d expertTrainLevel=%d maxPeoples=%d\n",
+					r.GetTrainLevel(), r.GetExpertTrainLevel(), r.GetMaxPeoples())
+			}
 		}
 		return true
 	}
@@ -809,6 +821,9 @@ func main() {
 			case "oneclick":
 				req = &pb.EquipOneClickRequest{}
 				stop = 1200006
+			case "camp": // camp:<type> 1普通 2高级
+				req = &pb.TrainingCampActivateTalentRequest{Type: int32(atoi(1))}
+				stop = 900002
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue

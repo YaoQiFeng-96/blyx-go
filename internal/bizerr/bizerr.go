@@ -55,6 +55,9 @@ const (
 	EquipWearing              int32 = 1200010
 	EquipLimit                int32 = 1200011
 
+	CostIsEmpty    int32 = 900001
+	LevelNotEnough int32 = 900002
+
 	Camping                 int32 = 400001
 	NotCamping              int32 = 400002
 	MainlineNoTheScene      int32 = 400003
@@ -143,6 +146,8 @@ var texts = map[int32]string{
 	EquipDataError:                 "装备数据错误，未找到ID为%s的装备",
 	EquipWearing:                   "已经穿戴该装备",
 	EquipLimit:                     "装备背包无法容纳奖励中的所有装备，请清理装备背包",
+	CostIsEmpty:                    "激活天赋消耗出错",
+	LevelNotEnough:                 "玩家等级不足",
 	Camping:                        "当前已经在露营中",
 	NotCamping:                     "当前不在露营中",
 	MainlineNoTheScene:             "主线场景未定义该地图%s",

@@ -241,4 +241,12 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.EquipBatchSalvageRequest)
 		return svc.EquipBatchSalvage(context.Background(), ctx.Sess.PlayerID(), req.GetEquipId())
 	})
+
+	// ---------- TrainingCampHandler ----------
+
+	// activate (900002)
+	r.Register(&pb.TrainingCampActivateTalentRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.TrainingCampActivateTalentRequest)
+		return svc.TrainingCampActivate(context.Background(), ctx.Sess.PlayerID(), req.GetType())
+	})
 }

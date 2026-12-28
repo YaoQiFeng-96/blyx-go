@@ -42,6 +42,8 @@ type Tables struct {
 	EquipattrStash      *EquipattrStashTable
 	EquipSuitAttr       *EquipSuitAttrTable
 	QuickBuying         *QuickBuyingTable
+	TrainingGeneralCamp *TrainingGeneralCampTable
+	TrainingExpertCamp  *TrainingExpertCampTable
 	Maps                *MapCache
 }
 
@@ -91,6 +93,8 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"EquipattrStash", func(t *Tables, raw *Table) { t.EquipattrStash = newEquipattrStashTable(raw) }},
 		{"EquipSuitAttr", func(t *Tables, raw *Table) { t.EquipSuitAttr = newEquipSuitAttrTable(raw) }},
 		{"QuickBuying", func(t *Tables, raw *Table) { t.QuickBuying = newQuickBuyingTable(raw) }},
+		{"TrainingGeneralCamp", func(t *Tables, raw *Table) { t.TrainingGeneralCamp = newTrainingGeneralCampTable(raw) }},
+		{"TrainingExpertCamp", func(t *Tables, raw *Table) { t.TrainingExpertCamp = newTrainingExpertCampTable(raw) }},
 	}
 	for _, l := range loaders {
 		path, err := FindTableFile(csvPath, l.name)

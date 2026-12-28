@@ -15,24 +15,27 @@ const (
 
 	GameCauseHeroOnCreate int32 = 700001
 
+	GameCauseCampActivateTalent int32 = 900001
+
 	GameCauseEquipChange   int32 = 1200001
 	GameCauseEquipSalvage  int32 = 1200002
 	GameCauseEquipBagLimit int32 = 1200003
 )
 
 var gameCauseTexts = map[int32]string{
-	GameCauseMainlineHarvest: "主线资源收割",
-	GameCauseMainlineNpcOpen: "NPC开启",
-	GameCauseMainlineFinTask: "完成主线任务",
-	GameCauseMainlineDrop:    "主线战斗掉落",
-	GameCauseMainlineBox:     "领取主线宝箱",
-	GameCauseMainlineRevive:  "主线战斗复活",
-	GameCauseMainlineHang:    "主线离线挂机",
-	GameCauseBagQuickBuy:     "快捷购买",
-	GameCauseHeroOnCreate:    "创号初始化",
-	GameCauseEquipChange:     "装备变更",
-	GameCauseEquipSalvage:    "装备分解",
-	GameCauseEquipBagLimit:   "装备背包超限",
+	GameCauseMainlineHarvest:    "主线资源收割",
+	GameCauseMainlineNpcOpen:    "NPC开启",
+	GameCauseMainlineFinTask:    "完成主线任务",
+	GameCauseMainlineDrop:       "主线战斗掉落",
+	GameCauseMainlineBox:        "领取主线宝箱",
+	GameCauseMainlineRevive:     "主线战斗复活",
+	GameCauseMainlineHang:       "主线离线挂机",
+	GameCauseBagQuickBuy:        "快捷购买",
+	GameCauseHeroOnCreate:       "创号初始化",
+	GameCauseCampActivateTalent: "训练营激活天赋",
+	GameCauseEquipChange:        "装备变更",
+	GameCauseEquipSalvage:       "装备分解",
+	GameCauseEquipBagLimit:      "装备背包超限",
 }
 
 func gameCauseText(code int32) string {

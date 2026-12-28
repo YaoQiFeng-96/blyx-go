@@ -604,32 +604,74 @@ func (r *HeroRepo) ListByPid(ctx context.Context, pid int64) ([]*Hero, error) {
 	return out, rows.Err()
 }
 
-// ---------- training_camp (read side) ----------
+// ---------- training_camp ----------
 
-// TrainingCampRepo reads training_camp rows.
+// TrainingCamp mirrors the `training_camp` table (Java
+// module.trainingCamp.model.TrainingCamp).
+type TrainingCamp struct {
+	Pid         int64
+	MaxPeoples  int32
+	Level       int32
+	ExpertLevel int32
+	DailyTime   time.Time
+}
+
+// TrainingCampRepo provides CRUD for training_camp rows (OneToOneService).
 type TrainingCampRepo struct{ db *sql.DB }
 
 func NewTrainingCampRepo(db *sql.DB) *TrainingCampRepo { return &TrainingCampRepo{db: db} }
 
+// Get returns the training camp row of a player or (nil, nil).
+func (r *TrainingCampRepo) Get(ctx context.Context, pid int64) (*TrainingCamp, error) {
+	tc := &TrainingCamp{}
+	var daily sql.NullTime
+	err := r.db.QueryRowContext(ctx,
+		"SELECT pid, COALESCE(max_peoples,0), COALESCE(level,0), COALESCE(expert_level,0), daily_time FROM training_camp WHERE pid = ? LIMIT 1", pid).
+		Scan(&tc.Pid, &tc.MaxPeoples, &tc.Level, &tc.ExpertLevel, &daily)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	tc.DailyTime = timeVal(daily)
+	return tc, nil
+}
+
+// Insert inserts a training_camp row.
+func (r *TrainingCampRepo) Insert(ctx context.Context, tc *TrainingCamp) error {
+	now := time.Now()
+	_, err := r.db.ExecContext(ctx,
+		"INSERT INTO training_camp (insert_time, update_time, pid, max_peoples, level, expert_level, daily_time) VALUES (?,?,?,?,?,?,?)",
+		nullTime(now), nullTime(now), tc.Pid, tc.MaxPeoples, tc.Level, tc.ExpertLevel, nullTime(tc.DailyTime))
+	return err
+}
+
+// Update persists a training_camp row.
+func (r *TrainingCampRepo) Update(ctx context.Context, tc *TrainingCamp) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE training_camp SET update_time=?, max_peoples=?, level=?, expert_level=?, daily_time=? WHERE pid=?",
+		nullTime(time.Now()), tc.MaxPeoples, tc.Level, tc.ExpertLevel, nullTime(tc.DailyTime), tc.Pid)
+	return err
+}
+
 // MaxPeoples returns max_peoples of a player's training camp (0 when the row
 // does not exist yet, mirroring Java's createWhenNull default).
 func (r *TrainingCampRepo) MaxPeoples(ctx context.Context, pid int64) (int32, error) {
-	var v int32
-	err := r.db.QueryRowContext(ctx, "SELECT COALESCE(max_peoples,0) FROM training_camp WHERE pid = ? LIMIT 1", pid).Scan(&v)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
+	tc, err := r.Get(ctx, pid)
+	if err != nil || tc == nil {
+		return 0, err
 	}
-	return v, err
+	return tc.MaxPeoples, nil
 }
 
 // ExpertLevel returns expert_level of a player's training camp (0 when absent).
 func (r *TrainingCampRepo) ExpertLevel(ctx context.Context, pid int64) (int32, error) {
-	var v int32
-	err := r.db.QueryRowContext(ctx, "SELECT COALESCE(expert_level,0) FROM training_camp WHERE pid = ? LIMIT 1", pid).Scan(&v)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
+	tc, err := r.Get(ctx, pid)
+	if err != nil || tc == nil {
+		return 0, err
 	}
-	return v, err
+	return tc.ExpertLevel, nil
 }
 
 // ---------- equip ----------

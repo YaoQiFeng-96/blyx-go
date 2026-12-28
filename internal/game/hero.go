@@ -100,10 +100,10 @@ func (st stubFightingSystem) calculateTroopAttr(context.Context, *Service, int64
 func (s *Service) initFightingSystems() {
 	s.fightingSystems = []heroFightingSystem{
 		baseFightingSystem{},
-		stubFightingSystem{scopeTrainingCamp}, // TODO: TrainingCampAttrService（训练营普通/高级属性）
-		stubFightingSystem{scopeHandbook},     // TODO: HandbookFightingService
-		equipAttrSystem{},                     // EquipAttrService
-		stubFightingSystem{scopeEvilCatalog},  // TODO: EvilAttrService
+		trainingCampAttrSystem{},             // TrainingCampAttrService（训练营普通/高级属性）
+		stubFightingSystem{scopeHandbook},    // TODO: HandbookFightingService
+		equipAttrSystem{},                    // EquipAttrService
+		stubFightingSystem{scopeEvilCatalog}, // TODO: EvilAttrService
 	}
 }
 

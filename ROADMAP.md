@@ -107,7 +107,15 @@
   - 推送：`EquipWearInfoResponse(1200002)` DETAIL 推送；`BagInfoResponse.equips` 补齐；`ThingAddCause` 传递 GameCause/remark 写日志（主线各奖励已接入对应 cause）
   - 验收：e2e_equip.sh 111 项通过（地图宝箱掉落装备、鉴定词条校验、锁/换装/替换/一键/单件与批量分解、套装 2 件属性精确增量、装备日志、DETAIL 推送）
   - TODO：装备超 200 上限时 Java 走邮件 `MailTemplate.EQUIP_LIMIT`（邮件模块未迁，目前记 ERROR 后丢弃）；`PrivilegeNormal.isEquipSalvageDouble` 分解翻倍未接入（恒 false）；`EquipHandler.godFinger`/GM 删除未迁
-- 下一步：`TrainingCampAttrService`/`HandbookFightingService`/`EvilAttrService` 三个属性系统；`HeroLogger` 战力日志（x1_4_log）；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
+- ✅ 训练营模块 `M3-C5`：
+  - 设计表：`TrainingGeneralCamp`（按 id 累加 `levelAttr`）、`TrainingExpertCamp`（type 1 行按 BattleAttr buff 累加 `levelAttr`，非 type 1 为 null，与 Java `loadAfterAllReady` 一致）
+  - `internal/store`：`training_camp` 完整读写（`Get/Insert/Update`，JSON 字段语义对齐 Java 实体，`daily_time` 懒建时取当前时间）
+  - `internal/game/trainingcamp.go`：`getTrainingCampEntity`（懒建行）、`TrainingCampAttrService`（普通 + 高级训练营属性并入团队属性并 `settleBaseAttr`，已接入 `heroFightingSystems` 替换占位）、`TrainingCampActivate`（普通 1 / 高级 2：等级校验 `900002`、`ThingCost` 扣消耗、高级 type 3 重算 `maxPeoples`、type 2 检查并推送新功能、升级后 `calculateAllHeroAttr`、触发 `TrainingCampUpLevelEvent` 的 `TRAININGCAMP_UP_LEVEL` + `TROOP_NUM` 任务事件）
+  - Handler：`TrainingCampActivateTalentRequest(900002)`；DETAIL 推送 `TrainingCampInfoResponse(900001)`（`max_peoples + troop_init_num`）；`Formation` 上限与 `FunctionOpen` 条件 type 3 改用 `training_camp` 实体
+  - `GameCause` 新增 `CAMP_ACTIVATE_TALENT(900001)`；`TipsCode` 新增 `COST_IS_EMPTY(900001)`/`LEVEL_NOT_ENOUGH(900002)`
+  - 验收：e2e_tc.sh 108 项通过（懒建行、普通/高级逐级激活与消耗、等级不足/消耗不足/满级/非法类型错误码、累计属性与高级非 type1 属性清空对齐 Java、atkRate/hpRate float32 缩放、maxPeoples 重算、TROOP_NUM/TRAININGCAMP_UP_LEVEL 任务事件、10055 功能开启、DETAIL 推送）
+  - TODO：训练营 `daily_time` 的每日重置逻辑 Java 已注释（无行为）；无
+- 下一步：`HandbookFightingService`/`EvilAttrService` 属性系统；`HeroLogger` 战力日志（x1_4_log）；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
 - 后续：`bag` 使用道具/快捷购买、`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
 - 后续：`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
 - 后续：创号补齐各 `PlayerOneToOneService` 关联表行（`training_camp`、`equip_wear` 等）

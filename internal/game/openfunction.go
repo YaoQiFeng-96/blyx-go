@@ -127,11 +127,12 @@ func (s *Service) functionConditionMet(ctx context.Context, playerID int64, kind
 		// 这个条件已经废弃，Java 直接返回 true
 		return true
 	case OpenTypeTrainingCampLevel:
-		expert, err := s.trainingCamp.ExpertLevel(ctx, playerID)
-		if err != nil {
+		// TrainingCampCondition.functionOpenOrNot
+		tc, err := s.getTrainingCampEntity(ctx, playerID)
+		if err != nil || tc == nil {
 			return false
 		}
-		return expert >= int32(cond)
+		return tc.ExpertLevel >= int32(cond)
 	case OpenTypeOpenDays:
 		si, err := s.mainServerInfo(ctx)
 		if err != nil {

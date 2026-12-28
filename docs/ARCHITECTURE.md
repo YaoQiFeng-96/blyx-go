@@ -48,6 +48,7 @@ message MessageWrapper {
 | `Z装备表_Equip` / `Z装备品质概率表_EquipRate` | 装备配置（基础属性/附加属性库/分解/套装）与鉴定品质区间权重 |
 | `Z装备附加属性库_EquipattrStash` / `Z装备套装属性表_EquipSuitAttr` | 装备随机词条候选（按 stashId 分组）与套装件数属性 |
 | `K快捷购买表_QuickBuying` | 快捷购买（道具 id → 每份数量 + 消耗） |
+| `X训练营普通属性加成表_TrainingGeneralCamp` / `X训练营高级属性加成表_TrainingExpertCamp` | 训练营等级属性（按 id 累加 `levelAttr`；高级仅 type 1 行有属性，buff 为 `BattleAttr` id） |
 | `map-server/*.json` | 区域刷怪/资源点（`MapCache`） |
 
 复合单元格用 `#` 分隔字段、`|` 分隔对象（对应 Java `X1SeparatorDesignParser`：`reward`/`cost`/`keyv`/`attr` 为 `item#num|item#num`，`int[]` 为 `1#1#1`）。
@@ -133,14 +134,15 @@ client ──binary frame──▶ gorilla/websocket
 4. 模块行数据（`formation`/`home`/`open_function`/`mainline_player`/`mainline_scene`）按 Java `createWhenNull` 语义懒建行；JSON 列（`positions`、`producers`、`building_opening`、`function_ids`、`guides`、`task`、`parallel_tasks`、opening 等）字段名与 Java 实体一致，未修改的列原样写回。
 5. 创号事件：`createPlayer` 成功后调用 `onPlayerCreate`（Java `PlayerCreateEvent`：先 `ThingAdd(hero_on_create)` 赠送默认英雄 1020001，再创建主线编队 + 主线首场景 + `mainline_player.curr_scene=1000`，顺序与 Java 一致）。
 6. 道具/货币统一走 `ThingAdd`/`ThingCost`（`internal/game/thing.go`，对应 Java `ThingService`）：按 `Item.kind` 分组到 `thingStorer`，不足时返回对应 TipsCode（金币/钻石/木/肉/矿/背包道具/英雄碎片缺失）；改动后推 `ThingChangeMessage(500002)` 到在线会话（`cmd/gameserver` 启动时通过 `svc.SetPusher` 注入）。`ThingAddCause` 可额外传 `GameCause`/remark（装备 Storer 用于写 `equip_log`）。
-7. 英雄属性：`heroFightingSystem` 对应 Java 各 `AbstractHeroFightingSystem`（`HeroFightingService` 与 `EquipAttrService` 已实现，训练营/图鉴/邪物为占位），`settleAttr` + `calculateFighting` 用 float32 运算对齐 Java，`hero.panel_attr` 存 `PbBattleAttr` 的 JSON（键为 proto 字段名）。
+7. 英雄属性：`heroFightingSystem` 对应 Java 各 `AbstractHeroFightingSystem`（`HeroFightingService`、`TrainingCampAttrService` 与 `EquipAttrService` 已实现，图鉴/邪物为占位），`settleAttr` + `calculateFighting` 用 float32 运算对齐 Java，`hero.panel_attr` 存 `PbBattleAttr` 的 JSON（键为 proto 字段名）。
 8. 定时/事件：后续提供 `internal/schedule`、`internal/eventbus`。
 9. 装备模块（`internal/game/equip.go`）：`EquipStorer`(kind 300) 每件装备生成 `equip` 实例行（上限 200，add/delete 写 `x1_4_log.equip_log_YYYYMM`，`ThingChangeMessage` 的 `PbThing.data` 为 `PbEquip`）；`EquipAttrService` 汇总穿戴装备随机词条 + 配置基础属性 + 套装件数属性（`settleBaseAttr`）；`EquipChange/Verify/Lock/OneClick/Salvage/BatchSalvage` 对齐 `EquipHandler`；`WEAR_EQUIP`/`SALVAGE_EQUIP` 走主线任务事件总线；`EquipWearInfoResponse(1200002)` 为 DETAIL 推送，`BagInfoResponse.equips` 已填充。装备日志使用 `cfg.LogMySQLDSN`（`database.db` 的 `log` 别名），表不存在时自动建 `equip_log_YYYYMM`。
+10. 训练营模块（`internal/game/trainingcamp.go`）：`training_camp` 行按 `createWhenNull` 懒建（`daily_time=now`，Java `doDailyReset` 已注释无行为）；`TrainingCampAttrService` 把普通训练营累计属性 + 高级训练营 type 1 累计属性（buff 即 `BattleAttr` id）并入团队属性；`TrainingCampActivateTalentRequest(900002)` 普通(1)/高级(2)：等级校验、`ThingCost` 消耗、高级 type 3 重算 `max_peoples`（所有 type 3 且 id ≤ 当前等级求和）、type 2 检查推送新开功能、`calculateAllHeroAttr` 重算、触发 `TrainingCampUpLevelEvent`（`TRAININGCAMP_UP_LEVEL`/`TROOP_NUM` 主线任务）；`TrainingCampInfoResponse(900001)` DETAIL 推送，`max_peoples` 显示值 = `max_peoples + troop_init_num`；编队人数上限与 `FunctionOpen` 条件 3 均读取该实体。
 
 ## 6. 已知差异 / TODO
 
 - 同一账号的并发消息目前按“会话”串行，尚未按 `playerID` 归并 actor（Java 为每玩家一个 actor）；同号两个连接同时操作时靠 `lockPlayer` 兜底。
-- 尚未实现：渠道登录校验、维护白名单、训练营/图鉴/邪物属性系统、`bag` 使用道具/快捷购买、`player_detail`、`LanguageTips`、`Mail`、各玩法 handler，以及创号时其余关联表建行（目前 `bag`/`equip_wear`/`hero_troop` 等按需懒建）。
+- 尚未实现：渠道登录校验、维护白名单、图鉴/邪物属性系统、`bag` 使用道具/快捷购买、`player_detail`、`LanguageTips`、`Mail`、各玩法 handler，以及创号时其余关联表建行（目前 `bag`/`equip_wear`/`hero_troop`/`training_camp` 等按需懒建）。
 - 英雄升级/觉醒已实现；`calculateAttr` 在团队属性变化时会重算全部英雄并推 `HeroFightingChangeMessage`，编队战力同步更新并推 `FormationChangeMessage`；`calculateAllHeroAttr` 用于装备变更；`HeroLogger` 战力日志（x1_4_log）与 `HeroUpLevelEvent` 等事件订阅者待对应模块迁入。
 - 装备模块：`BagInfoResponse.equips` 已填充（按 `equip.id` 排序）；装备超 200 上限时 Java 发邮件 `EQUIP_LIMIT`，邮件模块未迁前记 ERROR 并丢弃溢出奖励；`PrivilegeNormal.isEquipSalvageDouble` 分解翻倍恒为 false；`EquipHandler.godFinger`/GM 删除未迁；`WEAR_EQUIP`/`SALVAGE_EQUIP` 主线任务没有对应配置（处理器已按 Java 实现）；资源类 `ItemType` 中招募/村庄/炼狱/日常/周常/成就积分通过 `ResourceRepo` 读取对应模块表。
 - 主线战斗上下文保存在内存（`mainline` battleType）；`cleanBattle`（离线 >30 分钟）与每日重置（露营次数/宝箱数/击杀数）尚未接入；`ThingAdd`/`ThingCost` 已带 GameCause 参数（`ThingAddCause`），其余调用点按需补 cause。

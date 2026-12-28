@@ -82,11 +82,11 @@ func buildPbFormation(f *store.Formation) *pb.PbFormation {
 // formationLimit ports TrainingCampService.getMaxTroopNum:
 // trainingCamp.maxPeoples + battleConst.troop_init_num.
 func (s *Service) formationLimit(ctx context.Context, playerID int64) int32 {
-	maxPeoples, err := s.trainingCamp.MaxPeoples(ctx, playerID)
+	limit, err := s.getMaxTroopNum(ctx, playerID)
 	if err != nil {
 		return 0
 	}
-	return maxPeoples + int32(s.tables.BattleConst.Int("troop_init_num"))
+	return limit
 }
 
 // createFormation ports FormationService.createFormation: auto-fill the

@@ -247,6 +247,25 @@ func TestLoadTables(t *testing.T) {
 			"\"*\",\"*\",\"*\"\n"+
 			"\"道具ID\",\"每份数量\",\"购买消耗\"\n"+
 			"\"1\",\"2\",\"2#1\"\n")
+	writeCSV(t, dir, "X训练营普通属性加成表_TrainingGeneralCamp.csv",
+		"\"#name TrainingGeneralCamp\",\"#unique id\",\"\",\"\"\n"+
+			"\"id\",\"level\",\"attr\",\"costThing\"\n"+
+			"\"int\",\"int\",\"attr\",\"cost\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"训练等级\",\"角色等级\",\"属性字段名\",\"消耗道具\"\n"+
+			"\"1\",\"1\",\"202#20\",\"6#1\"\n"+
+			"\"2\",\"1\",\"203#3\",\"6#1\"\n"+
+			"\"3\",\"1\",\"202#20\",\"6#2\"\n")
+	writeCSV(t, dir, "X训练营高级属性加成表_TrainingExpertCamp.csv",
+		"\"#name TrainingExpertCamp\",\"#unique id\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"level\",\"type\",\"num\",\"buff\",\"costThing\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int\",\"cost\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"高级训练营等级\",\"需要角色等级\",\"加成类型\",\"加成增量\",\"加成详情\",\"消耗道具\"\n"+
+			"\"1\",\"1\",\"3\",\"1\",\"0\",\"2000001#1\"\n"+
+			"\"2\",\"13\",\"1\",\"500\",\"206\",\"2000001#2\"\n"+
+			"\"3\",\"16\",\"1\",\"500\",\"205\",\"2000001#2\"\n"+
+			"\"4\",\"20\",\"3\",\"1\",\"0\",\"2000001#5\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -443,6 +462,34 @@ func TestLoadTables(t *testing.T) {
 	}
 	if qb := tb.QuickBuying.Get(1); qb == nil || qb.Num != 2 || len(qb.Cost) != 1 || qb.Cost[0].Item != 2 || qb.Cost[0].Num != 1 {
 		t.Fatalf("quick buying = %+v", qb)
+	}
+	tg := tb.TrainingGeneralCamp.Get(2)
+	if tg == nil || tg.Level != 1 || tg.Attr.Key != 203 || tg.Attr.Value != 3 || len(tg.CostThing) != 1 || tg.CostThing[0].Item != 6 || tg.CostThing[0].Num != 1 {
+		t.Fatalf("training general camp 2 = %+v", tg)
+	}
+	if len(tg.LevelAttr) != 2 || tg.LevelAttr[0].Key != 202 || tg.LevelAttr[0].Value != 20 || tg.LevelAttr[1].Key != 203 || tg.LevelAttr[1].Value != 3 {
+		t.Fatalf("training general camp levelAttr 2 = %+v", tg.LevelAttr)
+	}
+	if tg3 := tb.TrainingGeneralCamp.Get(3); tg3 == nil || len(tg3.LevelAttr) != 2 || tg3.LevelAttr[0].Value != 40 || tg3.LevelAttr[1].Value != 3 {
+		t.Fatalf("training general camp 3 = %+v", tg3)
+	}
+	if tb.TrainingGeneralCamp.Get(4) != nil {
+		t.Fatal("unexpected training general camp 4")
+	}
+	te1 := tb.TrainingExpertCamp.Get(1)
+	if te1 == nil || te1.Type != 3 || te1.Num != 1 || te1.HasLevelAttr || len(te1.CostThing) != 1 || te1.CostThing[0].Item != 2000001 {
+		t.Fatalf("training expert camp 1 = %+v", te1)
+	}
+	te2 := tb.TrainingExpertCamp.Get(2)
+	if te2 == nil || te2.Type != 1 || !te2.HasLevelAttr || len(te2.LevelAttr) != 1 || te2.LevelAttr[0].Key != 206 || te2.LevelAttr[0].Value != 500 {
+		t.Fatalf("training expert camp 2 = %+v", te2)
+	}
+	te3 := tb.TrainingExpertCamp.Get(3)
+	if te3 == nil || len(te3.LevelAttr) != 2 || te3.LevelAttr[0].Key != 206 || te3.LevelAttr[0].Value != 500 || te3.LevelAttr[1].Key != 205 || te3.LevelAttr[1].Value != 500 {
+		t.Fatalf("training expert camp 3 = %+v", te3)
+	}
+	if te4 := tb.TrainingExpertCamp.Get(4); te4 == nil || te4.HasLevelAttr {
+		t.Fatalf("training expert camp 4 = %+v", te4)
 	}
 }
 
