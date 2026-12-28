@@ -304,11 +304,12 @@ func (s *Service) onPlayerCreate(ctx context.Context, playerID int64) error {
 // createPlayerDatas; mail_player mirrors createWhenNull + insert (read_time
 // now, last_read_time 0 until the first onGet); daily_task/weekly_task go
 // through their getEntity which inserts createWhenNull (daily_time/weekly_time
-// now) and immediately runs the reset. Rows of unmigrated modules
-// (achievement, arena_player, day_recharge, dungeon, first_recharge,
-// golden_pig, privilege_normal, p7_qi_ri_mu_biao, purgatory, rank_player,
-// recharge_player, recruit, shop_player, tower, village, ...) are created when
-// those modules are migrated.
+// now) and immediately runs the reset; achievement builds its task map from
+// AchievementTask (all tasks unstarted). Rows of unmigrated modules
+// (arena_player, day_recharge, dungeon, first_recharge, golden_pig,
+// privilege_normal, p7_qi_ri_mu_biao, purgatory, rank_player, recharge_player,
+// recruit, shop_player, tower, village, ...) are created when those modules are
+// migrated.
 func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) error {
 	if _, err := s.getPlayerDetailEntity(ctx, playerID); err != nil {
 		return err
@@ -350,6 +351,9 @@ func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) 
 		return err
 	}
 	if _, _, err := s.getWeeklyTaskEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, _, _, err := s.getAchievementEntity(ctx, playerID); err != nil {
 		return err
 	}
 	return nil

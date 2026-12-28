@@ -775,6 +775,30 @@ func main() {
 			if proto.Unmarshal(w.Data, r) == nil {
 				fmt.Printf("   DailyWeeklyBoxResponse: type=%d boxNums=%v\n", r.GetType(), r.GetBoxNums())
 			}
+		case 3700001:
+			r := &pb.AchievementInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				ts := make([]string, 0, len(r.GetTasks()))
+				for _, t := range r.GetTasks() {
+					ts = append(ts, fmt.Sprintf("{id=%d progress=%d status=%d}", t.GetId(), t.GetProgress(), t.GetStatus()))
+				}
+				fmt.Printf("   AchievementInfoResponse: point=%d pointRewardId=%d overTasks=%v tasks=[%s]\n",
+					r.GetPoint(), r.GetPointRewardId(), r.GetOverTasks(), strings.Join(ts, ","))
+			}
+		case 3700002:
+			r := &pb.AchievementTaskRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				next := ""
+				if t := r.GetNextTask(); t != nil {
+					next = fmt.Sprintf("{id=%d progress=%d status=%d}", t.GetId(), t.GetProgress(), t.GetStatus())
+				}
+				fmt.Printf("   AchievementTaskRewardResponse: taskId=%d nextTask=%s\n", r.GetTaskId(), next)
+			}
+		case 3700003:
+			r := &pb.AchievementPointRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   AchievementPointRewardResponse: pointRewardId=%d\n", r.GetPointRewardId())
+			}
 		}
 		return true
 	}
@@ -1116,6 +1140,12 @@ func main() {
 			case "dwbox": // dwbox:<type> 1日常 2周常
 				req = &pb.DailyWeeklyBoxRequest{Type: int32(atoi(1))}
 				stop = 1400003
+			case "achtask": // achtask:<taskId>
+				req = &pb.AchievementTaskRewardRequest{TaskId: int32(atoi(1))}
+				stop = 3700002
+			case "achpoint":
+				req = &pb.AchievementPointRewardRequest{}
+				stop = 3700003
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue

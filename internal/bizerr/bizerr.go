@@ -146,6 +146,11 @@ const (
 	EviSpeedupTimeLack int32 = 2500007
 	EviPosError        int32 = 2500009
 	EviNoRunning       int32 = 2500010
+
+	AchievementTaskRewardTook int32 = 3700001
+	AchievementTaskUnDone     int32 = 3700002
+	AchievementPointNoMore    int32 = 3700003
+	AchievementPointLack      int32 = 3700004
 )
 
 var texts = map[int32]string{
@@ -275,6 +280,10 @@ var texts = map[int32]string{
 	EviSpeedupTimeLack:             "炼妖加速已用完",
 	EviPosError:                    "炼妖位置参数错误",
 	EviNoRunning:                   "当前没有正在进行的炼妖",
+	AchievementTaskRewardTook:      "该成就奖励已经领取",
+	AchievementTaskUnDone:          "该成就还没有达成",
+	AchievementPointNoMore:         "已经没有更多的成就点数奖励",
+	AchievementPointLack:           "还没有达到领取该奖励的成就点数",
 }
 
 // Error is a business error with a tips code and params.

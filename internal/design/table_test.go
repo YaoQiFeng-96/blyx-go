@@ -449,6 +449,24 @@ func TestLoadTables(t *testing.T) {
 			"\"1\",\"1\",\"1\",\"20\",\"1#50|2001003#3\"\n"+
 			"\"2\",\"1\",\"2\",\"40\",\"2#10|5#50\"\n"+
 			"\"6\",\"2\",\"1\",\"200\",\"1#100|5#200\"\n")
+	writeCSV(t, dir, "C成就任务表_AchievementTask.csv",
+		"\"#name AchievementTask\",\"#unique id\",\"#index preTask\",\"#collector taskType\",\"\",\"\"\n"+
+			"\"id\",\"preTask\",\"taskType\",\"taskParams\",\"taskTargetNum\",\"rewards\"\n"+
+			"\"int\",\"int\",\"string\",\"int[]\",\"long\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"任务ID\",\"前置任务\",\"任务类型\",\"任务参数\",\"任务完成目标数量\",\"奖励\"\n"+
+			"\"1001\",\"0\",\"LOGIN\",\"\",\"2\",\"101#10|1#50\"\n"+
+			"\"1002\",\"1001\",\"LOGIN\",\"\",\"4\",\"101#10|1#50\"\n"+
+			"\"1101\",\"0\",\"ROLE_LEVEL\",\"\",\"10\",\"101#10|7#30\"\n"+
+			"\"1201\",\"0\",\"KILL_TYPE_MONSTER\",\"1\",\"5\",\"103#20\"\n")
+	writeCSV(t, dir, "C成就点数奖励表_AchievementPoints.csv",
+		"\"#name AchievementPoints\",\"#unique id\",\"\"\n"+
+			"\"id\",\"needPoint\",\"rewards\"\n"+
+			"\"int\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\"\n"+
+			"\"奖励ID\",\"需要点数\",\"奖励\"\n"+
+			"\"1\",\"100\",\"2#250\"\n"+
+			"\"2\",\"150\",\"2#250\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -908,6 +926,42 @@ func TestLoadTables(t *testing.T) {
 	}
 	if gb := tb.DailyWeeklyGiftBox.FindByTypeRewardNum(2, 2); gb != nil {
 		t.Fatalf("gift box find (2,2) = %+v", gb)
+	}
+	at := tb.AchievementTask.Get(1002)
+	if at == nil || at.PreTask != 1001 || at.TaskType != "LOGIN" || len(at.TaskParams) != 0 || at.TaskTargetNum != 4 ||
+		len(at.Rewards) != 2 || at.Rewards[0].Item != 101 || at.Rewards[1].Item != 1 || at.Rewards[1].Num != 50 {
+		t.Fatalf("achievement task 1002 = %+v", at)
+	}
+	at3 := tb.AchievementTask.Get(1201)
+	if at3 == nil || len(at3.TaskParams) != 1 || at3.TaskParams[0] != 1 || at3.TaskTargetNum != 5 ||
+		len(at3.Rewards) != 1 || at3.Rewards[0].Item != 103 || at3.Rewards[0].Num != 20 {
+		t.Fatalf("achievement task 1201 = %+v", at3)
+	}
+	if tb.AchievementTask.Get(9999) != nil || len(tb.AchievementTask.All()) != 4 {
+		t.Fatalf("achievement task table = %+v", tb.AchievementTask.All())
+	}
+	if next := tb.AchievementTask.FindByPreTask(1001); next == nil || next.ID != 1002 {
+		t.Fatalf("achievement find preTask 1001 = %+v", next)
+	}
+	// preTaskIndex is put in file order: duplicate preTask 0 keeps the last row.
+	if first := tb.AchievementTask.FindByPreTask(0); first == nil || first.ID != 1201 {
+		t.Fatalf("achievement find preTask 0 = %+v", first)
+	}
+	if types := tb.AchievementTask.TaskTypes(); len(types) != 3 || types[0] != "LOGIN" || types[1] != "ROLE_LEVEL" || types[2] != "KILL_TYPE_MONSTER" {
+		t.Fatalf("achievement task types = %v", types)
+	}
+	if cols := tb.AchievementTask.Collector("LOGIN"); len(cols) != 2 || cols[0].ID != 1001 || cols[1].ID != 1002 {
+		t.Fatalf("achievement LOGIN collector = %+v", cols)
+	}
+	if cols := tb.AchievementTask.Collector("NOPE"); cols != nil {
+		t.Fatalf("achievement NOPE collector = %+v", cols)
+	}
+	ap1 := tb.AchievementPoints.Get(1)
+	if ap1 == nil || ap1.NeedPoint != 100 || len(ap1.Rewards) != 1 || ap1.Rewards[0].Item != 2 || ap1.Rewards[0].Num != 250 {
+		t.Fatalf("achievement points 1 = %+v", ap1)
+	}
+	if tb.AchievementPoints.Get(3) != nil || len(tb.AchievementPoints.All()) != 2 {
+		t.Fatalf("achievement points table = %+v", tb.AchievementPoints.All())
 	}
 }
 

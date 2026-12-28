@@ -77,6 +77,7 @@ type Service struct {
 	mailLogs        *store.MailLogRepo
 	dailyTasks      *store.DailyTaskRepo
 	weeklyTasks     *store.WeeklyTaskRepo
+	achievements    *store.AchievementRepo
 
 	events *eventbus.Bus
 
@@ -154,6 +155,7 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		mailLogs:        store.NewMailLogRepo(logDB),
 		dailyTasks:      store.NewDailyTaskRepo(db),
 		weeklyTasks:     store.NewWeeklyTaskRepo(db),
+		achievements:    store.NewAchievementRepo(db),
 		events:          eventbus.New(),
 		battleCtxs:      map[int64]*battleContext{},
 		currBattle:      map[int64]*battleContext{},

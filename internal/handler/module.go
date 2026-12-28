@@ -380,4 +380,16 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.DailyWeeklyBoxRequest)
 		return svc.DailyWeeklyBox(context.Background(), ctx.Sess.PlayerID(), req.GetType())
 	})
+
+	// ---------- AchievementHandler ----------
+
+	// taskReward (3700002)
+	r.Register(&pb.AchievementTaskRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.AchievementTaskRewardRequest)
+		return svc.AchievementTaskReward(context.Background(), ctx.Sess.PlayerID(), req.GetTaskId())
+	})
+	// pointReward (3700003)
+	r.Register(&pb.AchievementPointRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.AchievementPointReward(context.Background(), ctx.Sess.PlayerID())
+	})
 }

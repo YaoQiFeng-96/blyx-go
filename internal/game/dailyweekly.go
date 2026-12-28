@@ -21,12 +21,6 @@ const (
 	dailyWeeklyWeekly int32 = 2
 )
 
-// GameCause values (x1-design constant/GameCause.java).
-const (
-	GameCauseDailyWeeklyActiveBoxReward int32 = 1400001
-	GameCauseDailyWeeklyTask            int32 = 1400002
-)
-
 // ---------- task list JSON ----------
 
 // parseTaskList decodes the JSON list of Task{id,process,status} stored in

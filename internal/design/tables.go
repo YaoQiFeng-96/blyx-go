@@ -52,6 +52,8 @@ type Tables struct {
 	Mail                *MailTable
 	DailyWeeklyTask     *DailyWeeklyTaskTable
 	DailyWeeklyGiftBox  *DailyWeeklyGiftBoxTable
+	AchievementTask     *AchievementTaskTable
+	AchievementPoints   *AchievementPointsTable
 	PrivilegeBoost      *PrivilegeBoostTable
 	PrivilegeBoostType  *PrivilegeBoostTypeTable
 	TrainingGeneralCamp *TrainingGeneralCampTable
@@ -124,6 +126,8 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"Mail", func(t *Tables, raw *Table) { t.Mail = newMailTable(raw) }},
 		{"DailyWeeklyTask", func(t *Tables, raw *Table) { t.DailyWeeklyTask = newDailyWeeklyTaskTable(raw) }},
 		{"DailyWeeklyGiftBox", func(t *Tables, raw *Table) { t.DailyWeeklyGiftBox = newDailyWeeklyGiftBoxTable(raw) }},
+		{"AchievementTask", func(t *Tables, raw *Table) { t.AchievementTask = newAchievementTaskTable(raw) }},
+		{"AchievementPoints", func(t *Tables, raw *Table) { t.AchievementPoints = newAchievementPointsTable(raw) }},
 		{"PrivilegeBoost", func(t *Tables, raw *Table) { t.PrivilegeBoost = newPrivilegeBoostTable(raw) }},
 		{"PrivilegeBoostType", func(t *Tables, raw *Table) { t.PrivilegeBoostType = newPrivilegeBoostTypeTable(raw) }},
 		{"TrainingGeneralCamp", func(t *Tables, raw *Table) { t.TrainingGeneralCamp = newTrainingGeneralCampTable(raw) }},

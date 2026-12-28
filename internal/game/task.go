@@ -20,9 +20,10 @@ const (
 
 // Task system types (PbTaskSystemType / module.task.TaskSystem).
 const (
-	taskSystemMainline int32 = 1
-	taskSystemDaily    int32 = 2
-	taskSystemWeekly   int32 = 3
+	taskSystemMainline    int32 = 1
+	taskSystemDaily       int32 = 2
+	taskSystemWeekly      int32 = 3
+	taskSystemAchievement int32 = 7
 )
 
 // Task type identities (module.task.TaskType).
@@ -377,11 +378,13 @@ func (s *Service) emitTaskChangesOnPlayer(ctx context.Context, pid int64, mp *ma
 	if msg := s.applyWeeklyTaskChanges(ctx, pid, changes); msg != nil {
 		s.pushToPlayer(pid, msg)
 	}
+	s.applyAchievementTaskChanges(ctx, pid, changes)
 }
 
-// collectTaskChangeMessages applies changes to the MAINLINE, DAILY_TASK and
-// WEEKLY_TASK containers (in that order) and returns the PlayerTaskChangeMessage
-// pushes without sending them.
+// collectTaskChangeMessages applies changes to the MAINLINE, DAILY_TASK,
+// WEEKLY_TASK and ACHIEVEMENT containers (in that order) and returns the
+// PlayerTaskChangeMessage pushes without sending them. The achievement system
+// pushes nothing; its updates are persisted directly.
 func (s *Service) collectTaskChangeMessages(ctx context.Context, pid int64, changes []taskChange) []proto.Message {
 	var out []proto.Message
 	if mp, err := s.loadMainlinePlayer(ctx, pid); err != nil {
@@ -398,6 +401,7 @@ func (s *Service) collectTaskChangeMessages(ctx context.Context, pid int64, chan
 	if msg := s.applyWeeklyTaskChanges(ctx, pid, changes); msg != nil {
 		out = append(out, msg)
 	}
+	s.applyAchievementTaskChanges(ctx, pid, changes)
 	return out
 }
 

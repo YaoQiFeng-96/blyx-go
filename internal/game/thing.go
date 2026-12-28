@@ -60,6 +60,7 @@ func (s *Service) registerStorers() {
 		homeResourceStorer{itemKind: design.ItemKindMine, lack: bizerr.MineLack, thingID: 6, field: homeMine, limit: func(c *design.HomeStoreHouseRow) int64 { return c.Mine }},
 		dayPointStorer{},
 		weekPointStorer{},
+		achievementPointStorer{},
 		heroStorer{},
 		itemStorer{},
 		equipStorer{},
