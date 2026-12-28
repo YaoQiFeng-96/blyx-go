@@ -257,21 +257,18 @@ func (s *Service) newMainlineScene(ctx context.Context, playerID int64, identity
 	return sc, nil
 }
 
-// onPlayerCreate runs the PlayerCreateEvent listeners ported so far:
+// onPlayerCreate runs Java PlayerOneToOneService.createPlayerDatas (all
+// one-to-one player rows) followed by the PlayerCreateEvent listeners ported
+// so far:
+//   - createPlayerDatas: player_detail, login_sign, privilege_boost, bag,
+//     equip_wear, evil_furnace, hero_troop, home, open_function, training_camp,
+//     p1005_xslb_player (mainline_player is created below too)
 //   - HeroService.listen: grant battleConst hero_on_create, create the first
 //     (MAINLINE) formation
 //   - MainlineSceneService.listen: create the first scene and set curr_scene
 func (s *Service) onPlayerCreate(ctx context.Context, playerID int64) error {
-	// Java PlayerOneToOneService.createPlayerDatas: player_detail row.
-	if _, err := s.getPlayerDetailEntity(ctx, playerID); err != nil {
-		return err
-	}
-	// LoginSign is a PlayerOneToOneResetableService as well.
-	if _, err := s.getLoginSignEntity(ctx, playerID); err != nil {
-		return err
-	}
-	// VipService (PlayerOneToOneService) creates the privilege_boost row.
-	if _, err := s.getVipEntity(ctx, playerID); err != nil {
+	// PlayerOneToOneService.createPlayerDatas runs before PlayerCreateEvent.
+	if err := s.createPlayerOneToOneRows(ctx, playerID); err != nil {
 		return err
 	}
 	if items := s.tables.BattleConst.Items("hero_on_create"); len(items) > 0 {
@@ -296,6 +293,54 @@ func (s *Service) onPlayerCreate(ctx context.Context, playerID int64) error {
 	}
 	mp.row.CurrScene = scene.Identity
 	return s.mainlinePlayers.Update(ctx, mp.row)
+}
+
+// createPlayerOneToOneRows ports PlayerOneToOneService.createPlayerDatas for
+// the one-to-one services whose modules are migrated: each service's
+// createWhenNull row is inserted at player create (instead of waiting for the
+// first lazy getEntity). PlayerOneToOneResetableService rows
+// (login_sign/p1005_xslb_player) are created through their getEntity which
+// immediately runs the daily reset, matching Java's first getEntity after
+// createPlayerDatas. Rows of unmigrated modules (achievement, arena_player,
+// daily_task, weekly_task, day_recharge, dungeon, first_recharge, golden_pig,
+// mail_player, privilege_normal, p7_qi_ri_mu_biao, purgatory, rank_player,
+// recharge_player, recruit, shop_player, tower, village, ...) are created
+// when those modules are migrated.
+func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) error {
+	if _, err := s.getPlayerDetailEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getLoginSignEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getVipEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getBagEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getEquipWearEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getEvilFurnaceEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getHeroTroopEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getHomeEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.loadOpenFunction(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getTrainingCampEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, err := s.getXslbPlayerEntity(ctx, playerID); err != nil {
+		return err
+	}
+	return nil
 }
 
 // ensureFirstMainlineScene ports MainlineSceneService.listen(PlayerLoginEvent):

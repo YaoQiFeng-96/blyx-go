@@ -56,7 +56,7 @@
 - 创号事件 `PlayerCreateEvent` / 登录事件 `PlayerLoginEvent`（涉及首充、新手背包、主线等模块）
 - 登录后各模块 BASE 数据推送（目前只推 `PlayerPushEndMessage`）
 - 改名：敏感词校验（`SensitiveUtil` / 渠道 `checkName`）；非首次改名的消耗（改名卡）已在 M3-B 接入
-- `PlayerOneToOneService` 的关联表建行（`player_detail` 已在 M3-C11 创号时建行，`login_sign` 在 M3-C12、`privilege_boost` 在 M3-C13 创号时建行；`bag`、`equip_wear` 等仍按需懒建）
+- `PlayerOneToOneService` 的关联表建行（已迁移模块的一对一行已在 M3-C11/C12/C13/C14 创号时建行；未迁移模块的一对一行在各模块迁移时补齐）
 - 玩家 actor 按 playerID 维度归并（目前是“每会话一个 worker”，同号并发登录瞬间由 `lockPlayer` 兜底；后续模块共享玩家内存态时再引入按 playerID 的 actor/mailbox）
 
 ### M2 后台 HTTP 兼容层 ✅
@@ -181,7 +181,13 @@
   - Handler：`VipBuyGiftRequest/Response(3100002)`；`testclient` 新增 `vipbuy:<level>` 与 3100001/3100002 打印
   - 验收：e2e_vip.sh 48 项通过（临时 CSV：VIP0 特权 `101#10000|102#10000`、新增特权 10003 `101#2500|102#5000`、101 path 追加 3300002；创号建 privilege_boost 行 `[]`/`[]`；VipInfoResponse boosts 随 VIP 等级与已开通特权变化；vipbuy 等级不足 3100001/仙玉不足 200007/购买成功扣 188 仙玉+奖励推送 `[6 x300,1 x1000,5 x600]`+vip_gift `[1]`/重复 3100002/缺配置 10001；签到第 2 天金币 200×2.25=450 且推送保持 200；登录奖励 cause 3300001 不在 path 金币+300 原样；主线击杀经验 8×2.5=20 且推送用加成值；VIP 经验 60 升 VIP1 后 boosts 更新；删行后懒重建；boostRate 缺 Vip/PrivilegeBoost 配置 10001 且行先更新；日志无 ERROR/panic）
   - 未迁：`player_exp_log` 日志；`boostTimes` 调用方（黄金猪 GOLD_PIG_TIME=103 待黄金猪模块迁入）；家园产出加成（110/111/112）等其余 VipFuncType 随对应模块接入；`privilege_boost.privilege_list` 的开通来源（特权系统模块未迁）
-- 下一步：创号补齐其余 `PlayerOneToOneService` 关联表行（`bag`、`equip_wear`、`training_camp` 等，对齐 Java `createPlayerDatas`）；随后进入 M4 玩法模块（`mail`、`task` 日常/周常、`shop`、`recharge` 等）
+- ✅ 创号关联表建行（`PlayerOneToOneService.createPlayerDatas` 对齐）`M3-C14`：
+  - `internal/game/mainline.go` `onPlayerCreate` 新增 `createPlayerOneToOneRows`：在 `PlayerCreateEvent`（hero_on_create / 首编队 / 首场景）之前创建已迁移模块的一对一行：`player_detail`（`chat_cds={}`）、`login_sign`（每日重置推进 05:00）、`privilege_boost`（`[]`/`[]`）、`bag`（`id_grid_map={}`）、`equip_wear`（`wearing={}`）、`evil_furnace`（`refine_detail=[]`）、`hero_troop`（空 `troop_attr` JSON）、`home`（`store_lv=0`、资源 0、`producers={}`、`building_opening={}`）、`open_function`（`function_ids=[]`、`guides={}`，登录后按原逻辑开启初始功能）、`training_camp`（`level/expert_level/max_peoples=0`、`daily_time=now`）、`p1005_xslb_player`（`daily_limits={}`/`life_limits={}`、`daily_time` 推进 05:00）；`mainline_player`/首场景/首编队/默认英雄仍由后续步骤创建
+  - 未迁移模块的一对一行（achievement、arena_player、daily_task、weekly_task、day_recharge、dungeon、first_recharge、golden_pig、mail_player、privilege_normal、p1007_qi_ri_mu_biao、purgatory、rank_player、recharge_player、recruit、shop_player、tower、village 等）在各模块迁移时按其 `createWhenNull` 补齐并在 `createPlayerOneToOneRows` 接入
+  - 测试脚本：所有 e2e 清理循环与孤儿清理统一为已迁移 pid 表全集（formation/home/open_function/mainline_player/mainline_scene/hero/hero_troop/training_camp/hand_book/bag/equip/equip_wear/evil/evil_furnace/p1005_xslb_player/p1005_xian_shi_li_bao/player_detail/login_sign/privilege_boost）；`cleanup_logs.sh` 清理并统计全部孤立行；e2e_m2 清理链同步补全
+  - 验收：e2e_create.sh 30 项通过（创号后 11 张一对一行存在且默认值正确、mainline_player/mainline_scene/hero/formation 就绪；DETAIL 推送 Bag/EquipWear/TrainingCamp/Home/OpenFunction/LoginSign/Vip 正常；重登行数不重复；删除 bag/equip_wear 后懒重建 `{}`；日志无 ERROR/panic；清理后已迁移 pid 表孤儿行 0）
+  - 未迁：上述未迁移模块的创号行；`player_exp_log` 等日志表
+- 下一步：进入 M4 玩法模块（`mail`、`task` 日常/周常、`shop`、`recharge`、`goldenpig` 等；迁移各模块时一并接入其 `createWhenNull` 创号行）
 
 ### M4 玩法模块逐个迁移
 按客户端功能面板逐模块移植（achievement/arena/chat/dailyWeekly/dayRecharge/dungeon/evil/firstRecharge/friend/goldenpig/handbook/home/loginsign/mail/mainline/openFunction/privilege/promotion/purgatory/rank/recharge/recruit/shop/task/tower/trainingCamp/treasure/village/vip 等）。
