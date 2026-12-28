@@ -93,6 +93,14 @@ func main() {
 		}
 		fmt.Printf("   %s: handbooks=%d [%s]\n", tag, len(list), strings.Join(books, ","))
 	}
+	printEvilDetails := func(tag string, list []*pb.PbRefineEvilDetail) {
+		parts := make([]string, 0, len(list))
+		for _, d := range list {
+			parts = append(parts, fmt.Sprintf("{pos=%d soul=%d status=%d start=%d end=%d}",
+				d.GetPosition(), d.GetEvilSoulId(), d.GetStatus(), d.GetStartTime(), d.GetEndTime()))
+		}
+		fmt.Printf("   %s: details=%d [%s]\n", tag, len(list), strings.Join(parts, ","))
+	}
 	send := func(m proto.Message) {
 		pid, ok := pbmap.ProtoID(m)
 		if !ok {
@@ -587,6 +595,50 @@ func main() {
 			if proto.Unmarshal(w.Data, r) == nil {
 				fmt.Printf("   HandbookSuitActiveResponse: suitId=%d\n", r.GetSuitId())
 			}
+		case 2500001:
+			r := &pb.RefineEvilInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				printEvilDetails("RefineEvilInfoResponse", r.GetRefineEvilDetail())
+				evils := make([]string, 0, len(r.GetEvils()))
+				for _, e := range r.GetEvils() {
+					evils = append(evils, fmt.Sprintf("{identity=%d level=%d fragment=%d}", e.GetIdentity(), e.GetLevel(), e.GetFragment()))
+				}
+				fmt.Printf("     evils=%d [%s] speedUpTime=%d\n", len(r.GetEvils()), strings.Join(evils, ","), r.GetSpeedUpTime())
+			}
+		case 2500002:
+			r := &pb.RefineEvilSoulResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				d := r.GetRefineEvilDetail()
+				fmt.Printf("   RefineEvilSoulResponse: detail={pos=%d soul=%d start=%d end=%d}\n",
+					d.GetPosition(), d.GetEvilSoulId(), d.GetStartTime(), d.GetEndTime())
+			}
+		case 2500003:
+			r := &pb.RefineEvilRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				printEvilDetails("RefineEvilRewardResponse", r.GetRefineEvilDetail())
+				things := make([]string, 0, len(r.GetReceipt().GetThings()))
+				for _, t := range r.GetReceipt().GetThings() {
+					things = append(things, fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum()))
+				}
+				fmt.Printf("     receipt=[%s]\n", strings.Join(things, ","))
+			}
+		case 2500004:
+			r := &pb.RefineEvilOnclickResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				printEvilDetails("RefineEvilOnclickResponse", r.GetRefineEvilDetail())
+			}
+		case 2500005:
+			r := &pb.RefineEvilUpLevelResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				e := r.GetEvil()
+				fmt.Printf("   RefineEvilUpLevelResponse: evil={identity=%d level=%d fragment=%d}\n",
+					e.GetIdentity(), e.GetLevel(), e.GetFragment())
+			}
+		case 2500006:
+			r := &pb.RefineEvilSpeedUpResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				printEvilDetails("RefineEvilSpeedUpResponse", r.GetRefineEvilDetail())
+			}
 		}
 		return true
 	}
@@ -874,6 +926,21 @@ func main() {
 			case "hbsuit": // hbsuit:<suit>
 				req = &pb.HandbookSuitActiveRequest{SuitId: int32(atoi(1))}
 				stop = 3900005
+			case "eviladdsoul": // eviladdsoul:<soulId>
+				req = &pb.RefineEvilSoulRequest{EvilSoulId: int32(atoi(1))}
+				stop = 2500002
+			case "evilreward": // evilreward:<position>
+				req = &pb.RefineEvilRewardRequest{Position: int32(atoi(1))}
+				stop = 2500003
+			case "evilonclick":
+				req = &pb.RefineEvilOnclickRequest{}
+				stop = 2500004
+			case "evilevel": // evilevel:<identity>
+				req = &pb.RefineEvilUpLevelRequest{Identity: int32(atoi(1))}
+				stop = 2500005
+			case "evilspeed": // evilspeed:<type>:<buyTime 0/1>
+				req = &pb.RefineEvilSpeedUpRequest{Type: int32(atoi(1)), BuyTime: atoi(2) != 0}
+				stop = 2500006
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue

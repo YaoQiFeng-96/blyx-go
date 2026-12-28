@@ -49,6 +49,10 @@ type Tables struct {
 	HandbookLevel       *HandbookLevelTable
 	HandbookSuit        *HandbookSuitTable
 	HandbookProcessor   *HandbookProcessorTable
+	EvilCatalog         *EvilCatalogTable
+	EvilType            *EvilTypeTable
+	EvilSuit            *EvilSuitTable
+	EvilSoul            *EvilSoulTable
 	Maps                *MapCache
 }
 
@@ -105,6 +109,10 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"HandbookLevel", func(t *Tables, raw *Table) { t.HandbookLevel = newHandbookLevelTable(raw) }},
 		{"HandbookSuit", func(t *Tables, raw *Table) { t.HandbookSuit = newHandbookSuitTable(raw) }},
 		{"HandbookProcessor", func(t *Tables, raw *Table) { t.HandbookProcessor = newHandbookProcessorTable(raw) }},
+		{"EvilCatalog", func(t *Tables, raw *Table) { t.EvilCatalog = newEvilCatalogTable(raw) }},
+		{"EvilType", func(t *Tables, raw *Table) { t.EvilType = newEvilTypeTable(raw) }},
+		{"EvilSuit", func(t *Tables, raw *Table) { t.EvilSuit = newEvilSuitTable(raw) }},
+		{"EvilSoul", func(t *Tables, raw *Table) { t.EvilSoul = newEvilSoulTable(raw) }},
 	}
 	for _, l := range loaders {
 		path, err := FindTableFile(csvPath, l.name)

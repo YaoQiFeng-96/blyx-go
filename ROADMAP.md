@@ -122,7 +122,16 @@
   - Handler：`HandbookLevelUpRequest(3900002)`、`HandbookTakeRewardRequest(3900003)`、`HandbookIdentityRewardRequest(3900004)`、`HandbookSuitActiveRequest(3900005)`；DETAIL 推送 `HandbookInfoResponse(3900001)`
   - `GameCause` 新增 `HANDBOOK_LEVEL_UP(3900001)`/`HANDBOOK_REWARD(3900002)`/`HANDBOOK_SUIT(3900003)`；`TipsCode` 新增 `ERROR_PARAM(200013)` 与 `HANDBOOK_*` 3900001..3900009
   - 验收：e2e_hb.sh 91 项通过（懒建三行、英雄/怪物图鉴升级与消耗、等级不足/英雄未拥有/元素不属于图鉴/满级/道具不足/参数错误、元素奖励与重复领取/未升级、总览积分奖励与钻石发放、套装未满足/激活/重复激活、图鉴属性与套装属性精确面板增量、DETAIL 推送、JSON 落库格式）
-- 下一步：`EvilAttrService` 属性系统；`HeroLogger` 战力日志（x1_4_log）；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
+- ✅ 妖录/炼妖模块 `M3-C7`：
+  - 设计表：`EvilCatalog`（identity+level 索引，末阶 `costBody=0` 表示满级）、`EvilType`（`identity` 首列，`LoadTable` 兼容）、`EvilSuit`（suitId 分组，档位 `suitNum` 递增）、`EvilSoul`（按品质降序排序列表对齐 `EvilSoulCache.getSortList`）
+  - `internal/store`：`evil`（pid+identity，level/fragment）、`evil_furnace`（`speed_up_time`、`refine_detail` JSON 数组 `{identity,startTime,endTime}`，懒建行 `[]`）
+  - `internal/game/evil.go`：`EvilAttrSystem`（已接入 `heroFightingSystems` 替换占位：每个妖傀当前阶级属性 + 按系列拥有数量取满足的最高一档套装属性，`settleBaseAttr`）；`EvilStorer`（kind 400：首次获得插入 `level=1, fragment=num-1` 并 `calculateAllHeroAttr`，重复获得累加碎片，消耗扣碎片）；`EvilSpeedUpStorer`（kind 600：`speed_up_time` 增减 `kindParam * num` 分钟）
+  - Handler：`RefineEvilSoulRequest(2500002)`（满炉校验、消耗妖魂入队、按前一位置结束时间顺延）、`RefineEvilRewardRequest(2500003)`（位置/未结束校验、固定 + 权重 `randomDrop` + 随机 `randomIn10000Ratio` 奖励、`ThingAdd` SLIENT 回执、移除位置）、`RefineEvilOnclickRequest(2500004)`（按品质降序从背包补满剩余位置，一次 `ThingCost`）、`RefineEvilUpLevelRequest(2500005)`（校验妖傀存在/满级、消耗本体碎片、升级后 `calculateAllHeroAttr`）、`RefineEvilSpeedUpRequest(2500006)`（加速当前 0 / 全部 1，加速卡分钟数 + 不足部分按 `evil_speed_cost` 钻石 `ceil(分钟/60)` 购买，`speedUpTime` 与队列时间重算与 Java 一致）
+  - 推送：`RefineEvilInfoResponse(2500001)` DETAIL 推送
+  - `GameCause` 新增 `EVIL_*` 2500001..2500006；`TipsCode` 新增 `EVI_*` 2500001..2500007/2500009/2500010
+  - 验收：e2e_evil.sh 126 项通过（创号获得妖傀与属性、升级与碎片不足/满级/未知 ID、套装 12/13 件档位替换与再计算、炼妖排队/一键补位/品质排序、领奖回执与妖录首次插入/碎片累加/背包奖励、加速当前/全部之纯加速卡/混合购买/纯钻石，DETAIL 推送）
+  - 备注：原版 `server-csv/1道具表_Item.csv` 缺少妖魂道具 2001101..2001103、妖魂奖励 2002001、加速道具 2006005 的道具行（Java 在同配置下也会 `DesignNotFound`），e2e 使用临时 CSV 副本补齐这些行并固定妖魂奖励做确定性断言
+- 下一步：`HeroLogger` 战力日志（x1_4_log）；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
 - 后续：`bag` 使用道具/快捷购买、`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
 - 后续：`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
 - 后续：创号补齐各 `PlayerOneToOneService` 关联表行（`training_camp`、`equip_wear` 等）

@@ -271,4 +271,31 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.HandbookSuitActiveRequest)
 		return svc.HandbookSuitActive(context.Background(), ctx.Sess.PlayerID(), req.GetSuitId())
 	})
+
+	// ---------- RefineEvilHandler ----------
+
+	// addSoul (2500002)
+	r.Register(&pb.RefineEvilSoulRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.RefineEvilSoulRequest)
+		return svc.EvilAddSoul(context.Background(), ctx.Sess.PlayerID(), req.GetEvilSoulId())
+	})
+	// reward (2500003)
+	r.Register(&pb.RefineEvilRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.RefineEvilRewardRequest)
+		return svc.EvilReward(context.Background(), ctx.Sess.PlayerID(), req.GetPosition())
+	})
+	// onclick (2500004)
+	r.Register(&pb.RefineEvilOnclickRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.EvilOnclick(context.Background(), ctx.Sess.PlayerID())
+	})
+	// uplevel (2500005)
+	r.Register(&pb.RefineEvilUpLevelRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.RefineEvilUpLevelRequest)
+		return svc.EvilUpLevel(context.Background(), ctx.Sess.PlayerID(), req.GetIdentity())
+	})
+	// speedUp (2500006)
+	r.Register(&pb.RefineEvilSpeedUpRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.RefineEvilSpeedUpRequest)
+		return svc.EvilSpeedUp(context.Background(), ctx.Sess.PlayerID(), req.GetType(), req.GetBuyTime())
+	})
 }

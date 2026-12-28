@@ -110,6 +110,16 @@ const (
 	HomeProduceEmpty               int32 = 1500005
 	HomeProduceNotOpenPrecondition int32 = 1500006
 	HomeProduceMaxUp               int32 = 1500010
+
+	EviFragmentLack    int32 = 2500001
+	EviFurnaceEnough   int32 = 2500002
+	EviFurnaceUndone   int32 = 2500003
+	EviIdentityWrong   int32 = 2500004
+	EviFurnaceEmpty    int32 = 2500005
+	EviMaxLevel        int32 = 2500006
+	EviSpeedupTimeLack int32 = 2500007
+	EviPosError        int32 = 2500009
+	EviNoRunning       int32 = 2500010
 )
 
 var texts = map[int32]string{
@@ -208,6 +218,15 @@ var texts = map[int32]string{
 	HomeProduceEmpty:               "当前没有资源可以领取",
 	HomeProduceNotOpenPrecondition: "该建筑未完成前置条件",
 	HomeProduceMaxUp:               "家园资源池已满级",
+	EviFragmentLack:                "妖碎片不足",
+	EviFurnaceEnough:               "炼妖炉已满",
+	EviFurnaceUndone:               "炼妖未结束",
+	EviIdentityWrong:               "妖傀ID有误",
+	EviFurnaceEmpty:                "没有妖魂在炼制",
+	EviMaxLevel:                    "该妖已经满级",
+	EviSpeedupTimeLack:             "炼妖加速已用完",
+	EviPosError:                    "炼妖位置参数错误",
+	EviNoRunning:                   "当前没有正在进行的炼妖",
 }
 
 // Error is a business error with a tips code and params.

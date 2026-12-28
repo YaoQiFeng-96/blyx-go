@@ -309,6 +309,41 @@ func TestLoadTables(t *testing.T) {
 			"\"等级\",\"所需积分\",\"奖励\"\n"+
 			"\"1\",\"20\",\"2#25\"\n"+
 			"\"2\",\"50\",\"2#25\"\n")
+	writeCSV(t, dir, "Y妖录_EvilCatalog.csv",
+		"\"#name EvilCatalog\",\"#unique id\",\"#collector identity\",\"#index identity level\",\"\"\n"+
+			"\"id\",\"identity\",\"level\",\"costBody\",\"attr\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"attr[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"标识\",\"阶级\",\"消耗本体数量\",\"属性加成\"\n"+
+			"\"1001\",\"2041101\",\"1\",\"1\",\"224#6|223#72\"\n"+
+			"\"1002\",\"2041101\",\"2\",\"2\",\"224#8|223#96\"\n"+
+			"\"1005\",\"2041101\",\"5\",\"0\",\"224#20|223#240\"\n")
+	writeCSV(t, dir, "Y妖傀类型_EvilType.csv",
+		"\"#name EvilType\",\"#unique identity\",\"#collector series\",\"\"\n"+
+			"\"identity\",\"name\",\"quality\",\"series\"\n"+
+			"\"int\",\"lang\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"标识\",\"名称\",\"品质\",\"系列\"\n"+
+			"\"2041101\",\"四时好\",\"1\",\"1\"\n"+
+			"\"2041201\",\"河狸\",\"2\",\"1\"\n"+
+			"\"2042101\",\"红月\",\"1\",\"2\"\n")
+	writeCSV(t, dir, "Y妖傀套装_EvilSuit.csv",
+		"\"#name EvilSuit\",\"#unique id\",\"#collector suitId\",\"\"\n"+
+			"\"id\",\"suitId\",\"suitNum\",\"attrs\"\n"+
+			"\"int\",\"int\",\"int\",\"attr[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"套装Id\",\"套装数量\",\"装备套装属性\"\n"+
+			"\"1\",\"1\",\"6\",\"224#240\"\n"+
+			"\"2\",\"1\",\"12\",\"223#2880\"\n"+
+			"\"3\",\"2\",\"6\",\"226#240\"\n")
+	writeCSV(t, dir, "Y妖魂_EvilSoul.csv",
+		"\"#name EvilSoul\",\"#unique id\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"name\",\"quality\",\"refineTime\",\"reward\",\"wightReward\",\"randomReward\"\n"+
+			"\"int\",\"string\",\"int\",\"int\",\"reward[]\",\"randItem[]\",\"randItem[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"妖魂ID\",\"名称\",\"品质\",\"炼化时长/时\",\"固定奖励\",\"权重奖励\",\"随机奖励\"\n"+
+			"\"2001101\",\"绿色妖魂\",\"1\",\"2\",\"1#100\",\"10000#2002001#1\",\"2000#1#1\"\n"+
+			"\"2001103\",\"紫色妖魂\",\"3\",\"10\",\"1#500\",\"5000#2002002#1|5000#2002003#1\",\"7500#1#1\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -572,6 +607,33 @@ func TestLoadTables(t *testing.T) {
 	}
 	if tb.HandbookProcessor.Get(3) != nil {
 		t.Fatal("unexpected handbook processor 3")
+	}
+	if ec := tb.EvilCatalog.Get(2041101, 2); ec == nil || ec.CostBody != 2 || len(ec.Attr) != 2 || ec.Attr[0].Key != 224 || ec.Attr[0].Value != 8 {
+		t.Fatalf("evil catalog 2041101/2 = %+v", ec)
+	}
+	if tb.EvilCatalog.Get(2041101, 3) != nil {
+		t.Fatal("unexpected evil catalog 2041101/3")
+	}
+	if et := tb.EvilType.Get(2041201); et == nil || et.Series != 1 || et.Quality != 2 || et.Name != "河狸" {
+		t.Fatalf("evil type 2041201 = %+v", et)
+	}
+	if len(tb.EvilType.All()) != 3 {
+		t.Fatalf("evil types = %d", len(tb.EvilType.All()))
+	}
+	if es := tb.EvilSuit.Collector(1); len(es) != 2 || es[0].SuitNum != 6 || es[0].Attrs[0].Key != 224 || es[1].SuitNum != 12 || es[1].Attrs[0].Key != 223 {
+		t.Fatalf("evil suit collector 1 = %+v", es)
+	}
+	if tb.EvilSuit.Collector(999) != nil {
+		t.Fatal("unexpected evil suit 999")
+	}
+	es1 := tb.EvilSoul.Get(2001101)
+	if es1 == nil || es1.RefineTime != 2 || len(es1.Reward) != 1 || es1.Reward[0].Item != 1 || es1.Reward[0].Num != 100 ||
+		len(es1.WeightReward) != 1 || es1.WeightReward[0].Rate != 10000 || es1.WeightReward[0].Item != 2002001 ||
+		len(es1.RandomReward) != 1 || es1.RandomReward[0].Rate != 2000 {
+		t.Fatalf("evil soul 2001101 = %+v", es1)
+	}
+	if sorted := tb.EvilSoul.AllSorted(); len(sorted) != 2 || sorted[0].ID != 2001103 || sorted[1].ID != 2001101 {
+		t.Fatalf("evil soul sorted = %+v", sorted)
 	}
 }
 

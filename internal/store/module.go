@@ -767,6 +767,136 @@ func (r *HandBookRepo) Update(ctx context.Context, b *HandBook) error {
 	return err
 }
 
+// ---------- evil ----------
+
+// Evil mirrors the `evil` table (Java module.evil.model.Evil).
+type Evil struct {
+	ID       int64
+	Pid      int64
+	Identity int32
+	Level    int32
+	Fragment int64
+}
+
+// EvilRepo provides CRUD for evil rows (OneToManyService).
+type EvilRepo struct{ db *sql.DB }
+
+func NewEvilRepo(db *sql.DB) *EvilRepo { return &EvilRepo{db: db} }
+
+const evilColumns = "id, pid, COALESCE(identity,0), COALESCE(level,0), COALESCE(fragment,0)"
+
+func scanEvil(sc rowScanner) (*Evil, error) {
+	e := &Evil{}
+	if err := sc.Scan(&e.ID, &e.Pid, &e.Identity, &e.Level, &e.Fragment); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// GetByPidAndIdentity returns the evil of (pid, identity) or (nil, nil).
+func (r *EvilRepo) GetByPidAndIdentity(ctx context.Context, pid int64, identity int32) (*Evil, error) {
+	e, err := scanEvil(r.db.QueryRowContext(ctx, "SELECT "+evilColumns+" FROM evil WHERE pid = ? AND identity = ? LIMIT 1", pid, identity))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// ListByPid returns all evil rows of a player ordered by id.
+func (r *EvilRepo) ListByPid(ctx context.Context, pid int64) ([]*Evil, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+evilColumns+" FROM evil WHERE pid = ? ORDER BY id", pid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Evil
+	for rows.Next() {
+		e, err := scanEvil(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// Insert inserts an evil row and fills ID.
+func (r *EvilRepo) Insert(ctx context.Context, e *Evil) error {
+	now := time.Now()
+	res, err := r.db.ExecContext(ctx,
+		"INSERT INTO evil (insert_time, update_time, pid, identity, level, fragment) VALUES (?,?,?,?,?,?)",
+		nullTime(now), nullTime(now), e.Pid, e.Identity, e.Level, e.Fragment)
+	if err != nil {
+		return err
+	}
+	if id, err := res.LastInsertId(); err == nil {
+		e.ID = id
+	}
+	return nil
+}
+
+// Update persists the mutable fields of an evil row.
+func (r *EvilRepo) Update(ctx context.Context, e *Evil) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE evil SET update_time=?, level=?, fragment=? WHERE id=?",
+		nullTime(time.Now()), e.Level, e.Fragment, e.ID)
+	return err
+}
+
+// ---------- evil_furnace ----------
+
+// EvilFurnace mirrors the `evil_furnace` table (Java
+// module.evil.model.EvilFurnace). RefineDetailJSON is the JSON list of
+// RefineEvilData{identity,startTime,endTime}.
+type EvilFurnace struct {
+	Pid              int64
+	SpeedUpTime      int64
+	RefineDetailJSON string
+}
+
+// EvilFurnaceRepo provides CRUD for the evil_furnace table (OneToOneService).
+type EvilFurnaceRepo struct{ db *sql.DB }
+
+func NewEvilFurnaceRepo(db *sql.DB) *EvilFurnaceRepo { return &EvilFurnaceRepo{db: db} }
+
+// Get returns the evil_furnace row of a player or (nil, nil).
+func (r *EvilFurnaceRepo) Get(ctx context.Context, pid int64) (*EvilFurnace, error) {
+	f := &EvilFurnace{}
+	err := r.db.QueryRowContext(ctx,
+		"SELECT pid, COALESCE(speed_up_time,0), COALESCE(refine_detail,'[]') FROM evil_furnace WHERE pid = ? LIMIT 1", pid).
+		Scan(&f.Pid, &f.SpeedUpTime, &f.RefineDetailJSON)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+// Insert inserts an evil_furnace row.
+func (r *EvilFurnaceRepo) Insert(ctx context.Context, f *EvilFurnace) error {
+	now := time.Now()
+	if f.RefineDetailJSON == "" {
+		f.RefineDetailJSON = "[]"
+	}
+	_, err := r.db.ExecContext(ctx,
+		"INSERT INTO evil_furnace (insert_time, update_time, pid, speed_up_time, refine_detail) VALUES (?,?,?,?,?)",
+		nullTime(now), nullTime(now), f.Pid, f.SpeedUpTime, f.RefineDetailJSON)
+	return err
+}
+
+// Update persists the mutable fields of an evil_furnace row.
+func (r *EvilFurnaceRepo) Update(ctx context.Context, f *EvilFurnace) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE evil_furnace SET update_time=?, speed_up_time=?, refine_detail=? WHERE pid=?",
+		nullTime(time.Now()), f.SpeedUpTime, f.RefineDetailJSON, f.Pid)
+	return err
+}
+
 // ---------- equip ----------
 
 // Equip mirrors the `equip` table (Java module.equip.model.Equip). SubAttrsJSON

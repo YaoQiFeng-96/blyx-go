@@ -86,24 +86,13 @@ func (baseFightingSystem) calculateTroopAttr(ctx context.Context, s *Service, pl
 	}
 }
 
-// stubFightingSystem stands in for fighting systems whose own modules are not
-// migrated yet (trainingCamp / handbook / equip / evil catalog): they contribute
-// nothing until their data tables are ported.
-type stubFightingSystem struct{ sc fightingScope }
-
-func (st stubFightingSystem) scope() fightingScope { return st.sc }
-func (st stubFightingSystem) calculateAttr(context.Context, *Service, *store.Hero, *pb.PbBattleAttr) {
-}
-func (st stubFightingSystem) calculateTroopAttr(context.Context, *Service, int64, *pb.PbBattleAttr) {
-}
-
 func (s *Service) initFightingSystems() {
 	s.fightingSystems = []heroFightingSystem{
 		baseFightingSystem{},
-		trainingCampAttrSystem{},             // TrainingCampAttrService（训练营普通/高级属性）
-		handbookAttrSystem{},                 // HandbookFightingService（图鉴属性/套装）
-		equipAttrSystem{},                    // EquipAttrService
-		stubFightingSystem{scopeEvilCatalog}, // TODO: EvilAttrService
+		trainingCampAttrSystem{}, // TrainingCampAttrService（训练营普通/高级属性）
+		handbookAttrSystem{},     // HandbookFightingService（图鉴属性/套装）
+		equipAttrSystem{},        // EquipAttrService
+		evilAttrSystem{},         // EvilAttrService（妖录属性/套装）
 	}
 }
 

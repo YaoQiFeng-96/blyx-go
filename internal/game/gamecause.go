@@ -24,25 +24,38 @@ const (
 	GameCauseEquipChange   int32 = 1200001
 	GameCauseEquipSalvage  int32 = 1200002
 	GameCauseEquipBagLimit int32 = 1200003
+
+	GameCauseEvilSoulRefine       int32 = 2500001
+	GameCauseEvilSoulRefineReward int32 = 2500002
+	GameCauseEvilLevelUp          int32 = 2500003
+	GameCauseEvilSoulRefineSpeed  int32 = 2500004
+	GameCauseEvilBuySpeedUpTime   int32 = 2500005
+	GameCauseEvilActive           int32 = 2500006
 )
 
 var gameCauseTexts = map[int32]string{
-	GameCauseMainlineHarvest:    "主线资源收割",
-	GameCauseMainlineNpcOpen:    "NPC开启",
-	GameCauseMainlineFinTask:    "完成主线任务",
-	GameCauseMainlineDrop:       "主线战斗掉落",
-	GameCauseMainlineBox:        "领取主线宝箱",
-	GameCauseMainlineRevive:     "主线战斗复活",
-	GameCauseMainlineHang:       "主线离线挂机",
-	GameCauseBagQuickBuy:        "快捷购买",
-	GameCauseHeroOnCreate:       "创号初始化",
-	GameCauseCampActivateTalent: "训练营激活天赋",
-	GameCauseHandbookLevelUp:    "图鉴升级",
-	GameCauseHandbookReward:     "图鉴进度奖励",
-	GameCauseHandbookSuit:       "图鉴套装激活",
-	GameCauseEquipChange:        "装备变更",
-	GameCauseEquipSalvage:       "装备分解",
-	GameCauseEquipBagLimit:      "装备背包超限",
+	GameCauseMainlineHarvest:      "主线资源收割",
+	GameCauseMainlineNpcOpen:      "NPC开启",
+	GameCauseMainlineFinTask:      "完成主线任务",
+	GameCauseMainlineDrop:         "主线战斗掉落",
+	GameCauseMainlineBox:          "领取主线宝箱",
+	GameCauseMainlineRevive:       "主线战斗复活",
+	GameCauseMainlineHang:         "主线离线挂机",
+	GameCauseBagQuickBuy:          "快捷购买",
+	GameCauseHeroOnCreate:         "创号初始化",
+	GameCauseCampActivateTalent:   "训练营激活天赋",
+	GameCauseHandbookLevelUp:      "图鉴升级",
+	GameCauseHandbookReward:       "图鉴进度奖励",
+	GameCauseHandbookSuit:         "图鉴套装激活",
+	GameCauseEquipChange:          "装备变更",
+	GameCauseEquipSalvage:         "装备分解",
+	GameCauseEquipBagLimit:        "装备背包超限",
+	GameCauseEvilSoulRefine:       "炼制妖魂",
+	GameCauseEvilSoulRefineReward: "领取炼制妖魂奖励",
+	GameCauseEvilLevelUp:          "妖傀升级",
+	GameCauseEvilSoulRefineSpeed:  "加速炼制妖魂",
+	GameCauseEvilBuySpeedUpTime:   "购买炼妖加速时间",
+	GameCauseEvilActive:           "妖傀激活",
 }
 
 func gameCauseText(code int32) string {
