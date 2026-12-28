@@ -1,0 +1,106 @@
+# 架构与协议说明
+
+## 1. 连接与协议
+
+客户端（Cocos Creator 2.4.12 web 构建）通过 WebSocket 连接游戏服（默认端口 10004；Go 本地开发配置用 10014）。
+
+- 每个 WebSocket **二进制帧** = 一个序列化的 `pb.MessageWrapper`：
+
+```proto
+message MessageWrapper {
+    int32 id = 1;        // 请求序号，服务端响应原样回传；服务端主动推送为 0
+    int32 proto_id = 2;  // 协议号
+    bytes data = 3;      // 具体消息（Proto3 序列化）
+}
+```
+
+- **协议号**：每个消息内部声明 `enum Proto { UNKNOWN = 0; ID = 200001; }`，Java 侧用 `XxxMessage.Proto.ID.getNumber()`；Go 侧 `internal/pbmap` 直接从 protobuf descriptor 读取同一个嵌套枚举，因此新增/修改 proto 只要重新 `make proto`，无需另外维护映射表。
+- 请求/响应通常共用同一个 `proto_id`（如 `LoginRequest` 与 `LoginResponse` 都是 200001）。Go 侧 handler 按**请求消息类型**注册（`reg.Register(&pb.LoginRequest{}, ...)`），响应使用请求的 `proto_id` 和 `id` 回写。
+- 错误：handler 返回 `*bizerr.Error`（或任意 error）时，网关推送 `TipsMessage{proto_id=100001, id=请求 id, code, params, dev_tips}`，对应 Java `TipsHelper.onException`。
+
+### 帧读写流程
+
+```
+client ──binary frame──▶ gorilla/websocket
+   └─ readLoop: DecodeWrapper → Registry.Lookup(proto_id) → proto.Unmarshal(data, newMsg)
+        └─ enqueue → per-session inbox (chan, 256)          ← 对应 PlayerContext.tell(actor)
+             └─ worker goroutine: 顺序执行 handler
+                  ├─ 成功后 SendResponse(req, resp)          ← 对应 wrapper.id 回传
+                  ├─ AfterResponse 队列依次 SendPush(msg)    ← 对应 PlayerContext.write(...)
+                  └─ 失败 → TipsMessage 推送
+```
+
+- `NettyHandler.channelRead` → `gateway.readLoop`
+- `PlayerActor`（Akka actor，串行处理消息）→ 每会话一个 `worker` goroutine + 有界 inbox channel
+- `NettyHandler.channelInactive / exceptionCaught / IdleStateEvent` → `readLoop` 退出 / 读超时，统一走 `endSession`
+- `PlayerContext.write` → `session.Session.Send / SendPush / SendResponse`
+- `PlayerContextManager` 在线表 → `gateway.Server.online`（`playerID → *session.Session`）
+
+### 登出类型（`LogoutType`，与 Java 一致）
+
+1 异地登录、2 闲时过长、3 连接异常、4 玩家登出、5 连接断开、6 账号封禁、7 后台强制下线、8 服务器维护。
+每个连接结束时 `endSession` 只执行一次：确定登出类型 → 发 `LogoutMessage{type}`（如由 `RequestLogout` 触发）→ 关闭连接 → 回调 `onLogout` 更新数据库（`online`、`last_logout_time`、`daily_online`）。
+
+## 2. 登录流程（M1 已实现）
+
+```
+客户端                         Go 游戏服                              MySQL
+  │ LoginRequest(200001)          │                                     │
+  ├──────────────────────────────▶│ 1. server_id 校验 / openId 非空       │
+  │                               │ 2. server_info: 维护中/未开服→MAINTAIN │──▶ server_info
+  │                               │ 3. forbid_list 黑名单                 │──▶ forbid_list
+  │                               │ 4. 查 player(open_id, server_id)      │──▶ player
+  │                               │    不存在 → 随机昵称 + 生成 ID + INSERT│◀──
+  │                               │    存在   → 封号检查 + 更新登录信息      │
+  │                               │ 5. BindPlayer: 旧连接发 LogoutMessage(1)│
+  │◀──────────────────────────────┤ 6. LoginResponse(200001, 同 wrapper id)│
+  │◀──────────────────────────────┤ 7. PlayerPushEndMessage(200008)       │
+  │ HeartBeatRequest(200005)      │                                       │
+  ├──────────────────────────────▶│ ...                                   │
+```
+
+- 玩家 ID：`idBase = platformid*10000 + serverId`，`id = (idBase << 25) + seq`（Java `Player.idGenerator()`，`seq` 从 1 起；Go 版以 `MAX(id)+1` 实现，同一库同一时间只允许一个服写）。
+- 创号字段默认值对齐 Java `Player` + `PlayerHandler.login`：`level=1`、`sex=0`、`head=""`、`online=true`、`last_login_time=now`、`last_logout_time=now`、`forbid_end_time=now`、`daily_time=now`。
+- 昵称：读 `csv.file.path` 下 `M名字随机_NameRandom.csv`（`SexTypeCollector`，`type=1` 姓 + `type=2` 名），重名时加 5 位随机数；CSV 加载失败时回退内置字库。
+- `easyLogin(200013)`：仅允许已存在玩家，否则 `PLAYER_NOT_EXIST`。
+- `changeName(200006)`：非空、重名校验（对齐 Java `hasNick`），首次免费；敏感词与非首次消耗待后续模块。
+- `open_day`：按 `TimeSetting.daysFromTimeToNow`（每日 5 点切日）计算。
+
+## 3. 包结构
+
+| 包 | 职责 | 对应 Java |
+|---|---|---|
+| `internal/config` | 读取 properties + `database.db`（JSON lines），解析 DSN | `ApplicationSettings`、`DatabaseLifecycle` |
+| `internal/logx` | slog 文本日志 | log4j2 |
+| `internal/pbmap` | 消息 → `proto_id`（读 descriptor 嵌套 `Proto.ID`） | `XxxMessage.Proto.ID.getNumber()` |
+| `internal/protocol` | `MessageWrapper` 编解码、`Request` | `MessageWrapper`、`ProtocolMessage` |
+| `internal/session` | 单连接会话与身份字段 | `PlayerContext` |
+| `internal/handler` | handler 注册表、`Context`、`Runtime` 接口 | `@PlayerCmd`、`PlayerCmdRegister`、`PlayerHandler` |
+| `internal/game` | 玩家业务服务 | `PlayerService`、`PlayerHandler` 业务部分 |
+| `internal/bizerr` | 业务错误 + TipsCode | `BusinessException`、`Asserts`、`TipsCode` |
+| `internal/gateway` | WebSocket 网关、会话管理、分发 | `NettyLifecycle`、`NettyHandler`、`PlayerActor`、`PlayerContextManager` |
+| `internal/store` | MySQL 表访问（显式 SQL） | `gaming-db` DAO/Entity |
+| `internal/design` | CSV 设计表加载 | `x1-design` `*Cache` |
+| `gen/pb` | protoc-gen-go 产物（单一 package `pb`） | `x1-protobuf` |
+| `cmd/gameserver` | 启动入口 | `X1GameServer` |
+| `cmd/testclient` | 协议冒烟工具 | — |
+
+## 4. 数据层约定
+
+- 沿用现有表，不自动建表；日期时间列可空（`sql.NullTime`），布尔列是 `char(5)` 的 `"true"/"false"`（与 Java `gaming-db` 存储一致），由 `store` 包统一转换。
+- 插入/更新时维护 `insert_time`/`update_time`（Java ORM 的隐式行为）。
+- 并发：同一玩家的写操作用 `game.Service.lockPlayer(playerID)` 串行；创号用 `createMu` + 唯一索引 `openid_serverid` 冲突重试。
+
+## 5. 后续模块接入方式（示例）
+
+1. 在 `internal/game/<module>` 写 service（读 `internal/design` 配置 + `internal/store` DAO）。
+2. 在 `internal/handler/<module>.go` 写 `RegisterXxx(r *Registry, svc *Service)`：`r.Register(&pb.XxxRequest{}, needLogin, fn)`；返回响应消息，需要登录后紧跟的推送用 `ctx.AfterResponse(...)`。
+3. 登录推送：在 `handleLogin` 返回前按 Java `AbstractModuleHandler.InfoPriority.BASE / DETAIL` 顺序 `ctx.AfterResponse(...)`（最终以 `PlayerPushEndMessage` 收尾）。
+4. 定时/事件：后续提供 `internal/schedule`、`internal/eventbus`。
+
+## 6. 已知差异 / TODO（M1 阶段）
+
+- 同一账号的并发消息目前按“会话”串行，尚未按 `playerID` 归并 actor（Java 为每玩家一个 actor）；同号两个连接同时操作时靠 `lockPlayer` 兜底。
+- 尚未实现：渠道登录校验、维护白名单、创号/登录事件触发（新手礼包、首充、主线初始化等）、关联表建行（`player_detail`、`bag` 等）、登录后各模块数据推送。
+- 改名：敏感词、非首次消耗未接入。
+- `gaming-agent` 热更能力不复刻。

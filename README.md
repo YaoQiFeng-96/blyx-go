@@ -1,0 +1,96 @@
+# 百练英雄 (x1) 服务端 Go 重写版
+
+《百练英雄 / 几何王国踏入仙途》(x1) Java 服务端的 Go 重写工程。
+
+- 原 Java 源码：`/home/yaoqifeng/blyx-clean`（`server/x1-project`、`server/gaming`）
+- 兼容目标：
+  - **客户端协议不变**：同一套 `.proto`、同一套 `MessageWrapper` 二进制帧、同一套 `proto_id`
+  - **MySQL 表结构不变**：沿用 `x1_4_game` 等现有库，可与原 Java 服共用、灰度切换
+  - **管理后台前端不变**：Vue 后台后续由 Go 版 backstage 提供相同 REST 接口
+
+详细计划见 [ROADMAP.md](ROADMAP.md)，架构说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+## 当前进度
+
+| 里程碑 | 内容 | 状态 |
+|---|---|---|
+| M0 | 工程骨架、protobuf 生成（55 个 .proto）、配置/日志、MySQL 访问层 | ✅ 已完成 |
+| M1 | 登录链路：WebSocket 网关、`MessageWrapper` 编解码、`proto_id` 自动映射、会话邮箱(actor)模型、login/easyLogin/heartbeat/logout/changeName、`LogoutMessage` 推送、异地登录踢人、player/server_info/forbid_list 表、NameRandom CSV 昵称 | ✅ 已完成 |
+| M2 | 后台 HTTP 兼容层（服务器列表/公告/版本检查，让客户端能走到登录界面） | ⏳ 下一步 |
+| M3 | CSV 设计表加载框架 + 玩家基础模块（player_detail、bag、hero、function、mainline…），能进主界面 | ⏳ 待开始 |
+| M4+ | 各玩法模块、充值、后台管理、跨服 | ⏳ 待开始 |
+
+## 目录结构
+
+```
+blyx-go/
+├── cmd/
+│   ├── gameserver/        # 游戏服入口（对应 Java X1GameServer）
+│   └── testclient/        # 协议冒烟测试客户端
+├── configs/               # 本地开发配置（properties + database.db）
+├── proto/src/             # 从原仓库复制的 .proto（55 个，不修改）
+├── gen/pb/                # protoc-gen-go 生成代码（gen/pb 单一 package pb）
+├── scripts/gen-proto.sh   # 生成脚本
+├── internal/
+│   ├── bizerr/            # 业务错误 + TipsCode（对应 Java BusinessException/TipsHelper）
+│   ├── config/            # properties + database.db 解析（对应 ApplicationSettings）
+│   ├── design/            # CSV 设计表加载（对应 x1-design *Cache），目前含 NameRandom
+│   ├── game/              # 游戏业务服务（对应 module/player 的 PlayerService/PlayerHandler 逻辑）
+│   ├── gateway/           # WebSocket 网关 + 会话邮箱（对应 NettyHandler + PlayerActor）
+│   ├── handler/           # 协议 handler 注册表（对应 @PlayerCmd + PlayerCmdRegister）
+│   ├── logx/              # slog 初始化
+│   ├── pbmap/             # 从 protobuf descriptor 解析 Proto.ID（协议号）
+│   ├── protocol/          # MessageWrapper 编解码
+│   ├── session/           # 单连接会话（对应 PlayerContext）
+│   └── store/             # MySQL 访问层（对应 gaming-db DAO）
+├── docs/ARCHITECTURE.md   # 架构与协议说明
+├── Makefile
+└── go.mod
+```
+
+## 环境要求
+
+- Go 1.23+
+- 运行依赖：MySQL（现有 `x1_4_game` 库）
+- 仅在修改 proto 后重新生成时需要：`protoc` 25.x、`protoc-gen-go` 1.36.x
+  - 生成脚本默认读 `/home/yaoqifeng/tools/protoc/bin/protoc`、`/home/yaoqifeng/go/bin/protoc-gen-go`，可用环境变量 `PROTOC` / `PROTOC_GEN_GO` 覆盖
+
+## 构建与运行
+
+```bash
+make proto      # 可选：从 proto/src 重新生成 gen/pb/*.pb.go
+make build      # 产出 bin/gameserver、bin/testclient
+make test       # 单元测试（pbmap / config / design / gateway 冒烟）
+
+# 启动游戏服（默认监听 0.0.0.0:10014，避免与 Java 服 10004 冲突）
+./bin/gameserver -c configs/gameserver.properties
+
+# 另开终端跑协议冒烟：已有玩家登录
+./bin/testclient -url ws://127.0.0.1:10014/ -server 4 -open xg011798385426563
+# 新账号（自动创号）、改名、登出
+./bin/testclient -open go_test_001 -rename 测试昵称
+```
+
+配置说明（`configs/gameserver.properties`，字段名与 Java `application.properties` 一致）：
+`game.server.id`、`game.server.platformid`、`game.server.port`、`game.debug.mode`、`game.netty.idle`、`csv.file.path`、`database.config.file`。
+测试时可用环境变量 `BLYX_DSN` 覆盖数据库连接串。
+
+## 与 Java 版的对应关系（节选）
+
+| Java | Go |
+|---|---|
+| `X1GameServer` + `NettyLifecycle` | `cmd/gameserver` + `internal/gateway` |
+| `WebSocketChannelInitializer` / `BinaryFrameDecoder` | `gorilla/websocket` 二进制帧 |
+| `NettyHandler` + `PlayerActor`（Akka） | `gateway.Server` 读循环 + 每会话 `worker` 串行邮箱 |
+| `PlayerContext` | `internal/session.Session` |
+| `MessageWrapper` / `proto_id` | `internal/protocol` + `internal/pbmap`（从 descriptor 读 `Proto.ID`） |
+| `@PlayerCmd` + `PlayerCmdRegister` | `handler.Registry.Register` |
+| `PlayerHandler.login/logout/heartBeat/changeName` | `internal/handler/player.go` + `internal/game/service.go` |
+| `TipsHelper` / `BusinessException` / `TipsCode` | `internal/bizerr` + 网关 `TipsMessage` 推送 |
+| `gaming-db` DAO（自动 DDL/缓存） | `internal/store`（显式 SQL，沿用现有表） |
+| `x1-design` NameRandomCache | `internal/design.NameRandom`（读 `M名字随机_NameRandom.csv`） |
+| `gaming-agent` 字节码增强 | 不复刻，相关能力（GM/热更）后续另行设计 |
+
+## 许可
+
+内部项目，未声明开源许可。

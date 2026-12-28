@@ -1,0 +1,18 @@
+# build outputs
+/bin/
+*.exe
+*.test
+*.out
+
+# local runtime
+/configs/*.local.properties
+/logs/
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store

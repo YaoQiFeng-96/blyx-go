@@ -1,0 +1,403 @@
+// Package game implements the core game services (player login, logout,
+// rename, ...), ported from com.xiugou.x1.game.server.module.player.
+package game
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log/slog"
+	"math/rand/v2"
+	"strings"
+	"sync"
+	"time"
+
+	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
+	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
+	"github.com/YaoQiFeng-96/blyx-go/internal/config"
+	"github.com/YaoQiFeng-96/blyx-go/internal/design"
+	"github.com/YaoQiFeng-96/blyx-go/internal/store"
+)
+
+// Logout types, from Java LogoutType.
+const (
+	LogoutAnotherLogin  int32 = 1 // 异地登录
+	LogoutIdleTooLong   int32 = 2 // 闲时过长
+	LogoutConnectError  int32 = 3 // 连接异常
+	LogoutPlayerLogout  int32 = 4 // 玩家登出
+	LogoutConnectBreak  int32 = 5 // 连接断开
+	LogoutForbid        int32 = 6 // 账号封禁
+	LogoutForcedOffline int32 = 7 // 后台强制下线
+	LogoutMaintain      int32 = 8 // 服务器维护
+)
+
+const dayResetHour = 5 // TimeSetting.oClock default: game day resets at 05:00
+
+// Service is the game logic entry point.
+type Service struct {
+	cfg        *config.Config
+	db         *sql.DB
+	players    *store.PlayerRepo
+	serverInfo *store.ServerInfoRepo
+	forbid     *store.ForbidRepo
+	names      *design.NameRandom
+
+	createMu sync.Mutex
+	locks    sync.Map // playerID -> *sync.Mutex
+}
+
+// NewService wires repositories for the game logic.
+func NewService(cfg *config.Config, db *sql.DB, names *design.NameRandom) *Service {
+	return &Service{
+		cfg:        cfg,
+		db:         db,
+		players:    store.NewPlayerRepo(db),
+		serverInfo: store.NewServerInfoRepo(db),
+		forbid:     store.NewForbidRepo(db),
+		names:      names,
+	}
+}
+
+// Config exposes the loaded configuration.
+func (s *Service) Config() *config.Config { return s.cfg }
+
+func (s *Service) lockPlayer(id int64) func() {
+	v, _ := s.locks.LoadOrStore(id, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
+// LoginInput is the request data needed by Login.
+type LoginInput struct {
+	OpenID      string
+	ServerID    int32
+	DeviceType  string
+	DeviceID    string
+	ChannelID   int32
+	ChannelData []byte
+	Reconnect   bool
+	RemoteIP    string
+}
+
+// LoginResult is the outcome of Login / EasyLogin.
+type LoginResult struct {
+	Status        pb.LoginStatus
+	Player        *store.Player
+	IsCreate      bool
+	OpenDay       int32
+	ForbidEndTime int64
+}
+
+// Login ports PlayerHandler.login(PlayerContext, LoginRequest).
+func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error) {
+	if in.ServerID != int32(s.cfg.GameServerID) {
+		return nil, bizerr.New(bizerr.ServerNotMatch)
+	}
+	openID := strings.TrimSpace(in.OpenID)
+	if openID == "" {
+		return nil, bizerr.New(bizerr.OpenIDNotEmpty)
+	}
+	si, err := s.mainServerInfo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// 维护中或未开服：Java 还会通过后台查白名单（playerService.isWhite），待 Backstage 模块迁入后补上。
+	if si.Maintain || !si.Opened {
+		slog.Info("server maintain or not open, reject login", "openID", openID, "maintain", si.Maintain, "opened", si.Opened)
+		return &LoginResult{Status: pb.LoginStatus_MAINTAIN}, nil
+	}
+	forbid, err := s.forbid.IsForbid(ctx, openID)
+	if err != nil {
+		return nil, err
+	}
+	if forbid {
+		return nil, bizerr.New(bizerr.OpenIDForbid)
+	}
+	// TODO: 渠道登录校验 difChannelManager.checkLogin(openId, channelData)
+	//       当前 channel.identity=other 时 Java 侧为空操作。
+
+	p, err := s.players.GetByOpenIDAndServerID(ctx, openID, in.ServerID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	isCreate := false
+	if p == nil {
+		np, err := s.createPlayer(ctx, openID, in, now)
+		if err != nil {
+			return nil, err
+		}
+		p = np
+		isCreate = true
+	} else {
+		unlock := s.lockPlayer(p.ID)
+		defer unlock()
+		// 玩家被封号
+		if !p.ForbidEndTime.IsZero() && now.Before(p.ForbidEndTime) {
+			return &LoginResult{Status: pb.LoginStatus_FORBID, ForbidEndTime: p.ForbidEndTime.UnixMilli()}, nil
+		}
+		p.Online = true
+		p.LastLoginTime = now
+		p.LoginIP = in.RemoteIP
+		p.LoginDeviceType = in.DeviceType
+		p.LoginDeviceID = in.DeviceID
+		if err := s.players.Update(ctx, p); err != nil {
+			return nil, err
+		}
+	}
+	return &LoginResult{
+		Status:   pb.LoginStatus_NORMAL,
+		Player:   p,
+		IsCreate: isCreate,
+		OpenDay:  s.openedDay(si, now),
+	}, nil
+}
+
+// EasyLogin ports PlayerHandler.easyLogin: login only if the player already exists.
+func (s *Service) EasyLogin(ctx context.Context, serverID int32, openID, deviceType, remoteIP string) (*LoginResult, error) {
+	if serverID != int32(s.cfg.GameServerID) {
+		return nil, bizerr.New(bizerr.ServerNotMatch)
+	}
+	openID = strings.TrimSpace(openID)
+	if openID == "" {
+		return nil, bizerr.New(bizerr.OpenIDNotEmpty)
+	}
+	p, err := s.players.GetByOpenIDAndServerID(ctx, openID, serverID)
+	if err != nil {
+		return nil, err
+	}
+	if p == nil {
+		return nil, bizerr.New(bizerr.PlayerNotExist, openID)
+	}
+	si, err := s.mainServerInfo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	unlock := s.lockPlayer(p.ID)
+	defer unlock()
+	now := time.Now()
+	p.Online = true
+	p.LastLoginTime = now
+	p.LoginIP = remoteIP
+	p.LoginDeviceType = deviceType
+	p.LoginDeviceID = ""
+	if err := s.players.Update(ctx, p); err != nil {
+		return nil, err
+	}
+	return &LoginResult{
+		Status:   pb.LoginStatus_NORMAL,
+		Player:   p,
+		IsCreate: false,
+		OpenDay:  s.openedDay(si, now),
+	}, nil
+}
+
+func (s *Service) createPlayer(ctx context.Context, openID string, in LoginInput, now time.Time) (*store.Player, error) {
+	s.createMu.Lock()
+	defer s.createMu.Unlock()
+
+	if existing, err := s.players.GetByOpenIDAndServerID(ctx, openID, in.ServerID); err != nil {
+		return nil, err
+	} else if existing != nil {
+		return existing, nil
+	}
+
+	nick, err := s.generateNick(ctx)
+	if err != nil {
+		return nil, err
+	}
+	base := (int64(s.cfg.PlatformID)*10000 + int64(s.cfg.GameServerID)) << 25
+	const maxRetry = 5
+	for i := 0; i < maxRetry; i++ {
+		nextID, err := s.players.NextID(ctx, base)
+		if err != nil {
+			return nil, err
+		}
+		p := &store.Player{
+			ID:               nextID,
+			OpenID:           openID,
+			ServerID:         in.ServerID,
+			Nick:             nick,
+			Head:             "",
+			Level:            1,
+			Sex:              0,
+			Online:           true,
+			LastLoginTime:    now,
+			LastLogoutTime:   now,
+			ForbidEndTime:    now,
+			DailyTime:        now,
+			LoginIP:          in.RemoteIP,
+			LoginDeviceType:  in.DeviceType,
+			LoginDeviceID:    in.DeviceID,
+			CreateIP:         in.RemoteIP,
+			CreateDeviceType: in.DeviceType,
+			CreateDeviceID:   in.DeviceID,
+			CreateChannel:    in.ChannelID,
+			InsertTime:       now,
+			UpdateTime:       now,
+		}
+		err = s.players.Insert(ctx, p)
+		if err == nil {
+			slog.Info("player created", "id", p.ID, "openID", openID, "nick", nick)
+			return p, nil
+		}
+		if store.IsDuplicateKey(err) {
+			// id 或 open_id+server_id 冲突：重查 openId，若仍不存在则重新取 id
+			if existing, e2 := s.players.GetByOpenIDAndServerID(ctx, openID, in.ServerID); e2 == nil && existing != nil {
+				return existing, nil
+			}
+			continue
+		}
+		return nil, err
+	}
+	return nil, fmt.Errorf("create player failed: id conflict retries exhausted")
+}
+
+func (s *Service) generateNick(ctx context.Context) (string, error) {
+	for i := 0; i < 10; i++ {
+		nick := s.randomNick()
+		exists, err := s.players.NickExists(ctx, nick)
+		if err != nil {
+			return "", err
+		}
+		if !exists {
+			return nick, nil
+		}
+		nick = nick + fmt.Sprintf("%05d", rand.IntN(90000)+10000)
+		exists, err = s.players.NickExists(ctx, nick)
+		if err != nil {
+			return "", err
+		}
+		if !exists {
+			return nick, nil
+		}
+	}
+	return "", bizerr.New(bizerr.RequestFailed)
+}
+
+var fallbackFirst = []string{"天", "云", "风", "雨", "月", "星", "雪", "霜", "山", "河", "青", "墨", "清", "明", "若", "子", "无", "轻", "飞", "流"}
+var fallbackSecond = []string{"之", "然", "轩", "宇", "辰", "泽", "霖", "逸", "尘", "歌", "雪", "月", "风", "霜", "影", "痕", "语", "心", "意", "行", "岚", "溪", "川"}
+
+func (s *Service) randomNick() string {
+	sex := 1
+	if rand.IntN(2) == 1 {
+		sex = 2
+	}
+	if s.names != nil {
+		if n, err := s.names.Generate(s.cfg.Language, sex); err == nil && n != "" {
+			return n
+		}
+	}
+	return fallbackFirst[rand.IntN(len(fallbackFirst))] + fallbackSecond[rand.IntN(len(fallbackSecond))]
+}
+
+// Logout updates the player row when a session ends (ports PlayerHandler.logout(LogoutInternalMessage)).
+func (s *Service) Logout(ctx context.Context, playerID int64, logoutType int32) {
+	if playerID <= 0 {
+		return
+	}
+	unlock := s.lockPlayer(playerID)
+	defer unlock()
+	p, err := s.players.GetByID(ctx, playerID)
+	if err != nil {
+		slog.Error("logout: load player failed", "playerID", playerID, "err", err)
+		return
+	}
+	if p == nil {
+		return
+	}
+	now := time.Now()
+	if logoutType != LogoutAnotherLogin {
+		p.Online = false
+	}
+	p.LastLogoutTime = now
+	if !p.LastLoginTime.IsZero() {
+		if sec := int32(now.Sub(p.LastLoginTime) / time.Second); sec > 0 {
+			p.DailyOnline += sec
+		}
+	}
+	if err := s.players.Update(ctx, p); err != nil {
+		slog.Error("logout: update player failed", "playerID", playerID, "err", err)
+	}
+}
+
+// ChangeName ports PlayerHandler.changeName (first rename is free, later renames are TODO).
+func (s *Service) ChangeName(ctx context.Context, playerID int64, newName string) (*store.Player, error) {
+	if newName == "" {
+		return nil, bizerr.New(bizerr.StringEmpty)
+	}
+	if playerID <= 0 {
+		return nil, bizerr.New(bizerr.PlayerNotReady)
+	}
+	unlock := s.lockPlayer(playerID)
+	defer unlock()
+	p, err := s.players.GetByID(ctx, playerID)
+	if err != nil {
+		return nil, err
+	}
+	if p == nil {
+		return nil, bizerr.New(bizerr.PlayerNotExist, fmt.Sprint(playerID))
+	}
+	// Java: playerService.hasNick(newName) -> REPEATED_NICK（nickCache 含自己当前昵称）
+	exists, err := s.players.NickExists(ctx, newName)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, bizerr.New(bizerr.RepeatedNick)
+	}
+	// TODO: 敏感词校验（SensitiveUtil.hasSensitive + 渠道 difChannelManager.checkName）
+	if p.ChangeNameNum > 0 {
+		// TODO: 扣除改名消耗 thingService.cost(battleConstCache.player_renick_cost, GameCause.PLAYER_CHANGE_NAME)
+		return nil, bizerr.WithText(bizerr.RequestFailed, "改名消耗暂未接入（首次免费改名可用）")
+	}
+	p.Nick = newName
+	p.ChangeNameNum++
+	if err := s.players.Update(ctx, p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func (s *Service) mainServerInfo(ctx context.Context) (*store.ServerInfo, error) {
+	si, err := s.serverInfo.Get(ctx, int32(s.cfg.GameServerID))
+	if err != nil {
+		return nil, err
+	}
+	if si != nil {
+		return si, nil
+	}
+	// Java ServerInfoService.getMain(): 行不存在时按 game.open.type 创建
+	now := time.Now()
+	si = &store.ServerInfo{ID: int32(s.cfg.GameServerID)}
+	if s.cfg.OpenType == 1 {
+		si.OpenTime = now
+		si.Opened = true
+	} else {
+		si.OpenTime = time.Date(2099, 12, 31, 23, 59, 0, 0, now.Location())
+	}
+	if err := s.serverInfo.Insert(ctx, si); err != nil {
+		return nil, err
+	}
+	return si, nil
+}
+
+// openedDay ports ServerInfoService.getOpenedDay + TimeSetting.daysFromTimeToNow.
+func (s *Service) openedDay(si *store.ServerInfo, now time.Time) int32 {
+	if si.OpenTime.IsZero() {
+		return 0
+	}
+	loc := now.Location()
+	y, m, d := si.OpenTime.In(loc).Date()
+	zero := time.Date(y, m, d, 0, 0, 0, 0, loc)
+	five := zero.Add(time.Duration(dayResetHour) * time.Hour)
+	if si.OpenTime.Before(five) {
+		// 5点前开的服，到5点之后就算第二天
+		five = five.Add(-24 * time.Hour)
+	}
+	if !now.After(five) {
+		return 0
+	}
+	return int32(now.Sub(five)/(24*time.Hour)) + 1
+}

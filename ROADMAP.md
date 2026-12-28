@@ -1,0 +1,100 @@
+# 重写路线图（Java → Go）
+
+## 目标与原则
+
+1. **协议不动**：继续使用原 `proto/src` 的 55 个 `.proto`，`MessageWrapper{id, proto_id, data}` 二进制帧、消息号（嵌套 `enum Proto { ID = ... }`）完全一致，客户端零改动。
+2. **表结构不动**：继续使用现有 MySQL 库（`x1_4_game`、`x1_4_log`、`x1_backstage` 等），Go 服与原 Java 服可以指向同一个库，便于对照和灰度切换。
+3. **行为对齐**：每个 handler 以 Java 源码为对照逐行移植，错误码/Tips 文案对齐 `TipsCode`；先只读、后写库；关键数值/结算逻辑配单元测试或与 Java 服抓包 diff。
+4. **不搬框架，只搬语义**：不照搬 Netty/Akka/Spring/gaming-db 的实现，用 Go 惯用方式复刻语义（每会话串行邮箱、显式 SQL、显式注册 handler）。
+5. **分期交付**：每个里程碑结束时仓库可编译、测试通过、有可运行的验证方式。
+
+## 模块规模（Java 原仓库统计）
+
+| 模块 | Java 文件数 | 说明 | Go 处理方式 |
+|---|---|---|---|
+| x1-game-server | 506 | 游戏主服（Netty + Spring + Akka） | 重写，工作量最大 |
+| x1-backstage | 259 | 管理后台后端（Spring Boot + RuoYi 风格） | 阶段 M5 用 gin 重写 |
+| x1-design | 269 | 配置表 Cache（CSV 加载 + 生成类） | 按需逐表迁到 `internal/design` |
+| x1-battle | 97 | 战斗（客户端为主，服端校验） | 按需迁 |
+| x1-pojo | 64 | 前后台 DTO | 由 proto / 手写 struct 替代 |
+| x1-protobuf | 55 | protoc 生成的 Java 类 | 由 `gen/pb`（protoc-gen-go）替代 |
+| x1-cross-server | 51 | 跨服进程 | 阶段 M6 |
+| x1-simulator / x1-excel-export | 19 | 工具 | 不迁 |
+| gaming-ruler | 95 | Netty/Akka/事件总线/定时器/生命周期 | 标准库 + 轻量自研替代 |
+| gaming-db | 76 | ORM、自动建表、缓存 | `internal/store` 显式 SQL 替代 |
+| gaming-backstage | 69 | 后台框架（权限/日志/接口） | 后台重写时按需实现 |
+| gaming-prefab | 56 | 预制工具类（异常/工具/常量） | 按需移植到 `internal/` |
+| gaming-agent | 1（+ 字节码增强） | Java agent：热更/埋点 | **放弃**，Go 不支持运行时字节码增强，能力用其他方案替代 |
+| 其余 gaming-* | 约 100 | 模拟器/设计工具 | 暂不迁 |
+
+## 里程碑
+
+### M0 工程骨架 ✅
+- Go module `github.com/YaoQiFeng-96/blyx-go`、Makefile、`.gitignore`
+- `proto/src` 复制 + `scripts/gen-proto.sh`（protoc + protoc-gen-go，生成 `gen/pb` 单一包）
+- `internal/config`：properties + `database.db` 解析（对齐 `ApplicationSettings`）
+- `internal/logx`：slog
+- `internal/store`：MySQL 连接池 + `player` / `server_info` / `forbid_list` 三张表
+- `internal/pbmap`：从 protobuf descriptor 读取嵌套 `Proto.ID`，免代码生成注册表
+- `internal/protocol`：`MessageWrapper` 编解码
+
+### M1 登录链路 ✅（当前提交）
+- `internal/gateway`：WebSocket 服务（可配置读空闲超时）、每会话 inbox + worker 串行处理、在线会话表、异地登录踢人、断开/登出统一收尾
+- `internal/session`：连接封装 + 身份（playerID/openID/loggedIn/device/channelData）
+- `internal/handler`：handler 注册表（按请求消息类型注册，自动取 proto_id）、`NeedLogin` 校验、`AfterResponse` 顺序推送
+- `internal/bizerr`：业务错误 + TipsCode，网关转 `TipsMessage(100001)` 推送
+- `internal/game`：`Login` / `EasyLogin` / `Logout` / `ChangeName`（首次免费）
+  - 校验服务器 ID、openId 非空、维护/未开服状态、封禁名单
+  - 自动创号：昵称随机（读 `M名字随机_NameRandom.csv`，失败回退内置字库）、玩家 ID = `(platformid*10000 + serverId) << 25 + 1..n`
+  - 更新 `online/last_login_time/login_ip/...`，登出累计 `daily_online`
+- 协议：`LoginRequest/Response(200001)`、`LogoutRequest(200003)`、`LogoutMessage(200004)`、`HeartBeatRequest/Response(200005)`、`ChangeNameRequest/Response(200006)`、`PlayerPushEndMessage(200008)`、`EasyLoginRequest(200013)`、`TipsMessage(100001)`
+- `cmd/testclient` 冒烟客户端 + `internal/gateway/server_test.go` 网关端到端测试
+
+**M1 遗留 TODO（随对应模块补齐）**
+- 维护/未开服时的后台白名单校验（`PlayerService.isWhite`）
+- 渠道登录校验 `difChannelManager.checkLogin`（`channel.identity=other` 时为无操作）
+- 创号事件 `PlayerCreateEvent` / 登录事件 `PlayerLoginEvent`（涉及首充、新手背包、主线等模块）
+- 登录后各模块 BASE 数据推送（目前只推 `PlayerPushEndMessage`）
+- 改名：敏感词校验（`SensitiveUtil` / 渠道 `checkName`）、非首次改名的消耗（`thingService.cost`）
+- `PlayerOneToOneService` 的关联表建行（`player_detail`、`bag` 等）
+- 玩家 actor 按 playerID 维度归并（目前是“每会话一个 worker”，同号并发登录瞬间由 `lockPlayer` 兜底；后续模块共享玩家内存态时再引入按 playerID 的 actor/mailbox）
+
+### M2 后台 HTTP 兼容层（下一步）
+- 目标：不启动 Java backstage 的情况下，客户端能完成“服务器列表 → 公告 → 登录界面”。
+- 对照 `x1-backstage` 中客户端实际调用的接口（`apiUrl` 目前指向同源 `/api`），用 `net/http`/gin 实现，直接读 `x1_backstage` 库：
+  - 公告 `bulletin`
+  - 服务器列表 `game_server` / `game_channel_server` / `game_region` / `game_channel`（`external_ip`、`tcp_port`）
+  - 客户端版本检查 `client_version`
+  - 后台下发参数/开关（如有）
+- 接口路径与返回 JSON 结构逐一对齐 Java 实现（RuoYi `AjaxResult`/自定义 `ResponseResult`）。
+
+### M3 设计表加载框架 + 玩家基础模块
+- `internal/design`：CSV 解析通用框架（表头 5 行元信息 + 类型行 + 索引注解），逐表生成/手写 Cache；优先迁 login 链路依赖的表（`BattleConst`、`LanguageTips`、`FunctionOpen`、`Mainline` 等）
+- `internal/design`：`LanguageTips`（Tips 文案多语言，替换目前硬编码的 TipsCode 文案）
+- 模块（按客户端进入主界面顺序）：
+  - `bag`（ThingService：道具增删查、货币 Storer）
+  - `player` 的 `player_detail`、`PlayerSpace`
+  - `hero` / `formation` / `equip`
+  - `function`（功能开启）、`mainline`（主线）
+  - 每个模块：model（表）+ service + handler + 登录推送（对应 `AbstractModuleHandler.InfoPriority.BASE/DETAIL`）
+- 验收：Go 服 + 现有客户端能完成创号 → 进主界面 → 基础日常操作。
+
+### M4 玩法模块逐个迁移
+按客户端功能面板逐模块移植（achievement/arena/chat/dailyWeekly/dayRecharge/dungeon/evil/firstRecharge/friend/goldenpig/handbook/home/loginsign/mail/mainline/openFunction/privilege/promotion/purgatory/rank/recharge/recruit/shop/task/tower/trainingCamp/treasure/village/vip 等）。
+- 每迁一个模块：handler + service + model + 事件监听 + 定时任务 + 测试。
+- 事件总线：Go 实现轻量 `EventBus`（`internal/eventbus`），对齐 `@Subscribe` 语义。
+- 定时任务：`internal/schedule`（cron/每日 5 点重置、每周重置等，对齐 `ScheduleManager` 与 `TimeSetting`）。
+
+### M5 管理后台（backstage）
+- Go 重写 `x1-backstage`（RuoYi 风格）+ `gaming-backstage`（鉴权 `.auth/.do/.gate`、权限、操作日志）
+- 现有 Vue 前端（`/prod-api`）接口保持兼容
+- 渠道登录校验接口按 `issueplatform` 现有模式扩展（37wan/yile/wabo/fushun + 后续 QQ 登录）
+- 充值回调、订单、发货、封号、邮件、公告等
+
+### M6 跨服 / 可选
+- 重写 `x1-cross-server`（独立进程、独立协议）
+- 若不做跨服，可在配置中关闭相关模块（原 Java 服不启 cross 也能跑）
+
+### 明确不做
+- `gaming-agent` 字节码热更：Go 静态编译不支持运行时改代码；热更需求改为“重启滚动更新 / 配置热加载”（设计表 CSV 可热加载，代码不支持热替换）。
+- 模拟器/Excel 导出等工具模块。
