@@ -30,9 +30,15 @@ type adminError struct {
 func (e *adminError) Error() string { return e.Message }
 
 func adminErr(code int32, format string, args ...any) *adminError {
+	// Java String.format("%s", arg) accepts any type; substitute %s with
+	// fmt.Sprint so long/int params format like Java.
 	msg := format
-	if len(args) > 0 {
-		msg = fmt.Sprintf(format, args...)
+	for _, a := range args {
+		i := strings.Index(msg, "%s")
+		if i < 0 {
+			break
+		}
+		msg = msg[:i] + fmt.Sprint(a) + msg[i+2:]
 	}
 	return &adminError{Code: code, Message: msg}
 }
@@ -331,6 +337,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request, form url.Va
 	}
 	sess := &adminSession{UserID: u.ID, Name: u.Name, Token: genToken()}
 	s.addSession(sess)
+	if err := s.initCurrChannel(ctx, u); err != nil {
+		slog.Warn("init curr channel failed", "err", err)
+	}
 	s.insertUserLog(ctx, sess, r.URL.Path, formatFormParam(form))
 	writeAdminOK(w, map[string]string{"token": sess.Token})
 	return nil

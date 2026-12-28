@@ -46,6 +46,10 @@ func New(svc *game.Service) *Server {
 	s.mux.HandleFunc("/rechargeApi/rechargeCallback", s.handleRechargeCallback)
 	s.mux.HandleFunc("/rechargeApi/virtualRecharge", s.handleVirtualRecharge)
 	s.mux.HandleFunc("/rechargeProductCfgApi/update", s.handleRechargeProductCfgUpdate)
+	s.mux.HandleFunc("/serverApi/openNow", s.handleServerOpenNow)
+	s.mux.HandleFunc("/serverApi/setOpenTime", s.handleServerSetOpenTime)
+	s.mux.HandleFunc("/serverApi/maintain", s.handleServerMaintain)
+	s.mux.HandleFunc("/serverApi/testRunning", s.handleServerTestRunning)
 	return s
 }
 
@@ -151,6 +155,57 @@ func (s *Server) handleVirtualRecharge(w http.ResponseWriter, r *http.Request) {
 }
 
 // GET/POST /rechargeProductCfgApi/update
+func writeServerCode(w http.ResponseWriter, code int32, err error) {
+	if err != nil {
+		slog.Error("server api failed", "err", err)
+		writeResponse(w, serverResponse{Code: game.ServerCodeFail, Message: err.Error()})
+		return
+	}
+	switch code {
+	case game.ServerCodeSuccess:
+		writeResponse(w, serverResponse{Code: code, Message: "SUCCESS"})
+	case game.ServerCodeServerOpened:
+		writeResponse(w, serverResponse{Code: code, Message: "服务器已开，无法修改开服时间"})
+	default:
+		writeResponse(w, serverResponse{Code: code, Message: "FAIL"})
+	}
+}
+
+// POST/GET /serverApi/openNow
+func (s *Server) handleServerOpenNow(w http.ResponseWriter, r *http.Request) {
+	code, err := s.svc.ServerOpenNow(r.Context())
+	writeServerCode(w, code, err)
+}
+
+// POST/GET /serverApi/setOpenTime?openTime=
+func (s *Server) handleServerSetOpenTime(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	openTimeMs, err := strconv.ParseInt(r.FormValue("openTime"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: game.ServerCodeFail, Message: "openTime参数错误"})
+		return
+	}
+	code, serr := s.svc.ServerSetOpenTime(r.Context(), time.UnixMilli(openTimeMs))
+	writeServerCode(w, code, serr)
+}
+
+// POST/GET /serverApi/maintain?maintain=
+func (s *Server) handleServerMaintain(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	maintain, err := strconv.ParseBool(r.FormValue("maintain"))
+	if err != nil {
+		writeResponse(w, serverResponse{Code: game.ServerCodeFail, Message: "maintain参数错误"})
+		return
+	}
+	code, serr := s.svc.ServerSetMaintain(r.Context(), maintain)
+	writeServerCode(w, code, serr)
+}
+
+// POST/GET /serverApi/testRunning
+func (s *Server) handleServerTestRunning(w http.ResponseWriter, r *http.Request) {
+	writeResponse(w, serverResponse{Code: game.ServerCodeSuccess, Message: "SUCCESS"})
+}
+
 func (s *Server) handleRechargeProductCfgUpdate(w http.ResponseWriter, r *http.Request) {
 	tbl := s.svc.Tables().RechargeProduct
 	list := make([]rechargeProductCfgForm, 0)

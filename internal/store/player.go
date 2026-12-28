@@ -92,6 +92,13 @@ type PlayerRepo struct {
 
 func NewPlayerRepo(db *sql.DB) *PlayerRepo { return &PlayerRepo{db: db} }
 
+// Count returns the number of player rows (Java PlayerService.getPlayerNum).
+func (r *PlayerRepo) Count(ctx context.Context) (int64, error) {
+	var n int64
+	err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM player").Scan(&n)
+	return n, err
+}
+
 // GetByID returns the player or (nil, nil) if not found.
 func (r *PlayerRepo) GetByID(ctx context.Context, id int64) (*Player, error) {
 	q := "SELECT " + playerColumns + " FROM player WHERE id = ? LIMIT 1"

@@ -93,6 +93,11 @@ func main() {
 		return srv.OnlineSession(playerID) != nil
 	})
 	svc.SetOnlineLister(srv.OnlinePlayerIDs)
+	svc.SetLogoutKicker(func(playerID int64, logoutType int32) {
+		if sess := srv.OnlineSession(playerID); sess != nil {
+			srv.RequestLogout(sess, logoutType)
+		}
+	})
 	svc.SetBroadcaster(srv.BroadcastPush)
 	// Embedded HTTP API (Java game server server.port): recharge callback,
 	// virtual recharge and recharge product config update.
@@ -131,6 +136,7 @@ func main() {
 	sched := schedule.New()
 	sched.AddLoop("MainlineTimer-清理主线战斗", 0, *cleanInterval, svc.CleanBattle)
 	sched.AddLoop("PromotionTimer-活动流程控制", 0, time.Second, svc.RunPromotionSchedule)
+	sched.AddLoop("ServerInfoTimer-开服与心跳", 0, time.Second, svc.ServerLifecycle)
 	sched.Start(ctx)
 	<-ctx.Done()
 
@@ -138,6 +144,7 @@ func main() {
 	sched.Wait()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	svc.ServerStopReport(shutdownCtx)
 	if apiSrv != nil {
 		if err := apiSrv.Shutdown(shutdownCtx); err != nil {
 			slog.Warn("shutdown game api with error", "err", err)

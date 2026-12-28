@@ -118,10 +118,11 @@ type Server struct {
 	httpSrv    *http.Server
 	listenAddr string
 
-	adminMu         sync.RWMutex
-	adminTokens     map[string]*adminSession
-	adminUserTokens map[int64]string
-	adminAuth       map[string]string
+	adminMu           sync.RWMutex
+	adminTokens       map[string]*adminSession
+	adminUserTokens   map[int64]string
+	adminAuth         map[string]string
+	adminCurrChannels map[int64]int64
 }
 
 // New creates a backstage HTTP server. backlogDB is optional (x1_backlog for
@@ -139,6 +140,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 		s.backlog = backlogDB[0]
 	}
 	registerAdminFramework(s)
+	registerAdminGameserver(s)
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := s.SyncMenus(ctx); err != nil {
@@ -152,6 +154,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	s.mux.HandleFunc("/api/clientLog", s.guard(s.handleClientLog))
 	s.mux.HandleFunc("/api/loginDot", s.guard(s.handleLoginDot))
 	s.mux.HandleFunc("/api/playerReport", s.guard(s.handlePlayerReport))
+	s.mux.HandleFunc("/api/heartBeat", s.handleHeartBeat)
 	return s
 }
 

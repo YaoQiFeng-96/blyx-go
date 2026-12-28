@@ -126,8 +126,9 @@ type Service struct {
 
 	events *eventbus.Bus
 
-	onlineCheck  func(int64) bool // Java PlayerContextManager.isOnline
-	onlineLister func() []int64   // Java PlayerContextManager.onlines
+	onlineCheck  func(int64) bool   // Java PlayerContextManager.isOnline
+	onlineLister func() []int64     // Java PlayerContextManager.onlines
+	kicker       func(int64, int32) // forced logout (Java PlayerActorPool.tell)
 
 	fightingSystems []heroFightingSystem
 	defaultHeroes   map[int32]*pb.PbHero

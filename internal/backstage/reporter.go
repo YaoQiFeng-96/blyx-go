@@ -25,6 +25,54 @@ func NewReporter(baseURL string) *Reporter {
 	}
 }
 
+// ServerRuntimeReport mirrors pojo ServerRuntimeForm / backstage /api/heartBeat.
+type ServerRuntimeReport struct {
+	PlatformID    int64  `json:"platformId"`
+	ServerID      int32  `json:"serverId"`
+	PlayerNum     int32  `json:"playerNum"`
+	OnlineNum     int32  `json:"onlineNum"`
+	BattleNum     int32  `json:"battleNum"`
+	CurrBattleNum int32  `json:"currBattleNum"`
+	MaxMemory     string `json:"maxMemory"`
+	FreeMemory    string `json:"freeMemory"`
+	TotalMemory   string `json:"totalMemory"`
+	LeftMemory    string `json:"leftMemory"`
+	UsedMemory    string `json:"usedMemory"`
+	Running       bool   `json:"running"`
+}
+
+// ReportHeartBeat asynchronously posts a game server heartbeat to
+// /api/heartBeat (Java ServerInfoService.runForHeartBeat/stop).
+func (r *Reporter) ReportHeartBeat(form ServerRuntimeReport) {
+	if r == nil || r.baseURL == "" {
+		return
+	}
+	b, err := json.Marshal(form)
+	if err != nil {
+		slog.Warn("backstage report: marshal heartbeat failed", "err", err)
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.baseURL+"/api/heartBeat", bytes.NewReader(b))
+		if err != nil {
+			slog.Warn("backstage report: build heartbeat request failed", "err", err)
+			return
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := r.client.Do(req)
+		if err != nil {
+			slog.Warn("backstage report: heartbeat post failed", "url", r.baseURL, "err", err)
+			return
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			slog.Warn("backstage report: heartbeat bad status", "status", resp.StatusCode)
+		}
+	}()
+}
+
 // ReportPlayer asynchronously reports one player snapshot to /api/playerReport.
 func (r *Reporter) ReportPlayer(serverID int32, d PlayerData) {
 	if r == nil || r.baseURL == "" {
