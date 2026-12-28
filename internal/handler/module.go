@@ -311,4 +311,15 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.QuickBuyingRequest)
 		return svc.BagQuickBuying(context.Background(), ctx.Sess.PlayerID(), req.GetItem(), req.GetNum())
 	})
+
+	// ---------- PlayerSpaceHandler ----------
+
+	// useCode (210001)
+	r.Register(&pb.GiftCodeUseRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.GiftCodeUseRequest)
+		if err := svc.GiftCodeUse(context.Background(), ctx.Sess.PlayerID(), req.GetCode()); err != nil {
+			return nil, err
+		}
+		return &pb.GiftCodeUseResponse{}, nil
+	})
 }

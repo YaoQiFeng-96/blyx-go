@@ -20,6 +20,12 @@ const (
 	GoldLack               int32 = 200006
 	DiamondLack            int32 = 200007
 
+	CodeUnusable    int32 = 210001
+	CodeNotFound    int32 = 210002
+	CodeUsed        int32 = 210003
+	CodeUseSameType int32 = 210004
+	CodeExpire      int32 = 210005
+
 	MeatLack int32 = 400008
 	WoodLack int32 = 400009
 	MineLack int32 = 400010
@@ -141,6 +147,11 @@ var texts = map[int32]string{
 	RepeatedNick:                   "该昵称已被占用",
 	GoldLack:                       "金币不足",
 	DiamondLack:                    "仙玉不足",
+	CodeUnusable:                   "兑换码服务暂时无法使用，请稍后再尝试",
+	CodeNotFound:                   "兑换码无效",
+	CodeUsed:                       "兑换码已被使用",
+	CodeUseSameType:                "已使用过同类兑换码",
+	CodeExpire:                     "兑换码已经过期",
 	MeatLack:                       "肉不足",
 	WoodLack:                       "木材不足",
 	MineLack:                       "矿不足",
@@ -256,6 +267,16 @@ func (e *Error) Text() string {
 		return e.dev
 	}
 	return texts[e.Code]
+}
+
+// CustomText returns the explicit WithText override, if any. The gateway skips
+// LanguageTips lookup for custom texts (Java has no custom-text errors; all
+// business errors go through LanguageTipsCache).
+func (e *Error) CustomText() (string, bool) {
+	if e.dev != "" {
+		return e.dev, true
+	}
+	return "", false
 }
 
 // New creates a business error with the default tips text of code.

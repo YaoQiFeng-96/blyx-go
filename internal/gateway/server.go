@@ -38,6 +38,10 @@ const (
 // OnLogoutFunc is called exactly once when a session ends.
 type OnLogoutFunc func(sess *session.Session, logoutType int32)
 
+// TipsTextFunc resolves the DevTips text of a tips code from LanguageTips.
+// ok is false when the code has no LanguageTips row.
+type TipsTextFunc func(code int32) (text string, ok bool)
+
 // connState is the server-side bookkeeping for one connection.
 type connState struct {
 	sess  *session.Session
@@ -77,6 +81,7 @@ type Server struct {
 	idle     time.Duration
 	reg      *handler.Registry
 	onLogout OnLogoutFunc
+	tipsText TipsTextFunc
 	upgrader websocket.Upgrader
 
 	nextID atomic.Uint64
@@ -109,6 +114,19 @@ func New(addr string, idle time.Duration, reg *handler.Registry, onLogout OnLogo
 	}
 	reg.SetRuntime(s)
 	return s
+}
+
+// SetTipsText wires the LanguageTips lookup (Java TipsHelper.language +
+// LanguageTipsCache.getText). It must be called before Start.
+func (s *Server) SetTipsText(fn TipsTextFunc) { s.tipsText = fn }
+
+func (s *Server) resolveTipsText(code int32, fallback string) string {
+	if s.tipsText != nil {
+		if text, ok := s.tipsText(code); ok {
+			return text
+		}
+	}
+	return fallback
 }
 
 // Start listens and serves WebSocket connections on addr.
@@ -216,7 +234,7 @@ func (s *Server) readLoop(c *connState) {
 		entry, ok := s.reg.Lookup(w.ProtoId)
 		if !ok {
 			slog.Warn("unknown proto id", "sid", c.sess.ID, "protoID", w.ProtoId)
-			s.sendTips(c.sess, w.Id, bizerr.RequestFailed, nil, "未知协议")
+			s.sendTips(c.sess, w.Id, bizerr.RequestFailed, nil, s.resolveTipsText(bizerr.RequestFailed, "未知协议"))
 			continue
 		}
 		msg, err := entry.NewMessage()
@@ -226,7 +244,7 @@ func (s *Server) readLoop(c *connState) {
 		}
 		if err := proto.Unmarshal(w.Data, msg); err != nil {
 			slog.Warn("unmarshal request failed", "sid", c.sess.ID, "protoID", w.ProtoId, "err", err)
-			s.sendTips(c.sess, w.Id, bizerr.RequestFailed, nil, "请求参数错误")
+			s.sendTips(c.sess, w.Id, bizerr.RequestFailed, nil, s.resolveTipsText(bizerr.RequestFailed, "请求参数错误"))
 			continue
 		}
 		req := &protocol.Request{ID: w.Id, ProtoID: w.ProtoId, Msg: msg, Raw: w.Data}
@@ -251,7 +269,7 @@ func (s *Server) handle(c *connState, req *protocol.Request) {
 	}
 	// 与 Java @PlayerCmd(needLogin=true) 一致：未登录只允许 login / easyLogin
 	if entry.NeedLogin && !sess.LoggedIn() {
-		s.sendTips(sess, req.ID, bizerr.PlayerNotReady, nil, "")
+		s.sendTips(sess, req.ID, bizerr.PlayerNotReady, nil, s.resolveTipsText(bizerr.PlayerNotReady, ""))
 		return
 	}
 	ctx := handler.NewContext(sess, req, s.reg.Runtime())
@@ -259,10 +277,16 @@ func (s *Server) handle(c *connState, req *protocol.Request) {
 	if err != nil {
 		var be *bizerr.Error
 		if errors.As(err, &be) {
-			s.sendTips(sess, req.ID, be.Code, be.Params, be.Text())
+			text := ""
+			if custom, ok := be.CustomText(); ok {
+				text = custom
+			} else {
+				text = s.resolveTipsText(be.Code, be.Text())
+			}
+			s.sendTips(sess, req.ID, be.Code, be.Params, text)
 		} else {
 			slog.Error("handle request failed", "sid", sess.ID, "protoID", req.ProtoID, "err", err)
-			s.sendTips(sess, req.ID, bizerr.RequestFailed, nil, "")
+			s.sendTips(sess, req.ID, bizerr.RequestFailed, nil, s.resolveTipsText(bizerr.RequestFailed, ""))
 		}
 		return
 	}

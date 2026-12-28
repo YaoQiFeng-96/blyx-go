@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -71,6 +72,14 @@ func main() {
 	if err := srv.Start(); err != nil {
 		slog.Error("start gateway failed", "addr", srv.Addr(), "err", err)
 		os.Exit(1)
+	}
+	// Tips DevTips come from YLanguageTips_LanguageTips (Java TipsHelper
+	// language + LanguageTipsCache.getText).
+	if tables.LanguageTips != nil {
+		lang := cfg.Language
+		srv.SetTipsText(func(code int32) (string, bool) {
+			return tables.LanguageTips.Lookup(lang, strconv.Itoa(int(code)))
+		})
 	}
 	// Async pushes from game services (ThingChangeMessage, ...) go to the
 	// online session of the player (Java: playerContextManager.push).

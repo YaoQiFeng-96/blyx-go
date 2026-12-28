@@ -347,6 +347,8 @@ func main() {
 			if proto.Unmarshal(w.Data, r) == nil {
 				printXslbGifts("XianShiLiBaoInfoResponse", r.GetGiftDetail())
 			}
+		case 210001:
+			fmt.Println("   GiftCodeUseResponse")
 		case 2100502:
 			r := &pb.XianShiLiPushDetailMessage{}
 			if proto.Unmarshal(w.Data, r) == nil {
@@ -968,6 +970,9 @@ func main() {
 			case "quickbuy": // quickbuy:<item>:<num>
 				req = &pb.QuickBuyingRequest{Item: int32(atoi(1)), Num: int64(atoi(2))}
 				stop = 500004
+			case "giftcode": // giftcode:<code>
+				req = &pb.GiftCodeUseRequest{Code: arg(1)}
+				stop = 210001
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue

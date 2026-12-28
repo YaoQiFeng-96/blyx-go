@@ -1346,3 +1346,50 @@ func (r *XianShiLiBaoPlayerRepo) Update(ctx context.Context, p *XianShiLiBaoPlay
 		nullTime(time.Now()), p.DailyLimitsJSON, nullTime(p.DailyTime), p.LifeLimitsJSON, p.Pid)
 	return err
 }
+
+// ---------- player_detail ----------
+
+// PlayerDetail mirrors the `player_detail` table (Java
+// module.player.model.PlayerDetail). ChatCdsJSON is the JSON object of
+// chat-channel cooldown timestamps (Map<Integer, Long>).
+type PlayerDetail struct {
+	Pid         int64
+	ChatCdsJSON string
+}
+
+// PlayerDetailRepo provides CRUD for the player_detail table.
+type PlayerDetailRepo struct{ db *sql.DB }
+
+func NewPlayerDetailRepo(db *sql.DB) *PlayerDetailRepo { return &PlayerDetailRepo{db: db} }
+
+// Get returns the row of a player or (nil, nil).
+func (r *PlayerDetailRepo) Get(ctx context.Context, pid int64) (*PlayerDetail, error) {
+	d := &PlayerDetail{}
+	err := r.db.QueryRowContext(ctx,
+		"SELECT pid, COALESCE(chat_cds,'') FROM player_detail WHERE pid = ? LIMIT 1", pid).
+		Scan(&d.Pid, &d.ChatCdsJSON)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+// Insert inserts a player_detail row.
+func (r *PlayerDetailRepo) Insert(ctx context.Context, d *PlayerDetail) error {
+	now := time.Now()
+	_, err := r.db.ExecContext(ctx,
+		"INSERT INTO player_detail (insert_time, update_time, pid, chat_cds) VALUES (?,?,?,?)",
+		nullTime(now), nullTime(now), d.Pid, d.ChatCdsJSON)
+	return err
+}
+
+// Update persists the mutable fields (chat_cds) of a player_detail row.
+func (r *PlayerDetailRepo) Update(ctx context.Context, d *PlayerDetail) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE player_detail SET update_time=?, chat_cds=? WHERE pid=?",
+		nullTime(time.Now()), d.ChatCdsJSON, d.Pid)
+	return err
+}

@@ -364,6 +364,23 @@ func TestLoadTables(t *testing.T) {
 			"\"30001\",\"3\",\"8001\",\"0\",\"1001#10027\",\"\",\"240\"\n"+
 			"\"80001\",\"8\",\"8601\",\"0\",\"100\",\"\",\"240\"\n"+
 			"\"90001\",\"9\",\"8701\",\"0\",\"\",\"\",\"240\"\n")
+	writeCSV(t, dir, "D兑换码礼包表_GiftCode.csv",
+		"\"#name GiftCode\",\"#unique id\",\"\",\"\",\"\"\n"+
+			"\"id\",\"name\",\"startTime\",\"endTime\",\"rewards\"\n"+
+			"\"int\",\"string\",\"string\",\"string\",\"reward[]\"\n"+
+			"\"*\",\"S\",\"S\",\"S\",\"S\"\n"+
+			"\"兑换码礼包ID\",\"名字\",\"礼包可用开始时间\",\"礼包可用结束时间\",\"奖励\"\n"+
+			"\"10001\",\"SVIP666\",\"2024-1-1\",\"2029-1-1\",\"2#10|6#5\"\n"+
+			"\"10002\",\"SVIP777\",\"2024-1-1\",\"2029-1-1\",\"2#10|5#10\"\n")
+	writeCSV(t, dir, "YLanguageTips_LanguageTips.csv",
+		"\"#name LanguageTips\",\"#unique id\",\"#index langId\"\n"+
+			"\"id\",\"langId\",\"cn\",\"en\"\n"+
+			"\"int\",\"string\",\"string\",\"string\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"语言ID\",\"简体中文\",\"英文\"\n"+
+			"\"1\",\"10001\",\"配置未找到\",\"\"\n"+
+			"\"22\",\"210001\",\"兑换码服务暂时无法使用，请稍后再尝试\",\"\"\n"+
+			"\"23\",\"210002\",\"兑换码无效\",\"Gift code invalid\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -687,6 +704,32 @@ func TestLoadTables(t *testing.T) {
 	}
 	if len(tb.XianShiLiBao.All()) != 5 {
 		t.Fatalf("xian shi li bao rows = %d", len(tb.XianShiLiBao.All()))
+	}
+	gc := tb.GiftCode.Get(10001)
+	if gc == nil || gc.Name != "SVIP666" || gc.StartTime != "2024-1-1" || gc.EndTime != "2029-1-1" ||
+		len(gc.Rewards) != 2 || gc.Rewards[0].Item != 2 || gc.Rewards[0].Num != 10 || gc.Rewards[1].Item != 6 || gc.Rewards[1].Num != 5 {
+		t.Fatalf("gift code 10001 = %+v", gc)
+	}
+	if tb.GiftCode.Get(99999) != nil || len(tb.GiftCode.All()) != 2 {
+		t.Fatalf("gift code table = %+v", tb.GiftCode.All())
+	}
+	if text, ok := tb.LanguageTips.Lookup("cn", "210001"); !ok || text != "兑换码服务暂时无法使用，请稍后再尝试" {
+		t.Fatalf("language tips cn 210001 = %q ok=%v", text, ok)
+	}
+	if text, ok := tb.LanguageTips.Lookup("en", "210002"); !ok || text != "Gift code invalid" {
+		t.Fatalf("language tips en 210002 = %q ok=%v", text, ok)
+	}
+	if text, ok := tb.LanguageTips.Lookup("en", "210001"); !ok || text != "" {
+		t.Fatalf("language tips en 210001 = %q ok=%v", text, ok)
+	}
+	if text, ok := tb.LanguageTips.Lookup("cn", "999999"); ok || text != "" {
+		t.Fatalf("language tips missing = %q ok=%v", text, ok)
+	}
+	if got := tb.LanguageTips.GetText("cn", "210002"); got != "兑换码无效" {
+		t.Fatalf("language tips GetText 210002 = %q", got)
+	}
+	if got := tb.LanguageTips.GetText("cn", "999999"); got != "999999" {
+		t.Fatalf("language tips GetText missing = %q", got)
 	}
 }
 

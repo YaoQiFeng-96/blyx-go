@@ -56,7 +56,7 @@
 - 创号事件 `PlayerCreateEvent` / 登录事件 `PlayerLoginEvent`（涉及首充、新手背包、主线等模块）
 - 登录后各模块 BASE 数据推送（目前只推 `PlayerPushEndMessage`）
 - 改名：敏感词校验（`SensitiveUtil` / 渠道 `checkName`）；非首次改名的消耗（改名卡）已在 M3-B 接入
-- `PlayerOneToOneService` 的关联表建行（`player_detail`、`bag`、`equip_wear` 等在 `createPlayer` 时统一建行；目前按需懒建）
+- `PlayerOneToOneService` 的关联表建行（`player_detail` 已在 M3-C11 创号时建行；`bag`、`equip_wear` 等仍按需懒建）
 - 玩家 actor 按 playerID 维度归并（目前是“每会话一个 worker”，同号并发登录瞬间由 `lockPlayer` 兜底；后续模块共享玩家内存态时再引入按 playerID 的 actor/mailbox）
 
 ### M2 后台 HTTP 兼容层 ✅
@@ -154,9 +154,15 @@
   - 订阅：`PlayerUpLevelEvent -> LEVEL`、`HeroUpLevelEvent`/`GetNewHeroEvent -> HERO_LEVEL`、`CostGoldEvent -> GOLD`；`config.GameArraignType` 读取 `game.arraign.type`
   - 验收：e2e_xslb.sh 62 项通过（创号 GetNewHeroEvent 建 xslb_player 且 daily_time 推进 05:00；主线任务发英雄触发 HERO_LEVEL 礼包 99020、推送与 30 分钟有效期；英雄升级触发 99021 与 life_limits；玩家升级触发等级礼包 99010 且 vip 门槛 99012 不触发；过期礼包在下一次事件删除；life 上限阻止过期后再触发；更信息只返回有效礼包并过滤已购买/过期；金币消耗触发 type5、每日上限 3 与过期重建；xslb_player 每日重置清空 daily_limits；服务端日志干净）
   - 未迁：`XianShiLiBaoRechargeService`（依赖充值模块）、塔/副本/黄金猪/招募/主线死亡/VIP 升级等事件的礼包监听、type 6 通天塔层数判断
-- 下一步：`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
-- 后续：`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
-- 后续：创号补齐各 `PlayerOneToOneService` 关联表行（`training_camp`、`equip_wear` 等）
+- ✅ Tips 多语言 / 兑换码 / 玩家杂项 `M3-C11`：
+  - 设计表：新增 `YLanguageTips_LanguageTips`（按 `langId` 索引，`Lookup(language, langId)` 对齐 `LanguageTipsCache.getText`：`language=="en"` 取 `en`，否则 `cn`，缺失返回 `ok=false`；`GetText` 缺失回退 `langId` 字符串）与 `D兑换码礼包表_GiftCode`（id/name/startTime/endTime/rewards）
+  - 网关 Tips 文案：`gateway.Server.SetTipsText` 注入 `LanguageTips.Lookup(cfg.Language, code)`，`TipsMessage.dev_tips` 对齐 `TipsHelper.onException`；`bizerr.Error.WithText` 自定义文案保留（用于未迁移功能的诊断），其余业务错误未命中表时回退内置中文；`bizerr` 新增 `CODE_UNUSABLE(210001)`/`CODE_NOT_FOUND(210002)`/`CODE_USED(210003)`/`CODE_USE_SAME_TYPE(210004)`/`CODE_EXPIRE(210005)`
+  - `internal/store`：`player_detail`（`PlayerDetailRepo`，`chat_cds` JSON，懒建/创号建行）；`internal/game/player_detail.go` `getPlayerDetailEntity` 对齐 `PlayerOneToOneService.createWhenNull`，`onPlayerCreate` 创号时建 `player_detail` 行（`chat_cds={}`）
+  - `internal/game/playerspace.go`：`GiftCodeUse` 对齐 `PlayerSpaceHandler.useCode`：表单 POST `backstage.url + /api/canUseCode`（`channelId`=CreateChannel、`code`、`playerId`、`playerName`=nick，`application/x-www-form-urlencoded`）；连接失败/非 2xx → `CODE_UNUSABLE`；返回 JSON `{giftConfigId,tipsCode}`，tipsCode 1/2/3 → `CODE_NOT_FOUND`/`CODE_USED`/`CODE_USE_SAME_TYPE`；JSON 解析失败/null → `REQUEST_FAILED`；`GiftCode` 配置缺失 → `DesignNotFound`；`startTime/endTime` 按 Java 宽松 `yyyy-MM-dd` 本地零点解析（`2024-1-1` 与 `2024-01-01` 均可，空/非法回退当前时间），`now` 不在闭区间 → `CODE_EXPIRE`；奖励 `ThingAddCause(..., NORMAL, GIFTCODE_USE)`（`GameCause` 新增 `GIFTCODE_USE(210001)`）
+  - Handler：`GiftCodeUseRequest/Response(210001)`（PlayerSpace）；`testclient` 新增 `giftcode:<code>` 与 210001 打印
+  - 验收：e2e_m3c11.sh 31 项通过（mock backstage HTTP 服务校验表单字段/路径/方法/Content-Type；成功奖励金币+100 仙玉+5 与 `ThingChangeMessage` showType=2；tipsCode 1/2/3、未知/空兑换码、配置缺失、过期/未开始日期、HTTP 500、非法 JSON、`null` 响应各错误码与中文 DevTips；`game.language=en` 时 DevTips 取英文列（为空）；创号建 `player_detail.chat_cds={}`；日志无 ERROR/panic）
+  - 未迁：后台 `/api/canUseCode` 的 Go 管理后台实现（当前由原 Java backstage 或 mock 提供，M5 迁移）；聊天冷却使用 `player_detail` 待聊天模块迁入
+- 下一步：创号补齐其余 `PlayerOneToOneService` 关联表行（`bag`、`equip_wear`、`training_camp` 等，对齐 Java `createPlayerDatas`）；随后进入 M4 玩法模块（`mail`、`task` 日常/周常、`shop`、`recharge` 等）
 
 ### M4 玩法模块逐个迁移
 按客户端功能面板逐模块移植（achievement/arena/chat/dailyWeekly/dayRecharge/dungeon/evil/firstRecharge/friend/goldenpig/handbook/home/loginsign/mail/mainline/openFunction/privilege/promotion/purgatory/rank/recharge/recruit/shop/task/tower/trainingCamp/treasure/village/vip 等）。

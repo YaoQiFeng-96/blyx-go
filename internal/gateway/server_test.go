@@ -105,6 +105,15 @@ func TestGatewaySmoke(t *testing.T) {
 	})
 
 	srv := New("127.0.0.1:0", 5*time.Second, reg, func(_ *session.Session, lt int32) { loggedOut = lt })
+	srv.SetTipsText(func(code int32) (string, bool) {
+		switch code {
+		case bizerr.PlayerNotReady:
+			return "玩家未完成登陆", true
+		case bizerr.OpenIDNotEmpty:
+			return "账户ID不能为空", true
+		}
+		return "", false
+	})
 	if err := srv.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -122,15 +131,15 @@ func TestGatewaySmoke(t *testing.T) {
 	if w.ProtoId != protocol.TipsProtoID || w.Id != 7 {
 		t.Fatalf("want tips wrapper id=7, got proto=%d id=%d", w.ProtoId, w.Id)
 	}
-	if tips := msg.(*pb.TipsMessage); tips.Code != bizerr.PlayerNotReady {
-		t.Fatalf("want code %d, got %d", bizerr.PlayerNotReady, tips.Code)
+	if tips := msg.(*pb.TipsMessage); tips.Code != bizerr.PlayerNotReady || tips.DevTips != "玩家未完成登陆" {
+		t.Fatalf("want code %d dev 玩家未完成登陆, got code=%d dev=%q", bizerr.PlayerNotReady, tips.Code, tips.DevTips)
 	}
 
 	// 2. login error -> TipsMessage 200004
 	sendMsg(t, c, 8, &pb.LoginRequest{OpenId: "  "})
 	_, msg = readMsg(t, c)
-	if tips := msg.(*pb.TipsMessage); tips.Code != bizerr.OpenIDNotEmpty {
-		t.Fatalf("want code %d, got %d", bizerr.OpenIDNotEmpty, tips.Code)
+	if tips := msg.(*pb.TipsMessage); tips.Code != bizerr.OpenIDNotEmpty || tips.DevTips != "账户ID不能为空" {
+		t.Fatalf("want code %d dev 账户ID不能为空, got code=%d dev=%q", bizerr.OpenIDNotEmpty, tips.Code, tips.DevTips)
 	}
 
 	// 3. login ok -> LoginResponse (wrapper id echoed) then PlayerPushEndMessage

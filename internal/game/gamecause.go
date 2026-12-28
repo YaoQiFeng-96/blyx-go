@@ -20,6 +20,8 @@ const (
 	GameCauseHeroUpLevel  int32 = 700002
 	GameCauseHeroAwaken   int32 = 700003
 
+	GameCauseGiftCodeUse int32 = 210001
+
 	GameCauseCampActivateTalent int32 = 900001
 
 	GameCauseHandbookLevelUp int32 = 3900001
@@ -53,6 +55,7 @@ var gameCauseTexts = map[int32]string{
 	GameCauseHeroOnCreate:         "创号初始化",
 	GameCauseHeroUpLevel:          "英雄升级",
 	GameCauseHeroAwaken:           "英雄觉醒",
+	GameCauseGiftCodeUse:          "使用兑换码",
 	GameCauseCampActivateTalent:   "训练营激活天赋",
 	GameCauseHandbookLevelUp:      "图鉴升级",
 	GameCauseHandbookReward:       "图鉴进度奖励",
