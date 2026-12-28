@@ -846,6 +846,34 @@ func main() {
 				fmt.Printf("   ExchangeShopExchangeResponse: shopId=%d exchangeNum=%d product={id=%d bought=%d free=%d adv=%d} receipt=[%s]\n",
 					r.GetShopId(), r.GetExchangeNum(), p.GetProductId(), p.GetBoughtNum(), p.GetFreeNum(), p.GetAdvNum(), strings.Join(things, ","))
 			}
+		case 3400001:
+			r := &pb.PrivilegeNormalInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				ps := make([]string, 0, len(r.GetPrivileges()))
+				for _, p := range r.GetPrivileges() {
+					ps = append(ps, fmt.Sprintf("{id=%d rewarded=%v endTime=%d}", p.GetId(), p.GetRewarded(), p.GetEndTime()))
+				}
+				fmt.Printf("   PrivilegeNormalInfoResponse: exp_pool=%d privileges=[%s]\n",
+					r.GetExpPool(), strings.Join(ps, ","))
+			}
+		case 3400002:
+			r := &pb.PrivilegeNormalTakeRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   PrivilegeNormalTakeRewardResponse: privilege_id=%d\n", r.GetPrivilegeId())
+			}
+		case 3400003:
+			r := &pb.PrivilegeNormalTakeExpResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   PrivilegeNormalTakeExpResponse: exp_pool=%d\n", r.GetExpPool())
+			}
+		case 3400004:
+			r := &pb.PrivilegeNormalRechargeMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				if p := r.GetPrivilege(); p != nil {
+					fmt.Printf("   PrivilegeNormalRechargeMessage: privilege={id=%d rewarded=%v endTime=%d}\n",
+						p.GetId(), p.GetRewarded(), p.GetEndTime())
+				}
+			}
 		}
 		return true
 	}
@@ -1203,6 +1231,12 @@ func main() {
 			case "exshop": // exshop:<shopId>:<productId>:<num>
 				req = &pb.ExchangeShopExchangeRequest{ShopId: int32(atoi(1)), ProductId: int32(atoi(2)), ExchangeNum: int32(atoi(3))}
 				stop = 2400002
+			case "privreward": // privreward:<privilegeId>
+				req = &pb.PrivilegeNormalTakeRewardRequest{PrivilegeId: int32(atoi(1))}
+				stop = 3400002
+			case "privexp":
+				req = &pb.PrivilegeNormalTakeExpRequest{}
+				stop = 3400003
 			case "recv": // recv:<ms>: print pushes arriving during the window
 				end := time.Now().Add(time.Duration(atoi(1)) * time.Millisecond)
 				for {

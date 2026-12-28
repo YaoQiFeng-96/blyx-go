@@ -486,6 +486,16 @@ func TestLoadTables(t *testing.T) {
 			"\"3\",\"10010\",\"1\",\"1\",\"2#10\",\"\",\"0\",\"2\",\"1#0\",\"1\",\"0\",\"0\"\n"+
 			"\"4\",\"10010\",\"1\",\"2\",\"5#50\",\"2#20\",\"0\",\"2\",\"1#100\",\"0\",\"0\",\"0\"\n")
 
+	writeCSV(t, dir, "P普通特权表_PrivilegeNormal.csv",
+		"\"#name PrivilegeNormal\",\"#unique id\",\"#index rechargeId\",\"\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"rechargeId\",\"days\",\"active\",\"rechargeRewards\",\"dailyRewards\",\"chooseRewards\",\"itemBg\",\"itemlistBg\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"reward[]\",\"reward[]\",\"reward[]\",\"string\",\"string\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"特权ID\",\"充值商品表ID\",\"持续天数\",\"是否开启\",\"充值奖励\",\"每日奖励\",\"充值自选奖励[废弃]\",\"框的背景\",\"奖励框的背景\"\n"+
+			"\"1\",\"11001\",\"7\",\"1\",\"2001025#50|2#60|2001003#15|1#300\",\"2#50|1#200|2001003#5|2000008#10\",\"\",\"ui_main_zhouka\",\"bg_goumaijide_3\"\n"+
+			"\"3\",\"11003\",\"0\",\"1\",\"2001026#50|2#1980\",\"2#150|2000008#20\",\"\",\"ui_main_zhongshengka\",\"bg_goumaijide_1\"\n"+
+			"\"4\",\"11004\",\"0\",\"1\",\"2#300\",\"1#200|2#10|1#100\",\"\",\"ui_main_mianguanggaoka\",\"bg_goumaijide_4\"\n")
+
 	tb, err := LoadTables(dir)
 	if err != nil {
 		t.Fatalf("LoadTables: %v", err)
@@ -1018,6 +1028,32 @@ func TestLoadTables(t *testing.T) {
 	}
 	if len(tb.ExchangeShop.All()) != 4 {
 		t.Fatalf("exchange shop table rows = %d", len(tb.ExchangeShop.All()))
+	}
+	pn := tb.PrivilegeNormal.Get(1)
+	if pn == nil || pn.RechargeID != 11001 || pn.Days != 7 || pn.Active != 1 ||
+		pn.ItemBg != "ui_main_zhouka" || pn.ItemlistBg != "bg_goumaijide_3" {
+		t.Fatalf("privilege normal 1 = %+v", pn)
+	}
+	if len(pn.RechargeRewards) != 4 || pn.RechargeRewards[0].Item != 2001025 || pn.RechargeRewards[0].Num != 50 ||
+		pn.RechargeRewards[3].Item != 1 || pn.RechargeRewards[3].Num != 300 {
+		t.Fatalf("privilege normal 1 rechargeRewards = %+v", pn.RechargeRewards)
+	}
+	if len(pn.DailyRewards) != 4 || pn.DailyRewards[0].Item != 2 || pn.DailyRewards[0].Num != 50 ||
+		pn.DailyRewards[3].Item != 2000008 || pn.DailyRewards[3].Num != 10 {
+		t.Fatalf("privilege normal 1 dailyRewards = %+v", pn.DailyRewards)
+	}
+	if len(pn.ChooseRewards) != 0 {
+		t.Fatalf("privilege normal 1 chooseRewards = %+v", pn.ChooseRewards)
+	}
+	pn3 := tb.PrivilegeNormal.GetByRechargeID(11003)
+	if pn3 == nil || pn3.ID != 3 || pn3.Days != 0 || len(pn3.DailyRewards) != 2 {
+		t.Fatalf("privilege normal rechargeId 11003 = %+v", pn3)
+	}
+	if tb.PrivilegeNormal.Get(2) != nil || tb.PrivilegeNormal.GetByRechargeID(11002) != nil {
+		t.Fatal("unexpected privilege normal lookup result")
+	}
+	if len(tb.PrivilegeNormal.All()) != 3 {
+		t.Fatalf("privilege normal table rows = %d", len(tb.PrivilegeNormal.All()))
 	}
 }
 

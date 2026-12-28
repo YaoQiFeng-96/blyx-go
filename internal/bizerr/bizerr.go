@@ -17,6 +17,7 @@ const (
 	ErrorParam             int32 = 200013
 	PlayerNameHasSensitive int32 = 200014
 	RepeatedNick           int32 = 200015
+	PlayerMaxLv            int32 = 200016
 	GoldLack               int32 = 200006
 	DiamondLack            int32 = 200007
 
@@ -165,6 +166,12 @@ const (
 	ExchangeProductCannotBuy   int32 = 2400008
 	ExchangeConditionIncorrect int32 = 2400009
 	ExchangeNotRightRound      int32 = 2400010
+
+	PrivilegeNormalNotChoose  int32 = 3400001
+	PrivilegeNormalNotEnd     int32 = 3400002
+	PrivilegeNormalNotOpen    int32 = 3400003
+	PrivilegeNormalTook       int32 = 3400004
+	PrivilegeNormalExpNotFull int32 = 3400005
 )
 
 var texts = map[int32]string{
@@ -179,6 +186,7 @@ var texts = map[int32]string{
 	ErrorParam:                     "参数%s错误",
 	PlayerNameHasSensitive:         "将修改的名字中含有敏感词",
 	RepeatedNick:                   "该昵称已被占用",
+	PlayerMaxLv:                    "角色等级已满",
 	GoldLack:                       "金币不足",
 	DiamondLack:                    "仙玉不足",
 	CodeUnusable:                   "兑换码服务暂时无法使用，请稍后再尝试",
@@ -310,6 +318,11 @@ var texts = map[int32]string{
 	ExchangeProductCannotBuy:       "商品不可购买",
 	ExchangeConditionIncorrect:     "条件不达标",
 	ExchangeNotRightRound:          "商定期数不匹配",
+	PrivilegeNormalNotChoose:       "还没有挑选自选道具",
+	PrivilegeNormalNotEnd:          "该特权还没有失效",
+	PrivilegeNormalNotOpen:         "该特权还没有开通",
+	PrivilegeNormalTook:            "今日的特权奖励已经领取",
+	PrivilegeNormalExpNotFull:      "特权经验池还没有蓄满",
 }
 
 // Error is a business error with a tips code and params.

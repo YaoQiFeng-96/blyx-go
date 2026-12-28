@@ -611,13 +611,6 @@ func (s *Service) EquipLock(ctx context.Context, pid int64, equipID int64) (*pb.
 	return &pb.EquipLockResponse{EquipId: equip.ID, Lock: equip.Lock}, nil
 }
 
-// privilegeNormalEquipSalvageDouble ports
-// PrivilegeNormal.isEquipSalvageDouble (datas[3] present).
-// TODO: the privilege_normal module is not migrated yet, so it is always false.
-func (s *Service) privilegeNormalEquipSalvageDouble(ctx context.Context, pid int64) bool {
-	return false
-}
-
 // equipSalvage ports EquipHandler.equipSalvage: salvages the eligible equips
 // (not worn, not locked, appraised) and returns their ids.
 func (s *Service) equipSalvage(ctx context.Context, pid int64, equipIDs []int64) ([]int64, error) {
@@ -643,7 +636,13 @@ func (s *Service) equipSalvage(ctx context.Context, pid int64, equipIDs []int64)
 	if len(equips) == 0 {
 		return returnList, nil
 	}
-	if s.privilegeNormalEquipSalvageDouble(ctx, pid) {
+	// Java: privilegeNormalService.getEntity(playerId).isEquipSalvageDouble()
+	// -> ThingUtil.multiplyReward(list, float) (Math.ceil per item).
+	salvageDouble, err := s.privilegeNormalIsEquipSalvageDouble(ctx, pid)
+	if err != nil {
+		return nil, err
+	}
+	if salvageDouble {
 		multiple := float32(s.tables.BattleConst.Float("privilege_normal_equip_salvage"))
 		for i := range rewardList {
 			rewardList[i].Num = int64(math.Ceil(float64(float32(rewardList[i].Num) * multiple)))

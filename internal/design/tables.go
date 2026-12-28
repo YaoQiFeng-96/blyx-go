@@ -56,6 +56,7 @@ type Tables struct {
 	AchievementPoints   *AchievementPointsTable
 	ShopType            *ShopTypeTable
 	ExchangeShop        *ExchangeShopTable
+	PrivilegeNormal     *PrivilegeNormalTable
 	PrivilegeBoost      *PrivilegeBoostTable
 	PrivilegeBoostType  *PrivilegeBoostTypeTable
 	TrainingGeneralCamp *TrainingGeneralCampTable
@@ -132,6 +133,7 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"AchievementPoints", func(t *Tables, raw *Table) { t.AchievementPoints = newAchievementPointsTable(raw) }},
 		{"ShopType", func(t *Tables, raw *Table) { t.ShopType = newShopTypeTable(raw) }},
 		{"ExchangeShop", func(t *Tables, raw *Table) { t.ExchangeShop = newExchangeShopTable(raw) }},
+		{"PrivilegeNormal", func(t *Tables, raw *Table) { t.PrivilegeNormal = newPrivilegeNormalTable(raw) }},
 		{"PrivilegeBoost", func(t *Tables, raw *Table) { t.PrivilegeBoost = newPrivilegeBoostTable(raw) }},
 		{"PrivilegeBoostType", func(t *Tables, raw *Table) { t.PrivilegeBoostType = newPrivilegeBoostTypeTable(raw) }},
 		{"TrainingGeneralCamp", func(t *Tables, raw *Table) { t.TrainingGeneralCamp = newTrainingGeneralCampTable(raw) }},

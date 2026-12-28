@@ -54,6 +54,9 @@ const (
 
 	GameCauseAchievementTask  int32 = 3700001
 	GameCauseAchievementPoint int32 = 3700002
+
+	GameCausePrivilegeNormalDaily int32 = 3400001
+	GameCausePrivilegeNormalExp   int32 = 3400002
 )
 
 var gameCauseTexts = map[int32]string{
@@ -95,6 +98,8 @@ var gameCauseTexts = map[int32]string{
 	GameCauseDailyWeeklyTask:            "日常周常任务奖励",
 	GameCauseAchievementTask:            "成就任务奖励",
 	GameCauseAchievementPoint:           "成就点数奖励",
+	GameCausePrivilegeNormalDaily:       "普通特权每日奖励",
+	GameCausePrivilegeNormalExp:         "普通特权经验池奖励",
 }
 
 func gameCauseText(code int32) string {

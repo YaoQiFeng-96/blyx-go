@@ -413,4 +413,16 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.ExchangeShopExchangeRequest)
 		return svc.ExchangeShopExchange(context.Background(), ctx.Sess.PlayerID(), req.GetShopId(), req.GetProductId(), req.GetExchangeNum())
 	})
+
+	// ---------- PrivilegeNormalHandler (普通特权) ----------
+
+	// takeReward (3400002)
+	r.Register(&pb.PrivilegeNormalTakeRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.PrivilegeNormalTakeRewardRequest)
+		return svc.PrivilegeNormalTakeReward(context.Background(), ctx.Sess.PlayerID(), req.GetPrivilegeId())
+	})
+	// takeExp (3400003)
+	r.Register(&pb.PrivilegeNormalTakeExpRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.PrivilegeNormalTakeExp(context.Background(), ctx.Sess.PlayerID())
+	})
 }
