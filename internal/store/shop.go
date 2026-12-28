@@ -3,9 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 )
 
@@ -124,37 +122,15 @@ func (r *ShopSystemRepo) Update(ctx context.Context, ss *ShopSystem) error {
 // ---------- shop limit-condition lookups ----------
 //
 // ShopSystemService.limitCondition reads entities of not-yet-migrated modules
-// (recharge_player / purgatory / village / first_recharge). These helpers only
-// read the existing rows: a missing row yields the createWhenNull default
-// (empty buy_products, level 0, empty recharge_datas) without inserting, until
-// those modules are migrated.
+// (purgatory / village). These helpers only read the existing rows: a missing
+// row yields the createWhenNull default (level 0) without inserting, until
+// those modules are migrated. Conditions key 1 (recharge_player) and key 7
+// (first_recharge) now go through the migrated modules' getEntity.
 
 // ShopConditionRepo reads the rows consulted by shop product conditions.
 type ShopConditionRepo struct{ db *sql.DB }
 
 func NewShopConditionRepo(db *sql.DB) *ShopConditionRepo { return &ShopConditionRepo{db: db} }
-
-// RechargeBuyProducts returns recharge_player.buy_products (JSON int array);
-// nil when the row is missing.
-func (r *ShopConditionRepo) RechargeBuyProducts(ctx context.Context, pid int64) ([]int32, error) {
-	var raw sql.NullString
-	err := r.db.QueryRowContext(ctx, "SELECT buy_products FROM recharge_player WHERE pid = ? LIMIT 1", pid).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	s := strings.TrimSpace(raw.String)
-	if s == "" || s == "null" {
-		return nil, nil
-	}
-	var out []int32
-	if err := json.Unmarshal([]byte(s), &out); err != nil {
-		return nil, nil
-	}
-	return out, nil
-}
 
 // PurgatoryLevel returns purgatory.level, or 0 when the row is missing.
 func (r *ShopConditionRepo) PurgatoryLevel(ctx context.Context, pid int64) (int32, error) {
@@ -180,26 +156,4 @@ func (r *ShopConditionRepo) VillageLevel(ctx context.Context, pid int64) (int32,
 		return 0, err
 	}
 	return level, nil
-}
-
-// FirstRechargeDataCount returns the number of entries in
-// first_recharge.recharge_datas (JSON object), or 0 when the row is missing.
-func (r *ShopConditionRepo) FirstRechargeDataCount(ctx context.Context, pid int64) (int, error) {
-	var raw sql.NullString
-	err := r.db.QueryRowContext(ctx, "SELECT recharge_datas FROM first_recharge WHERE pid = ? LIMIT 1", pid).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	s := strings.TrimSpace(raw.String)
-	if s == "" || s == "null" {
-		return 0, nil
-	}
-	var m map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(s), &m); err != nil {
-		return 0, nil
-	}
-	return len(m), nil
 }

@@ -298,11 +298,11 @@ func (s *Service) shopLimitCondition(ctx context.Context, pid int64, cond design
 	case 0:
 		return true, nil
 	case 1:
-		products, err := s.shopConds.RechargeBuyProducts(ctx, pid)
+		row, err := s.getRechargePlayerEntity(ctx, pid)
 		if err != nil {
 			return false, err
 		}
-		for _, p := range products {
+		for _, p := range parseRechargeBuyProducts(row.BuyProductsJSON) {
 			if p == value {
 				return true, nil
 			}
@@ -339,11 +339,11 @@ func (s *Service) shopLimitCondition(ctx context.Context, pid int64, cond design
 		}
 		return level >= value, nil
 	case 7:
-		n, err := s.shopConds.FirstRechargeDataCount(ctx, pid)
+		_, datas, err := s.getFirstRechargeEntity(ctx, pid)
 		if err != nil {
 			return false, err
 		}
-		return n > 0, nil
+		return len(datas) > 0, nil
 	}
 	return false, nil
 }

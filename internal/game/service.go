@@ -87,6 +87,8 @@ type Service struct {
 	recharges        *store.RechargeRepo
 	rechargePlayers  *store.RechargePlayerRepo
 	rechargeLogs     *store.PlayerRechargeLogRepo
+	firstRecharges   *store.FirstRechargeRepo
+	dayRecharges     *store.DayRechargeRepo
 
 	rechargeOrderings map[int32]rechargeOrderingService
 
@@ -181,6 +183,8 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		recharges:        store.NewRechargeRepo(db),
 		rechargePlayers:  store.NewRechargePlayerRepo(db),
 		rechargeLogs:     store.NewPlayerRechargeLogRepo(logDB),
+		firstRecharges:   store.NewFirstRechargeRepo(db),
+		dayRecharges:     store.NewDayRechargeRepo(db),
 		chat:             chatState{cds: map[int64]map[int32]int64{}},
 		events:           eventbus.New(),
 		battleCtxs:       map[int64]*battleContext{},

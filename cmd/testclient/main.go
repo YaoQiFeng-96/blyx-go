@@ -919,6 +919,60 @@ func main() {
 				}
 				fmt.Printf("   RechargeGivingMessage: productId=%d things=[%s]\n", r.GetProductId(), strings.Join(things, ","))
 			}
+		case 2800001:
+			r := &pb.FirstRechargeInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				parts := make([]string, 0, len(r.GetRechargeData()))
+				for _, d := range r.GetRechargeData() {
+					parts = append(parts, fmt.Sprintf("{rechargeId=%d rewardDay=%d canTakeDay=%d}", d.GetRechargeId(), d.GetRewardDay(), d.GetCanTakeDay()))
+				}
+				fmt.Printf("   FirstRechargeInfoResponse: daily_time=%d recharge_data=[%s]\n", r.GetDailyTime(), strings.Join(parts, ","))
+			}
+		case 2800002:
+			r := &pb.FirstRechargeRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				d := r.GetRechargeData()
+				if d != nil {
+					fmt.Printf("   FirstRechargeRewardResponse: rechargeData={rechargeId=%d rewardDay=%d canTakeDay=%d}\n", d.GetRechargeId(), d.GetRewardDay(), d.GetCanTakeDay())
+				} else {
+					fmt.Printf("   FirstRechargeRewardResponse: rechargeData=null\n")
+				}
+			}
+		case 2800003:
+			r := &pb.FirstRechargePushMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				d := r.GetRechargeData()
+				if d != nil {
+					fmt.Printf("   FirstRechargePushMessage: rechargeData={rechargeId=%d rewardDay=%d canTakeDay=%d}\n", d.GetRechargeId(), d.GetRewardDay(), d.GetCanTakeDay())
+				} else {
+					fmt.Printf("   FirstRechargePushMessage: rechargeData=null\n")
+				}
+			}
+		case 2900001:
+			r := &pb.DayRechargeInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				ids := make([]string, 0, len(r.GetDayRecharge()))
+				for _, id := range r.GetDayRecharge() {
+					ids = append(ids, strconv.Itoa(int(id)))
+				}
+				fmt.Printf("   DayRechargeInfoResponse: buy_all=%v day_recharge=[%s] free_reward=%v buy_round=%d\n",
+					r.GetBuyAll(), strings.Join(ids, ","), r.GetFreeReward(), r.GetBuyRound())
+			}
+		case 2900002:
+			r := &pb.DayRechargeRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   DayRechargeRewardResponse: free_reward=%v\n", r.GetFreeReward())
+			}
+		case 2900003:
+			r := &pb.DayRechargeBuyMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				ids := make([]string, 0, len(r.GetDayRecharge()))
+				for _, id := range r.GetDayRecharge() {
+					ids = append(ids, strconv.Itoa(int(id)))
+				}
+				fmt.Printf("   DayRechargeBuyMessage: buy_all=%v day_recharge=[%s] buy_round=%d\n",
+					r.GetBuyAll(), strings.Join(ids, ","), r.GetBuyRound())
+			}
 		}
 		return true
 	}
@@ -1300,6 +1354,12 @@ func main() {
 			case "vorderjson": // vorderjson:<productId>:<giftId>
 				req = &pb.RechargeVoucherOrderRequest{ProductId: int32(atoi(1)), ProductData: fmt.Sprintf(`{"giftId":%d}`, atoi(2))}
 				stop = 1900003
+			case "firstreward": // firstreward:<rechargeId>
+				req = &pb.FirstRechargeRewardRequest{RechargeId: int32(atoi(1))}
+				stop = 2800002
+			case "dayreward":
+				req = &pb.DayRechargeRewardRequest{}
+				stop = 2900002
 			case "recv": // recv:<ms>: print pushes arriving during the window
 				end := time.Now().Add(time.Duration(atoi(1)) * time.Millisecond)
 				for {

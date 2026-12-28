@@ -262,7 +262,8 @@ func (s *Service) newMainlineScene(ctx context.Context, playerID int64, identity
 // so far:
 //   - createPlayerDatas: player_detail, login_sign, privilege_boost, bag,
 //     equip_wear, evil_furnace, hero_troop, home, open_function, training_camp,
-//     p1005_xslb_player, privilege_normal, golden_pig, recharge_player (mainline_player is created below too)
+//     p1005_xslb_player, privilege_normal, golden_pig, recharge_player,
+//     first_recharge, day_recharge (mainline_player is created below too)
 //   - HeroService.listen: grant battleConst hero_on_create, create the first
 //     (MAINLINE) formation
 //   - MainlineSceneService.listen: create the first scene and set curr_scene
@@ -305,12 +306,11 @@ func (s *Service) onPlayerCreate(ctx context.Context, playerID int64) error {
 // now, last_read_time 0 until the first onGet); daily_task/weekly_task go
 // through their getEntity which inserts createWhenNull (daily_time/weekly_time
 // now) and immediately runs the reset; achievement builds its task map from
-// AchievementTask (all tasks unstarted); privilege_normal, golden_pig and
-// recharge_player go through their getEntity (createWhenNull + immediate daily
-// reset like login_sign). Rows of unmigrated modules (arena_player,
-// day_recharge, dungeon, first_recharge, p7_qi_ri_mu_biao, purgatory,
-// rank_player, recruit, tower, village, ...) are created when those modules are
-// migrated.
+// AchievementTask (all tasks unstarted); privilege_normal, golden_pig,
+// recharge_player, first_recharge and day_recharge go through their getEntity
+// (createWhenNull + immediate daily reset like login_sign). Rows of unmigrated
+// modules (arena_player, dungeon, p7_qi_ri_mu_biao, purgatory, rank_player,
+// recruit, tower, village, ...) are created when those modules are migrated.
 // shop_player is a one-to-many (pid, shop_id) table created lazily by the
 // ExchangeShop DETAIL push / exchange, not here.
 func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) error {
@@ -327,6 +327,12 @@ func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) 
 		return err
 	}
 	if _, err := s.getRechargePlayerEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, _, err := s.getFirstRechargeEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, _, err := s.getDayRechargeEntity(ctx, playerID); err != nil {
 		return err
 	}
 	if _, err := s.getVipEntity(ctx, playerID); err != nil {

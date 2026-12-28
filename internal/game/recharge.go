@@ -73,7 +73,9 @@ type rechargeOrderingService interface {
 func (s *Service) registerRechargeOrderings() {
 	s.rechargeOrderings = map[int32]rechargeOrderingService{
 		RechargeProductTypeNormal:          rechargeNormalOrdering{},
+		RechargeProductTypeEveryday:        rechargeDayRechargeOrdering{},
 		RechargeProductTypeXianShiLiBao:    rechargeXianShiLiBaoOrdering{},
+		RechargeProductTypeFirstRecharge:   rechargeFirstRechargeOrdering{},
 		RechargeProductTypePrivilegeNormal: rechargePrivilegeNormalOrdering{},
 	}
 }

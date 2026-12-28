@@ -524,6 +524,26 @@ func TestLoadTables(t *testing.T) {
 			"\"11001\",\"普通月卡\",\"11\",\"\",\"600\",\"AA.sss.6\",\"\",\"\",\"\",\"M\"\n"+
 			"\"8001\",\"限时礼包1\",\"8\",\"\",\"3000\",\"AA.sss.30\",\"1#10\",\"\",\"\",\"X\"\n")
 
+	writeCSV(t, dir, "S首充奖励_firstRecharge.csv",
+		"\"#name firstRecharge\",\"#unique id\",\"#index rechargeId day\",\"\",\"\"\n"+
+			"\"id\",\"rechargeId\",\"day\",\"reward\"\n"+
+			"\"int\",\"int\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"充值ID\",\"奖励天数\",\"奖励\"\n"+
+			"\"1\",\"10001\",\"1\",\"1040002#50|1#300\"\n"+
+			"\"2\",\"10001\",\"2\",\"2#60\"\n"+
+			"\"3\",\"10002\",\"1\",\"1#600\"\n")
+
+	writeCSV(t, dir, "M每日充值_DayRecharge.csv",
+		"\"#name DayRecharge\",\"#unique id\",\"#collector round\",\"#index productId\"\n"+
+			"\"id\",\"round\",\"productId\"\n"+
+			"\"int\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"轮数\",\"充值商品ID\"\n"+
+			"\"1\",\"1\",\"4001\"\n"+
+			"\"2\",\"1\",\"4002\"\n"+
+			"\"3\",\"2\",\"4003\"\n")
+
 	tb, err := LoadTables(dir)
 	if err != nil {
 		t.Fatalf("LoadTables: %v", err)
@@ -1119,6 +1139,37 @@ func TestLoadTables(t *testing.T) {
 	}
 	if _, ok := tb.RechargeProduct.InProductType(99); ok || len(tb.RechargeProduct.All()) != 3 {
 		t.Fatalf("recharge product table rows = %d", len(tb.RechargeProduct.All()))
+	}
+	fr1, ok := tb.FirstRecharge.GetInRechargeIDDayIndex(10001, 1)
+	if !ok || fr1.ID != 1 || fr1.RechargeID != 10001 || fr1.Day != 1 ||
+		len(fr1.Reward) != 2 || fr1.Reward[0].Item != 1040002 || fr1.Reward[0].Num != 50 ||
+		fr1.Reward[1].Item != 1 || fr1.Reward[1].Num != 300 {
+		t.Fatalf("first recharge 10001 day 1 = %+v ok=%v", fr1, ok)
+	}
+	if fr2 := tb.FirstRecharge.FindInRechargeIDDayIndex(10001, 2); fr2 == nil || fr2.Reward[0].Item != 2 || fr2.Reward[0].Num != 60 {
+		t.Fatalf("first recharge 10001 day 2 = %+v", fr2)
+	}
+	if _, ok := tb.FirstRecharge.GetInRechargeIDDayIndex(10001, 3); ok {
+		t.Fatalf("first recharge 10001 day 3 should be missing")
+	}
+	if _, ok := tb.FirstRecharge.GetInRechargeIDDayIndex(99999, 1); ok || len(tb.FirstRecharge.All()) != 3 {
+		t.Fatalf("first recharge table rows = %d", len(tb.FirstRecharge.All()))
+	}
+	dr, ok := tb.DayRecharge.GetInProductIDIndex(4002)
+	if !ok || dr.ID != 2 || dr.Round != 1 || dr.ProductID != 4002 {
+		t.Fatalf("day recharge 4002 = %+v ok=%v", dr, ok)
+	}
+	if _, ok := tb.DayRecharge.GetInProductIDIndex(9999); ok {
+		t.Fatalf("day recharge 9999 should be missing")
+	}
+	if rows, ok := tb.DayRecharge.GetInRoundCollector(1); !ok || len(rows) != 2 || rows[0].ProductID != 4001 || rows[1].ProductID != 4002 {
+		t.Fatalf("day recharge round 1 = %+v ok=%v", rows, ok)
+	}
+	if rows := tb.DayRecharge.FindInRoundCollector(2); len(rows) != 1 || rows[0].ProductID != 4003 {
+		t.Fatalf("day recharge round 2 = %+v", rows)
+	}
+	if rows := tb.DayRecharge.FindInRoundCollector(3); rows != nil || len(tb.DayRecharge.All()) != 3 {
+		t.Fatalf("day recharge round 3 = %+v rows=%d", rows, len(tb.DayRecharge.All()))
 	}
 }
 

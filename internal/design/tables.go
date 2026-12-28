@@ -60,6 +60,8 @@ type Tables struct {
 	ExchangeShop        *ExchangeShopTable
 	PrivilegeNormal     *PrivilegeNormalTable
 	RechargeProduct     *RechargeProductTable
+	FirstRecharge       *FirstRechargeTable
+	DayRecharge         *DayRechargeTable
 	PrivilegeBoost      *PrivilegeBoostTable
 	PrivilegeBoostType  *PrivilegeBoostTypeTable
 	TrainingGeneralCamp *TrainingGeneralCampTable
@@ -140,6 +142,8 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"ExchangeShop", func(t *Tables, raw *Table) { t.ExchangeShop = newExchangeShopTable(raw) }},
 		{"PrivilegeNormal", func(t *Tables, raw *Table) { t.PrivilegeNormal = newPrivilegeNormalTable(raw) }},
 		{"RechargeProduct", func(t *Tables, raw *Table) { t.RechargeProduct = newRechargeProductTable(raw) }},
+		{"firstRecharge", func(t *Tables, raw *Table) { t.FirstRecharge = newFirstRechargeTable(raw) }},
+		{"DayRecharge", func(t *Tables, raw *Table) { t.DayRecharge = newDayRechargeTable(raw) }},
 		{"PrivilegeBoost", func(t *Tables, raw *Table) { t.PrivilegeBoost = newPrivilegeBoostTable(raw) }},
 		{"PrivilegeBoostType", func(t *Tables, raw *Table) { t.PrivilegeBoostType = newPrivilegeBoostTypeTable(raw) }},
 		{"TrainingGeneralCamp", func(t *Tables, raw *Table) { t.TrainingGeneralCamp = newTrainingGeneralCampTable(raw) }},

@@ -438,4 +438,15 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.RechargeVoucherOrderRequest)
 		return svc.RechargeVoucherOrder(context.Background(), ctx.Sess.PlayerID(), req.GetProductId(), req.GetProductData())
 	})
+
+	// ---------- FirstRechargeHandler (首充) ----------
+	r.Register(&pb.FirstRechargeRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.FirstRechargeRewardRequest)
+		return svc.FirstRechargeReward(context.Background(), ctx.Sess.PlayerID(), req.GetRechargeId())
+	})
+
+	// ---------- DayRechargeHandler (每日首充) ----------
+	r.Register(&pb.DayRechargeRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.DayRechargeReward(context.Background(), ctx.Sess.PlayerID())
+	})
 }

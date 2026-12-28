@@ -64,6 +64,9 @@ const (
 	GameCauseRecharge        int32 = 1900001
 	GameCauseRechargeVirtual int32 = 1900002
 	GameCauseRechargeVoucher int32 = 1900003
+
+	GameCauseFirstRechargeReward        int32 = 2800001
+	GameCauseEverydayRechargeFreeReward int32 = 2900001
 )
 
 var gameCauseTexts = map[int32]string{
@@ -112,6 +115,8 @@ var gameCauseTexts = map[int32]string{
 	GameCauseRecharge:                   "充值",
 	GameCauseRechargeVirtual:            "虚拟充值GM充值",
 	GameCauseRechargeVoucher:            "代金券充值",
+	GameCauseFirstRechargeReward:        "首充奖励",
+	GameCauseEverydayRechargeFreeReward: "每日首充免费奖励",
 }
 
 func gameCauseText(code int32) string {
