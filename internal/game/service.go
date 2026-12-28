@@ -70,6 +70,7 @@ type Service struct {
 	playerDetails    *store.PlayerDetailRepo
 	loginSigns       *store.LoginSignRepo
 	privilegeNormals *store.PrivilegeNormalRepo
+	goldenPigs       *store.GoldenPigRepo
 	privilegeBoosts  *store.PrivilegeBoostRepo
 	mailsRepo        *store.MailRepo
 	mailPlayers      *store.MailPlayerRepo
@@ -101,9 +102,10 @@ type Service struct {
 	createMu sync.Mutex
 	locks    sync.Map // playerID -> *sync.Mutex
 
-	battleMu   sync.Mutex
-	battleCtxs map[int64]*battleContext // Java BaseBattleProcessor.playerToContextMap (MAINLINE)
-	currBattle map[int64]*battleContext // Java BaseBattleProcessor.currBattleContexts
+	battleMu     sync.Mutex
+	battleCtxs   map[int64]*battleContext // Java MainlineBattleProcessor.playerToContextMap
+	goldenPigCtx map[int64]*battleContext // Java GoldenPigBattleProcessor.playerToContextMap
+	currBattle   map[int64]*battleContext // Java BaseBattleProcessor.currBattleContexts
 
 	pushMu  sync.RWMutex
 	pushers []pushEntry
@@ -157,6 +159,7 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		playerDetails:    store.NewPlayerDetailRepo(db),
 		loginSigns:       store.NewLoginSignRepo(db),
 		privilegeNormals: store.NewPrivilegeNormalRepo(db),
+		goldenPigs:       store.NewGoldenPigRepo(db),
 		privilegeBoosts:  store.NewPrivilegeBoostRepo(db),
 		mailsRepo:        store.NewMailRepo(db),
 		mailPlayers:      store.NewMailPlayerRepo(db),
@@ -173,6 +176,7 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		chat:             chatState{cds: map[int64]map[int32]int64{}},
 		events:           eventbus.New(),
 		battleCtxs:       map[int64]*battleContext{},
+		goldenPigCtx:     map[int64]*battleContext{},
 		currBattle:       map[int64]*battleContext{},
 	}
 	s.sensitive = loadSensitiveMatcher(tables.CSVPath)
@@ -536,8 +540,10 @@ func (s *Service) Logout(ctx context.Context, playerID int64, logoutType int32) 
 		slog.Error("logout: update player failed", "playerID", playerID, "err", err)
 	}
 	s.reportPlayer(p)
-	// PlayerLogoutEvent listeners ported so far: MainlinePlayerService.listen
+	// PlayerLogoutEvent listeners ported so far: MainlinePlayerService.listen and
+	// BaseBattleProcessor.listen (cleanOnLogout for GOLDEN_PIG).
 	s.onMainlineLogout(ctx, playerID)
+	s.onGoldenPigLogout(playerID)
 }
 
 // ChangeName ports PlayerHandler.changeName (first rename is free, later renames are TODO).

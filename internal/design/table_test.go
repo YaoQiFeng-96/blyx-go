@@ -496,6 +496,24 @@ func TestLoadTables(t *testing.T) {
 			"\"3\",\"11003\",\"0\",\"1\",\"2001026#50|2#1980\",\"2#150|2000008#20\",\"\",\"ui_main_zhongshengka\",\"bg_goumaijide_1\"\n"+
 			"\"4\",\"11004\",\"0\",\"1\",\"2#300\",\"1#200|2#10|1#100\",\"\",\"ui_main_mianguanggaoka\",\"bg_goumaijide_4\"\n")
 
+	writeCSV(t, dir, "Z战斗类型表_BattleType.csv",
+		"\"#name BattleType\",\"#unique id\",\"\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"name\",\"mapData\",\"battleTime\",\"sumKill\",\"canAuto\",\"freeTicket\",\"defaultScene\"\n"+
+			"\"int\",\"string\",\"string\",\"int\",\"int\",\"int\",\"reward\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"ID\",\"名字\",\"默认的地图文件\",\"战斗时长毫秒\",\"是否统计连杀数\",\"是否可以自动战斗\",\"每天获得免费门票\",\"默认场景ID\"\n"+
+			"\"1\",\"主线场景战斗\",\"洛水镇.json\",\"0\",\"0\",\"0\",\"\",\"0\"\n"+
+			"\"6\",\"黄金洞窟\",\"洛水镇.json\",\"60000\",\"0\",\"0\",\"2001001#1\",\"6001\"\n")
+
+	writeCSV(t, dir, "H黄金猪挑战难度表_GoldenPigStage.csv",
+		"\"#name GoldenPigStage\",\"#unique id\",\"\",\"\",\"\"\n"+
+			"\"id\",\"reward\",\"monsters\",\"refreshType\",\"sceneId\"\n"+
+			"\"int\",\"reward\",\"monster\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"难度\",\"通关奖励\",\"怪物\",\"刷怪点类型（0固定 1随机）\",\"关联场景ID\"\n"+
+			"\"1\",\"1#200\",\"1#7000991#1\",\"0\",\"6001\"\n"+
+			"\"2\",\"1#300\",\"1#7000992#1\",\"0\",\"6001\"\n")
+
 	tb, err := LoadTables(dir)
 	if err != nil {
 		t.Fatalf("LoadTables: %v", err)
@@ -1054,6 +1072,24 @@ func TestLoadTables(t *testing.T) {
 	}
 	if len(tb.PrivilegeNormal.All()) != 3 {
 		t.Fatalf("privilege normal table rows = %d", len(tb.PrivilegeNormal.All()))
+	}
+	bt6 := tb.BattleType.Get(6)
+	if bt6 == nil || bt6.Name != "黄金洞窟" || bt6.BattleTime != 60000 || bt6.DefaultScene != 6001 ||
+		len(bt6.FreeTicket) != 1 || bt6.FreeTicket[0].Item != 2001001 || bt6.FreeTicket[0].Num != 1 {
+		t.Fatalf("battle type 6 = %+v", bt6)
+	}
+	if bt1 := tb.BattleType.Get(1); bt1 == nil || bt1.BattleTime != 0 || len(bt1.FreeTicket) != 0 {
+		t.Fatalf("battle type 1 = %+v", bt1)
+	}
+	gp1 := tb.GoldenPigStage.Get(1)
+	if gp1 == nil || gp1.RefreshType != 0 || gp1.SceneID != 6001 || len(gp1.Reward) != 1 || gp1.Reward[0].Item != 1 || gp1.Reward[0].Num != 200 {
+		t.Fatalf("golden pig stage 1 = %+v", gp1)
+	}
+	if len(gp1.Monsters) != 1 || gp1.Monsters[0].Pos != 1 || gp1.Monsters[0].MonsterID != 7000991 || gp1.Monsters[0].Num != 1 {
+		t.Fatalf("golden pig stage 1 monsters = %+v", gp1.Monsters)
+	}
+	if len(tb.GoldenPigStage.All()) != 2 || tb.GoldenPigStage.Get(3) != nil {
+		t.Fatalf("golden pig stage table rows = %d", len(tb.GoldenPigStage.All()))
 	}
 }
 

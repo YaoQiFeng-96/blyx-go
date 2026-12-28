@@ -48,6 +48,7 @@ func main() {
 	var lastProto int32
 	var lastZone *pb.PbZone
 	var lastAtk []*pb.PbSprite
+	var lastBattleType int32
 	printEndData := func(e *pb.PbBattleEndData) string {
 		if e == nil {
 			return "nil"
@@ -57,6 +58,17 @@ func main() {
 			r := &pb.PbMainlineBattleResult{}
 			if proto.Unmarshal(e.GetData(), r) == nil {
 				s += fmt.Sprintf(" reviveNum=%d", r.GetReviveNum())
+			}
+		}
+		if e.GetStatus() == pb.PbBattleEndStatus_WIN && lastBattleType == 6 {
+			r := &pb.PbGoldenPigBattleResult{}
+			if proto.Unmarshal(e.GetData(), r) == nil {
+				rewards := make([]string, 0, len(r.GetRewards()))
+				for _, t := range r.GetRewards() {
+					rewards = append(rewards, fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum()))
+				}
+				s += fmt.Sprintf(" challengeNum=%d maxStage=%d freeTimes=%d rewards=[%s]",
+					r.GetChallengeNum(), r.GetMaxStage(), r.GetFreeTimes(), strings.Join(rewards, ","))
 			}
 		}
 		return s
@@ -402,6 +414,7 @@ func main() {
 			r := &pb.EnterBattleResponse{}
 			if proto.Unmarshal(w.Data, r) == nil {
 				lastAtk = r.GetHeroes()
+				lastBattleType = r.GetBattleType()
 				fmt.Printf("   EnterBattleResponse: battleType=%d mapId=%d mainHero=%d type=%d paramsLen=%d heroes=%d\n",
 					r.GetBattleType(), r.GetMapId(), r.GetMainHero(), r.GetType(), len(r.GetBattleParams()), len(r.GetHeroes()))
 				printSprites("hero", r.GetHeroes())
@@ -874,6 +887,12 @@ func main() {
 						p.GetId(), p.GetRewarded(), p.GetEndTime())
 				}
 			}
+		case 1700001:
+			r := &pb.GoldenPigInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   GoldenPigInfoResponse: challenge_num=%d max_stage=%d daily_time=%d\n",
+					r.GetChallengeNum(), r.GetMaxStage(), r.GetDailyTime())
+			}
 		}
 		return true
 	}
@@ -985,8 +1004,14 @@ func main() {
 			var stop int32
 			switch op {
 			case "enter": // enter:battleType:mapId:stage:mainHero:poslist
-				params, _ := proto.Marshal(&pb.PbMainlineBattleParam{Stage: int32(atoi(3))})
-				req = &pb.EnterBattleRequest{BattleType: int32(atoi(1)), MapId: int32(atoi(2)), MainHero: int32(atoi(4)), BattleParams: params, PosList: parsePosList(arg(5))}
+				bt := int32(atoi(1))
+				var params []byte
+				if bt == 6 {
+					params, _ = proto.Marshal(&pb.PbGoldenPigBattleParam{Stage: int32(atoi(3))})
+				} else {
+					params, _ = proto.Marshal(&pb.PbMainlineBattleParam{Stage: int32(atoi(3))})
+				}
+				req = &pb.EnterBattleRequest{BattleType: bt, MapId: int32(atoi(2)), MainHero: int32(atoi(4)), BattleParams: params, PosList: parsePosList(arg(5))}
 				stop = 300001
 			case "enterzone":
 				req = &pb.EnterZoneRequest{ZoneId: int32(atoi(1))}

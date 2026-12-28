@@ -172,6 +172,14 @@ const (
 	PrivilegeNormalNotOpen    int32 = 3400003
 	PrivilegeNormalTook       int32 = 3400004
 	PrivilegeNormalExpNotFull int32 = 3400005
+
+	GoldenPigOnlyOneZone    int32 = 1700001
+	GoldenPigNoHeroSwitch   int32 = 1700002
+	GoldenPigNoRevive       int32 = 1700003
+	GoldenPigChallengeLimit int32 = 1700004
+	GoldenPigChallengeFront int32 = 1700005
+	GoldenPigChallenging    int32 = 1700006
+	GoldenPigMaxStage       int32 = 1700007
 )
 
 var texts = map[int32]string{
@@ -323,6 +331,13 @@ var texts = map[int32]string{
 	PrivilegeNormalNotOpen:         "该特权还没有开通",
 	PrivilegeNormalTook:            "今日的特权奖励已经领取",
 	PrivilegeNormalExpNotFull:      "特权经验池还没有蓄满",
+	GoldenPigOnlyOneZone:           "黄金猪挑战只有一个区域",
+	GoldenPigNoHeroSwitch:          "黄金猪挑战中不能更换英雄",
+	GoldenPigNoRevive:              "黄金猪挑战中不能进行团灭复活",
+	GoldenPigChallengeLimit:        "今日黄金猪挑战次数已达上限",
+	GoldenPigChallengeFront:        "需要先通关上一难度才能挑战",
+	GoldenPigChallenging:           "当前已经正在挑战黄金猪",
+	GoldenPigMaxStage:              "没有更高难度的黄金猪挑战",
 }
 
 // Error is a business error with a tips code and params.

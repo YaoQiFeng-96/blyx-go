@@ -3,6 +3,7 @@ package game
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"sort"
 	"time"
 
@@ -191,6 +192,9 @@ func (s *Service) checkAndGetNewFunctions(ctx context.Context, playerID int64, d
 // openFunctionOfflineBenefits ports FunctionEnum.OFFLINE_BENEFITS (10055).
 const openFunctionOfflineBenefits int32 = 10055
 
+// openFunctionGoldenPig ports FunctionEnum.GOLDEN_PIG (10029).
+const openFunctionGoldenPig int32 = 10029
+
 // onFunctionOpen ports OpenFunctionModuleService.onFunctionOpen: module hooks
 // invoked once when a function is newly opened. Only hooks whose modules are
 // migrated so far are handled.
@@ -205,6 +209,27 @@ func (s *Service) onFunctionOpen(ctx context.Context, playerID int64, functionID
 		if !mp.row.HangOpened {
 			mp.row.HangOpened = true
 			_ = s.mainlinePlayers.Update(ctx, mp.row)
+		}
+	case openFunctionGoldenPig:
+		// GoldenPigFunctionOpenService.onFunctionOpen
+		gp, err := s.getGoldenPigEntity(ctx, playerID)
+		if err != nil {
+			slog.Error("golden pig function open: load entity failed", "playerID", playerID, "err", err)
+			return
+		}
+		if !gp.InitTicket {
+			gp.InitTicket = true
+			if err := s.goldenPigs.Update(ctx, gp); err != nil {
+				slog.Error("golden pig function open: save entity failed", "playerID", playerID, "err", err)
+				return
+			}
+			bt := s.tables.BattleType.Get(BattleTypeGoldenPig)
+			if bt == nil {
+				return
+			}
+			if _, err := s.ThingAddCause(ctx, playerID, bt.FreeTicket, NoticeTips, GameCauseGoldenPigTicket, ""); err != nil {
+				slog.Error("golden pig function open: add free ticket failed", "playerID", playerID, "err", err)
+			}
 		}
 	}
 }

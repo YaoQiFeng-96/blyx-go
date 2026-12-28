@@ -14,6 +14,8 @@ type Tables struct {
 
 	NameRandom          *NameRandom
 	BattleConst         *BattleConstTable
+	BattleType          *BattleTypeTable
+	GoldenPigStage      *GoldenPigStageTable
 	FunctionOpen        *FunctionOpenTable
 	HomeProducePool     *HomeProducePoolTable
 	HomeStoreHouse      *HomeStoreHouseTable
@@ -91,6 +93,8 @@ func LoadTables(csvPath string) (*Tables, error) {
 		fn   func(*Tables, *Table)
 	}{
 		{"BattleConst", func(t *Tables, raw *Table) { t.BattleConst = newBattleConstTable(raw) }},
+		{"BattleType", func(t *Tables, raw *Table) { t.BattleType = newBattleTypeTable(raw) }},
+		{"GoldenPigStage", func(t *Tables, raw *Table) { t.GoldenPigStage = newGoldenPigStageTable(raw) }},
 		{"FunctionOpen", func(t *Tables, raw *Table) { t.FunctionOpen = newFunctionOpenTable(raw) }},
 		{"HomeProducePool", func(t *Tables, raw *Table) { t.HomeProducePool = newHomeProducePoolTable(raw) }},
 		{"HomeStoreHouse", func(t *Tables, raw *Table) { t.HomeStoreHouse = newHomeStoreHouseTable(raw) }},

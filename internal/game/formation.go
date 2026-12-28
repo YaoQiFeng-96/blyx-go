@@ -15,8 +15,9 @@ import (
 
 // BattleType values (Java module.battle.constant.BattleType).
 const (
-	BattleTypeMainline int32 = 1
-	battleTypeCount          = 11 // MAINLINE(1) .. ARENA_DEF(11)
+	BattleTypeMainline  int32 = 1
+	BattleTypeGoldenPig int32 = 6
+	battleTypeCount           = 11 // MAINLINE(1) .. ARENA_DEF(11)
 )
 
 // heroPos mirrors Java module.formation.struct.HeroPos (JSON: identity, pos).

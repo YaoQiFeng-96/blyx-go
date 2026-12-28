@@ -51,6 +51,18 @@ type GetNewHeroEvent struct {
 	Heroes   []*store.Hero
 }
 
+// ChallengeGoldenPigEvent ports module.goldenpig.event.ChallengeGoldenPigEvent
+// (ITaskEvent: COMPLETE_DUPLICATE with condition 6 = BattleType.GOLDEN_PIG).
+type ChallengeGoldenPigEvent struct {
+	PlayerID int64
+}
+
+// GoldenPigLoseEvent ports module.goldenpig.event.GoldenPigLoseEvent
+// (listener: XianShiLiBao type 12).
+type GoldenPigLoseEvent struct {
+	PlayerID int64
+}
+
 // registerEvents wires the event-bus subscribers ported so far.
 //
 // Java EventDispatcher merges handlers registered on the concrete event class
@@ -71,6 +83,11 @@ func (s *Service) registerEvents() {
 		s.emitTaskChanges(ctx, e.Pid, []taskChange{
 			taskChangeOfDefault(TaskHeroUpLevel),
 			taskChangeOfDefault(TaskHeroReachLevel),
+		})
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e ChallengeGoldenPigEvent) {
+		s.emitTaskChanges(ctx, e.PlayerID, []taskChange{
+			taskChangeOf(TaskCompleteDuplicate, []int32{BattleTypeGoldenPig}, 1),
 		})
 	})
 	// MainlineTaskRewardEvent has a listener in Java (XianShiLiBaoService) but
