@@ -327,11 +327,11 @@ func (s *Service) getRankRewardEntity(ctx context.Context, typ int32) (*store.Ra
 }
 
 // rankServiceRegistered reports whether PlayerRankService.getService(rankType)
-// is non-nil in Java. Types 5/6/8/11 are registered by their modules
-// (purgatory/village/promotions/tower) which are not migrated yet.
+// is non-nil in Java. Types 5/8/11 are registered by their modules
+// (purgatory/promotions/tower) which are not migrated yet.
 func rankServiceRegistered(typ int32) bool {
 	switch typ {
-	case 1, 2, 3, 4, 7:
+	case 1, 2, 3, 4, 6, 7:
 		return true
 	}
 	return false
@@ -574,6 +574,18 @@ func (s *Service) rankInitWhenMyRankNotFound(ctx context.Context, typ int32, pid
 			return false, err
 		}
 		if err := s.updateRankReward(ctx, typ, pid, total); err != nil {
+			return false, err
+		}
+		return true, nil
+	case 6:
+		village, err := s.getVillageEntity(ctx, pid)
+		if err != nil {
+			return false, err
+		}
+		if village.Level <= 0 {
+			return false, nil
+		}
+		if err := s.updateRank(ctx, typ, pid, int64(village.Level), 0); err != nil {
 			return false, err
 		}
 		return true, nil
@@ -864,6 +876,10 @@ func (s *Service) registerRankEvents() {
 		if err := s.updateRankReward(ctx, 4, e.Pid, total); err != nil {
 			slog.Error("rank reward update failed", "rankType", 4, "playerID", e.Pid, "err", err)
 		}
+	})
+	// VillageRankService.listen(VillageLevelEvent)
+	eventbus.Subscribe(s.events, func(ctx context.Context, e VillageLevelEvent) {
+		s.rankVillageListen(ctx, e)
 	})
 	// MainlineFogRankService.listen(FogOpenEvent)
 	eventbus.Subscribe(s.events, func(ctx context.Context, e FogOpenEvent) {

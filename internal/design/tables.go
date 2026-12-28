@@ -67,6 +67,10 @@ type Tables struct {
 	HeroRecruitSpecial  *HeroRecruitSpecialTable
 	TreasureHouse       *TreasureHouseTable
 	RankReward          *RankRewardTable
+	Fairyland           *FairylandTable
+	FairylandMonster    *FairylandMonsterTable
+	VillageRank         *VillageRankTable
+	DungeonBook         *DungeonBookTable
 	PrivilegeBoost      *PrivilegeBoostTable
 	PrivilegeBoostType  *PrivilegeBoostTypeTable
 	TrainingGeneralCamp *TrainingGeneralCampTable
@@ -154,6 +158,10 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"HeroRecruitSpecial", func(t *Tables, raw *Table) { t.HeroRecruitSpecial = newHeroRecruitSpecialTable(raw) }},
 		{"TreasureHouse", func(t *Tables, raw *Table) { t.TreasureHouse = newTreasureHouseTable(raw) }},
 		{"RankReward", func(t *Tables, raw *Table) { t.RankReward = newRankRewardTable(raw) }},
+		{"Fairyland", func(t *Tables, raw *Table) { t.Fairyland = newFairylandTable(raw) }},
+		{"FairylandMonster", func(t *Tables, raw *Table) { t.FairylandMonster = newFairylandMonsterTable(raw) }},
+		{"VillageRank", func(t *Tables, raw *Table) { t.VillageRank = newVillageRankTable(raw) }},
+		{"DungeonBook", func(t *Tables, raw *Table) { t.DungeonBook = newDungeonBookTable(raw) }},
 		{"PrivilegeBoost", func(t *Tables, raw *Table) { t.PrivilegeBoost = newPrivilegeBoostTable(raw) }},
 		{"PrivilegeBoostType", func(t *Tables, raw *Table) { t.PrivilegeBoostType = newPrivilegeBoostTypeTable(raw) }},
 		{"TrainingGeneralCamp", func(t *Tables, raw *Table) { t.TrainingGeneralCamp = newTrainingGeneralCampTable(raw) }},

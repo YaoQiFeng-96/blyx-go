@@ -176,6 +176,7 @@ type battleContext struct {
 	mainHeroIdentity int32
 	clientParams     []byte
 	idGen            int32
+	villageParam     *villageParam // VILLAGE_DEFENSE extraParam (soul stone exp, fence count)
 }
 
 func newBattleContext(playerID int64, battleType, sceneID int32) *battleContext {
@@ -382,7 +383,7 @@ func teamSideOf(team *battleTeam, c *battleContext) int32 {
 // buildZone ports BattleContext.buildZone: always builds a fresh zone (the
 // commented-out reuse in Java is disabled), spawning monsters/resources from
 // the map data.
-func (s *Service) buildZone(c *battleContext, zoneID int32, mapData *design.MapData) (*battleZone, error) {
+func (s *Service) buildZone(ctx context.Context, c *battleContext, zoneID int32, mapData *design.MapData) (*battleZone, error) {
 	zone := &battleZone{ID: zoneID, Harvests: map[int32]*harvestThing{}}
 	if mapData != nil {
 		for _, mp := range mapData.MonsterPoints {
@@ -400,13 +401,19 @@ func (s *Service) buildZone(c *battleContext, zoneID int32, mapData *design.MapD
 			}
 		}
 		// map_monster_point: MainlineBattleProcessor.refreshMonster returns no
-		// monsters; GoldenPigBattleProcessor.refreshMonster spawns the stage
-		// monster matching each spawn point.
+		// monsters; GoldenPig/VillageDefense refreshMonster spawns the stage
+		// monsters matching each spawn point.
 		for _, mp := range mapData.MapMonsterPts {
-			if c.battleType != BattleTypeGoldenPig {
+			if c.battleType != BattleTypeGoldenPig && c.battleType != BattleTypeVillageDefense {
 				continue
 			}
-			monsters, err := s.goldenPigRefreshMonster(c, mp)
+			var monsters []*battleSprite
+			var err error
+			if c.battleType == BattleTypeGoldenPig {
+				monsters, err = s.goldenPigRefreshMonster(c, mp)
+			} else {
+				monsters, err = s.villageRefreshMonster(ctx, c, mp)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -497,6 +504,8 @@ func (s *Service) EnterBattle(ctx context.Context, pid int64, req *pb.EnterBattl
 		return s.enterMainlineBattle(ctx, pid, req)
 	case BattleTypeGoldenPig:
 		return s.enterGoldenPigBattle(ctx, pid, req)
+	case BattleTypeVillageDefense:
+		return s.enterVillageBattle(ctx, pid, req)
 	default:
 		return nil, bizerr.WithText(bizerr.RequestFailed, fmt.Sprintf("战斗类型%d暂未迁移", bt))
 	}
@@ -625,6 +634,67 @@ func (s *Service) enterGoldenPigBattle(ctx context.Context, pid int64, req *pb.E
 	return resp, nil
 }
 
+// enterVillageBattle ports BaseBattleProcessor.enter +
+// VillageDefenseBattleProcessor.canEnter/doEnterSetParam.
+func (s *Service) enterVillageBattle(ctx context.Context, pid int64, req *pb.EnterBattleRequest) (*pb.EnterBattleResponse, error) {
+	var params pb.PbVillageBattleParam
+	if err := proto.Unmarshal(req.GetBattleParams(), &params); err != nil {
+		return nil, bizerr.New(bizerr.BattleParamMiss)
+	}
+	// canEnter: settlement window then ticket
+	vs, err := s.getVillageSystemEntity(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settlement := s.tables.BattleConst.Int("dungeon_settlement_time")
+	endTime := time.UnixMilli(time.Now().UnixMilli() + settlement*1000)
+	if !vs.NextResetTime.After(endTime) {
+		return nil, bizerr.New(bizerr.DungeonSettlementTime)
+	}
+	bt := s.tables.BattleType.Get(BattleTypeVillageDefense)
+	if bt == nil || len(bt.FreeTicket) == 0 {
+		return nil, bizerr.New(bizerr.DesignNotFound)
+	}
+	ticket := bt.FreeTicket[0]
+	enough, err := s.ThingEnough(ctx, pid, []design.Item{{Item: ticket.Item, Num: 1}})
+	if err != nil {
+		return nil, err
+	}
+	if !enough {
+		return nil, bizerr.New(bizerr.VillageTicketEmpty)
+	}
+	// updateFormation with battleType 8 (checkFormation uses training camp max)
+	result, resultMain, err := s.updateFormation(ctx, pid, BattleTypeVillageDefense, req.GetMainHero(), req.GetPosList())
+	if err != nil {
+		return nil, err
+	}
+	// hasCurrContext always returns null in Java (BaseBattleProcessor); new context
+	bc := s.newBattleContext(pid, BattleTypeVillageDefense, req.GetMapId())
+	bc.mainHeroIdentity = resultMain
+	heroes := make([]*store.Hero, len(result))
+	for i, hp := range result {
+		heroes[i] = hp.hero
+	}
+	s.setHeroes(bc, heroes, teamAtk)
+	bc.clientParams = append([]byte(nil), req.GetBattleParams()...)
+	// doEnterSetParam
+	bc.stage = params.Stage
+	bc.villageParam = &villageParam{}
+	s.setVillageContext(pid, bc)
+
+	resp := &pb.EnterBattleResponse{
+		BattleType:   req.GetBattleType(),
+		MapId:        req.GetMapId(),
+		MainHero:     bc.mainHeroIdentity,
+		BattleParams: bc.clientParams,
+		Type:         req.GetType(),
+	}
+	for _, sp := range bc.atkTeam.sortedSprites() {
+		resp.Heroes = append(resp.Heroes, buildPbSprite(sp))
+	}
+	return resp, nil
+}
+
 // EnterZone ports BattleHandler.enterZone.
 func (s *Service) EnterZone(ctx context.Context, pid int64, zoneID int32) (*pb.EnterZoneResponse, error) {
 	bc := s.getCurrBattleContext(pid)
@@ -641,9 +711,10 @@ func (s *Service) EnterZone(ctx context.Context, pid int64, zoneID int32) (*pb.E
 }
 
 // battleHasThisZone ports IBattleProcessor.hasThisZone: mainline is a no-op,
-// goldenpig accepts only zone 1.
+// goldenpig and villedefense accept only zone 1 (both use
+// GOLDENPIG_ONLYONE_ZONE).
 func (s *Service) battleHasThisZone(c *battleContext, zoneID int32) error {
-	if c.battleType == BattleTypeGoldenPig && zoneID != 1 {
+	if (c.battleType == BattleTypeGoldenPig || c.battleType == BattleTypeVillageDefense) && zoneID != 1 {
 		return bizerr.New(bizerr.GoldenPigOnlyOneZone)
 	}
 	return nil
@@ -668,9 +739,12 @@ func (s *Service) ZoneInfo(ctx context.Context, pid int64, zoneID int32) (*pb.Zo
 	}
 	var zone *battleZone
 	var err error
-	if bc.battleType == BattleTypeGoldenPig {
+	switch bc.battleType {
+	case BattleTypeGoldenPig:
 		zone, err = s.getGoldenPigZoneInfo(ctx, bc, zoneID)
-	} else {
+	case BattleTypeVillageDefense:
+		zone, err = s.getVillageZoneInfo(ctx, bc, zoneID)
+	default:
 		zone, err = s.getZoneInfo(ctx, bc, zoneID)
 	}
 	if err != nil {
@@ -691,7 +765,21 @@ func (s *Service) getGoldenPigZoneInfo(ctx context.Context, c *battleContext, zo
 	}
 	mapData := s.tables.Maps.Get(cfg.MapData)
 	c.startTime = time.Now().UnixMilli()
-	return s.buildZone(c, zoneID, mapData)
+	return s.buildZone(ctx, c, zoneID, mapData)
+}
+
+// getVillageZoneInfo ports VillageDefenseBattleProcessor.getZoneInfo.
+func (s *Service) getVillageZoneInfo(ctx context.Context, c *battleContext, zoneID int32) (*battleZone, error) {
+	bt := s.tables.BattleType.Get(BattleTypeVillageDefense)
+	if bt == nil {
+		return nil, bizerr.New(bizerr.DesignNotFound)
+	}
+	cfg := s.tables.SceneZone.Get(bt.DefaultScene, zoneID)
+	if cfg == nil {
+		return nil, bizerr.New(bizerr.DesignNotFound)
+	}
+	mapData := s.tables.Maps.Get(cfg.MapData)
+	return s.buildZone(ctx, c, zoneID, mapData)
 }
 
 // getZoneInfo ports MainlineBattleProcessor.getZoneInfo.
@@ -716,7 +804,7 @@ func (s *Service) getZoneInfo(ctx context.Context, c *battleContext, zoneID int3
 	if err != nil {
 		return nil, err
 	}
-	zone, err := s.buildZone(c, zoneID, mapData)
+	zone, err := s.buildZone(ctx, c, zoneID, mapData)
 	if err != nil {
 		return nil, err
 	}
@@ -739,8 +827,8 @@ func (s *Service) SwitchBattleHero(ctx context.Context, pid int64, req *pb.Switc
 	if bc == nil {
 		return nil, bizerr.New(bizerr.BattleContextMiss)
 	}
-	if bc.battleType == BattleTypeGoldenPig {
-		// GoldenPigBattleProcessor inherits BaseBattleProcessor.switchHeroes
+	if bc.battleType == BattleTypeGoldenPig || bc.battleType == BattleTypeVillageDefense {
+		// GoldenPig/VillageDefense inherit BaseBattleProcessor.switchHeroes
 		return nil, bizerr.New(bizerr.BattleCantSwitchHero, fmt.Sprint(bc.battleType))
 	}
 	mainHero, err := s.switchHeroes(ctx, bc, req.GetMainHero(), req.GetPosList())
@@ -778,6 +866,10 @@ func (s *Service) BattleRevive(ctx context.Context, pid int64) (*pb.BattleRevive
 	if bc.battleType == BattleTypeGoldenPig {
 		return nil, bizerr.New(bizerr.GoldenPigNoRevive)
 	}
+	if bc.battleType == BattleTypeVillageDefense {
+		// VillageDefense inherits BaseBattleProcessor.doTeamRevive
+		return nil, bizerr.New(bizerr.BattleCantReviveTeam, fmt.Sprint(bc.battleType))
+	}
 	if _, err := s.ThingCost(ctx, pid, s.tables.BattleConst.Items("mainline_revive_cost"), NoticeSilent); err != nil {
 		return nil, err
 	}
@@ -808,6 +900,11 @@ func (s *Service) BattleGiveUp(ctx context.Context, pid int64) (*pb.BattleGiveUp
 		s.returnToMainlineScene(pid)
 		return &pb.BattleGiveUpResponse{}, nil
 	}
+	if bc.battleType == BattleTypeVillageDefense {
+		s.removeVillageContext(pid)
+		s.returnToMainlineScene(pid)
+		return &pb.BattleGiveUpResponse{}, nil
+	}
 	return nil, bizerr.New(bizerr.MainlineNoGiveUp)
 }
 
@@ -821,6 +918,8 @@ func (s *Service) BattleKillSprite(ctx context.Context, pid int64, req *pb.Battl
 	var err error
 	if bc.battleType == BattleTypeGoldenPig {
 		sprites = s.goldenPigOnKillSprite(bc, req.GetSpriteIds())
+	} else if bc.battleType == BattleTypeVillageDefense {
+		sprites = s.villageOnKillSprite(bc, req.GetSpriteIds())
 	} else {
 		sprites, err = s.onKillSprite(ctx, bc, req.GetSpriteIds())
 		if err != nil {
@@ -1141,6 +1240,9 @@ func (s *Service) checkBattleEnd(ctx context.Context, c *battleContext) (*pb.PbB
 	if c.battleType == BattleTypeGoldenPig {
 		return s.checkGoldenPigBattleEnd(ctx, c)
 	}
+	if c.battleType == BattleTypeVillageDefense {
+		return s.checkVillageBattleEnd(ctx, c)
+	}
 	if !s.isAtkTeamAllDead(c) {
 		return &pb.PbBattleEndData{Status: pb.PbBattleEndStatus_BATTLING}, nil
 	}
@@ -1175,7 +1277,7 @@ func (s *Service) tryAutoIntoFormations(ctx context.Context, c *battleContext, h
 	if _, ok := pos[heroIdentity]; ok {
 		return
 	}
-	if int32(len(pos)) >= s.formationLimit(ctx, c.playerID) {
+	if int32(len(pos)) >= s.formationLimitForBattle(ctx, c.playerID, c.battleType) {
 		return
 	}
 	ids := make([]int32, 0, len(pos))

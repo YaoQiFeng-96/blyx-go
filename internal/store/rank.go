@@ -11,16 +11,16 @@ import (
 
 // Ranker mirrors the `ranker` table (one row per rank type + entity).
 type Ranker struct {
-	ID        string
-	RankType  int32
-	RankDesc  string
-	EntityID  int64
-	Name      string
-	Score     int64
-	SubScore  int64
-	Time      int64
-	InsertAt  time.Time
-	UpdateAt  time.Time
+	ID       string
+	RankType int32
+	RankDesc string
+	EntityID int64
+	Name     string
+	Score    int64
+	SubScore int64
+	Time     int64
+	InsertAt time.Time
+	UpdateAt time.Time
 }
 
 // RankerRepo provides CRUD for the ranker table.

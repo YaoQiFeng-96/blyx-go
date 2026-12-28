@@ -71,6 +71,9 @@ type Service struct {
 	loginSigns           *store.LoginSignRepo
 	privilegeNormals     *store.PrivilegeNormalRepo
 	goldenPigs           *store.GoldenPigRepo
+	villages             *store.VillageRepo
+	villageSystems       *store.VillageSystemRepo
+	villageLogs          *store.VillageLogRepo
 	privilegeBoosts      *store.PrivilegeBoostRepo
 	mailsRepo            *store.MailRepo
 	mailPlayers          *store.MailPlayerRepo
@@ -125,6 +128,7 @@ type Service struct {
 	battleMu     sync.Mutex
 	battleCtxs   map[int64]*battleContext // Java MainlineBattleProcessor.playerToContextMap
 	goldenPigCtx map[int64]*battleContext // Java GoldenPigBattleProcessor.playerToContextMap
+	villageCtx   map[int64]*battleContext // Java VillageDefenseBattleProcessor.playerToContextMap
 	currBattle   map[int64]*battleContext // Java BaseBattleProcessor.currBattleContexts
 
 	pushMu  sync.RWMutex
@@ -180,6 +184,9 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		loginSigns:           store.NewLoginSignRepo(db),
 		privilegeNormals:     store.NewPrivilegeNormalRepo(db),
 		goldenPigs:           store.NewGoldenPigRepo(db),
+		villages:             store.NewVillageRepo(db),
+		villageSystems:       store.NewVillageSystemRepo(db),
+		villageLogs:          store.NewVillageLogRepo(logDB),
 		privilegeBoosts:      store.NewPrivilegeBoostRepo(db),
 		mailsRepo:            store.NewMailRepo(db),
 		mailPlayers:          store.NewMailPlayerRepo(db),
@@ -211,6 +218,7 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		events:               eventbus.New(),
 		battleCtxs:           map[int64]*battleContext{},
 		goldenPigCtx:         map[int64]*battleContext{},
+		villageCtx:           map[int64]*battleContext{},
 		currBattle:           map[int64]*battleContext{},
 	}
 	s.sensitive = loadSensitiveMatcher(tables.CSVPath)
@@ -576,9 +584,10 @@ func (s *Service) Logout(ctx context.Context, playerID int64, logoutType int32) 
 	}
 	s.reportPlayer(p)
 	// PlayerLogoutEvent listeners ported so far: MainlinePlayerService.listen and
-	// BaseBattleProcessor.listen (cleanOnLogout for GOLDEN_PIG).
+	// BaseBattleProcessor.listen (cleanOnLogout for GOLDEN_PIG / VILLAGE_DEFENSE).
 	s.onMainlineLogout(ctx, playerID)
 	s.onGoldenPigLogout(playerID)
+	s.onVillageLogout(playerID)
 }
 
 // ChangeName ports PlayerHandler.changeName (first rename is free, later renames are TODO).

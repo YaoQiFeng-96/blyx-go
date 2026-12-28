@@ -104,6 +104,21 @@ func main() {
 					r.GetChallengeNum(), r.GetMaxStage(), r.GetFreeTimes(), strings.Join(rewards, ","))
 			}
 		}
+		if e.GetStatus() == pb.PbBattleEndStatus_WIN && lastBattleType == 8 {
+			r := &pb.PbVillageBattleResult{}
+			if proto.Unmarshal(e.GetData(), r) == nil {
+				rewards := make([]string, 0, len(r.GetRewards()))
+				for _, t := range r.GetRewards() {
+					rewards = append(rewards, fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum()))
+				}
+				heros := make([]string, 0, len(r.GetHeros()))
+				for _, h := range r.GetHeros() {
+					heros = append(heros, fmt.Sprintf("%d", h.GetIdentity()))
+				}
+				s += fmt.Sprintf(" level=%d buildNu=%d rewards=[%s] heros=[%s]",
+					r.GetLevel(), r.GetBuildNu(), strings.Join(rewards, ","), strings.Join(heros, ","))
+			}
+		}
 		return s
 	}
 	printSprites := func(tag string, sprites []*pb.PbSprite) {
@@ -495,8 +510,13 @@ func main() {
 					for _, d := range sp.GetDrops() {
 						drops = append(drops, fmt.Sprintf("%d x%d", d.GetItem(), d.GetNum()))
 					}
-					fmt.Printf("   killSprite: id=%d rebornTime=%d hasBox=%v drops=[%s]\n",
-						sp.GetId(), sp.GetRebornTime(), sp.GetHasBox(), strings.Join(drops, ","))
+					if sp.GetBook() != 0 {
+						fmt.Printf("   killSprite: id=%d rebornTime=%d hasBox=%v book=%d drops=[%s]\n",
+							sp.GetId(), sp.GetRebornTime(), sp.GetHasBox(), sp.GetBook(), strings.Join(drops, ","))
+					} else {
+						fmt.Printf("   killSprite: id=%d rebornTime=%d hasBox=%v drops=[%s]\n",
+							sp.GetId(), sp.GetRebornTime(), sp.GetHasBox(), strings.Join(drops, ","))
+					}
 				}
 			}
 		case 300011:
@@ -934,6 +954,26 @@ func main() {
 				fmt.Printf("   GoldenPigInfoResponse: challenge_num=%d max_stage=%d daily_time=%d\n",
 					r.GetChallengeNum(), r.GetMaxStage(), r.GetDailyTime())
 			}
+		case 2700001:
+			r := &pb.VillageInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   VillageInfoResponse: level=%d today_times=%d next_reset_time=%d\n",
+					r.GetLevel(), r.GetTodayTimes(), r.GetNextResetTime())
+			}
+		case 2700002:
+			fmt.Println("   VillageSweepResponse")
+		case 2700003:
+			r := &pb.VillageConfirmHeroResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   VillageConfirmHeroResponse: hero_id=%d sprite=%v\n",
+					r.GetHeroId(), r.GetSprite() != nil)
+				printSprites("aid", []*pb.PbSprite{r.GetSprite()})
+			}
+		case 2700004:
+			r := &pb.VillageBuildResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   VillageBuildResponse: build_num=%d\n", r.GetBuildNum())
+			}
 		case 1900001:
 			r := &pb.RechargeInfoResponse{}
 			if proto.Unmarshal(w.Data, r) == nil {
@@ -1201,6 +1241,8 @@ func main() {
 				var params []byte
 				if bt == 6 {
 					params, _ = proto.Marshal(&pb.PbGoldenPigBattleParam{Stage: int32(atoi(3))})
+				} else if bt == 8 {
+					params, _ = proto.Marshal(&pb.PbVillageBattleParam{Stage: int32(atoi(3))})
 				} else {
 					params, _ = proto.Marshal(&pb.PbMainlineBattleParam{Stage: int32(atoi(3))})
 				}
@@ -1491,6 +1533,15 @@ func main() {
 			case "rankreward": // rankreward:<rankType>:<rewardId>
 				req = &pb.RankRewardRequest{RankType: int32(atoi(1)), RewardId: int32(atoi(2))}
 				stop = 2300002
+			case "villagesweep": // villagesweep:<level>
+				req = &pb.VillageSweepRequest{Level: int32(atoi(1))}
+				stop = 2700002
+			case "villagehero": // villagehero:<heroId>
+				req = &pb.VillageConfirmHeroRequest{HeroId: int32(atoi(1))}
+				stop = 2700003
+			case "villagebuild":
+				req = &pb.VillageBuildRequest{}
+				stop = 2700004
 			case "torder": // torder:<productId>:<shopId>:<chooseReward>
 				req = &pb.RechargeOrderRequest{ProductId: int32(atoi(1)), ProductData: fmt.Sprintf(`{"shopId":%d,"chooseReward":%d}`, atoi(2), atoi(3))}
 				stop = 1900002

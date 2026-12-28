@@ -583,6 +583,44 @@ func TestLoadTables(t *testing.T) {
 			"\"2\",\"2\",\"2\",\"40000\",\"2#20|1#100\",\"首位战力40000\"\n"+
 			"\"3\",\"1\",\"1\",\"10\",\"1#50\",\"等级10\"\n")
 
+	writeCSV(t, dir, "X仙境守卫(村庄)_Fairyland.csv",
+		"\"#name Fairyland\",\"#unique id\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"reward\",\"godHP\",\"fenceHP\",\"fenceBuild\",\"randomReward\",\"showRewrad\"\n"+
+			"\"int\",\"reward\",\"int\",\"int\",\"cost\",\"int[]\",\"int[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"关卡\",\"奖励\",\"神血量\",\"栅栏血量\",\"建造消耗\",\"随机奖励\",\"展示奖励\"\n"+
+			"\"1\",\"9#10\",\"10000\",\"100\",\"4#100\",\"2017#2022\",\"3003038#3003048\"\n"+
+			"\"2\",\"9#20\",\"12000\",\"120\",\"4#120\",\"2017\",\"3003038\"\n")
+
+	writeCSV(t, dir, "X仙境守卫怪物表(村庄)_FairylandMonster.csv",
+		"\"#name FairylandMonster\",\"#unique id\",\"#index difficulty wave\",\"#collector difficulty\",\"\"\n"+
+			"\"id\",\"difficulty\",\"wave\",\"monsters\",\"refreshType\"\n"+
+			"\"int\",\"int\",\"int\",\"monster\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"难度\",\"波\",\"怪物\",\"刷怪点类型\"\n"+
+			"\"1\",\"1\",\"1\",\"1#7000991#1\",\"0\"\n"+
+			"\"2\",\"1\",\"2\",\"1#7000992#1\",\"0\"\n"+
+			"\"3\",\"7\",\"1\",\"1#7000991#1\",\"0\"\n")
+
+	writeCSV(t, dir, "X仙境排行奖励表_VillageRank.csv",
+		"\"#name VillageRank\",\"#unique id\",\"\",\"\"\n"+
+			"\"id\",\"rankMax\",\"rankMin\",\"reward\"\n"+
+			"\"int\",\"int\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"排名下限\",\"排名上限\",\"奖励\"\n"+
+			"\"1\",\"1\",\"1\",\"2#600|2000003#30|1#3000\"\n"+
+			"\"2\",\"2\",\"10\",\"2000003#20\"\n"+
+			"\"3\",\"51\",\"0\",\"2000003#5|1#500\"\n")
+
+	writeCSV(t, dir, "F副本工具书表_DungeonBook.csv",
+		"\"#name DungeonBook\",\"#unique id\",\"\",\"\"\n"+
+			"\"id\",\"skillId\",\"weight\"\n"+
+			"\"int\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"技能ID\",\"权重\"\n"+
+			"\"1\",\"1\",\"2500\"\n"+
+			"\"2\",\"2\",\"2500\"\n")
+
 	writeCSV(t, dir, "Z珍宝阁_TreasureHouse.csv",
 		"\"#name TreasureHouse\",\"#unique id\",\"#index type period rechargeId\",\"#collector type period\",\"#index type period rewardId\",\"\",\"\",\"\",\"\"\n"+
 			"\"id\",\"type\",\"period\",\"rechargeId\",\"rewardId\",\"condition\",\"limitType\",\"limitNum\",\"reward\"\n"+
@@ -1295,6 +1333,42 @@ func TestLoadTables(t *testing.T) {
 	}
 	if rows := tb.RankReward.FindInTypeCollector(9); rows != nil || len(tb.RankReward.All()) != 3 {
 		t.Fatalf("rank reward collector type 9 = %+v rows=%d", rows, len(tb.RankReward.All()))
+	}
+	// Fairyland / FairylandMonster / VillageRank / DungeonBook
+	if fl := tb.Fairyland.Get(1); fl == nil || len(fl.Reward) != 1 || fl.Reward[0].Item != 9 || fl.Reward[0].Num != 10 ||
+		fl.GodHP != 10000 || fl.FenceHP != 100 || len(fl.FenceBuild) != 1 || fl.FenceBuild[0].Item != 4 || fl.FenceBuild[0].Num != 100 ||
+		len(fl.RandomReward) != 2 || fl.RandomReward[0] != 2017 || fl.RandomReward[1] != 2022 || len(fl.ShowRewrad) != 2 {
+		t.Fatalf("fairyland 1 = %+v", fl)
+	}
+	if fl := tb.Fairyland.Get(99); fl != nil || len(tb.Fairyland.All()) != 2 {
+		t.Fatalf("fairyland 99 = %+v rows=%d", fl, len(tb.Fairyland.All()))
+	}
+	if fm := tb.FairylandMonster.FindInDifficultyWaveIndex(1, 2); fm == nil || fm.ID != 2 || len(fm.Monsters) != 1 || fm.Monsters[0].MonsterID != 7000992 || fm.RefreshType != 0 {
+		t.Fatalf("fairyland monster 1/2 = %+v", fm)
+	}
+	if fm := tb.FairylandMonster.FindInDifficultyWaveIndex(2, 1); fm != nil {
+		t.Fatalf("fairyland monster 2/1 = %+v", fm)
+	}
+	if rows := tb.FairylandMonster.FindInDifficultyCollector(1); len(rows) != 2 || rows[0].Wave != 1 || rows[1].Wave != 2 {
+		t.Fatalf("fairyland monster collector 1 = %+v", rows)
+	}
+	if rows := tb.FairylandMonster.FindInDifficultyCollector(9); rows != nil || len(tb.FairylandMonster.All()) != 3 {
+		t.Fatalf("fairyland monster collector 9 = %+v rows=%d", rows, len(tb.FairylandMonster.All()))
+	}
+	if r := tb.VillageRank.GetRankReward(1); len(r) != 3 || r[0].Item != 2 || r[0].Num != 600 || r[1].Item != 2000003 || r[1].Num != 30 || r[2].Item != 1 || r[2].Num != 3000 {
+		t.Fatalf("village rank reward 1 = %+v", r)
+	}
+	if r := tb.VillageRank.GetRankReward(10); len(r) != 1 || r[0].Item != 2000003 || r[0].Num != 20 {
+		t.Fatalf("village rank reward 10 = %+v", r)
+	}
+	if r := tb.VillageRank.GetRankReward(2); len(r) != 1 || r[0].Num != 20 {
+		t.Fatalf("village rank reward 2 = %+v", r)
+	}
+	if r := tb.VillageRank.GetRankReward(100); len(r) != 2 || r[0].Item != 2000003 || r[0].Num != 5 || r[1].Item != 1 || r[1].Num != 500 {
+		t.Fatalf("village rank reward 100 = %+v", r)
+	}
+	if rows := tb.DungeonBook.All(); len(rows) != 2 || rows[0].ID != 1 || rows[0].SkillID != 1 || rows[0].Weight != 2500 || rows[1].ID != 2 {
+		t.Fatalf("dungeon book = %+v", rows)
 	}
 }
 

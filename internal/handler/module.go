@@ -487,4 +487,21 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.RankRewardRequest)
 		return svc.RankRewardClaim(context.Background(), ctx.Sess.PlayerID(), req.GetRankType(), req.GetRewardId())
 	})
+
+	// ---------- VillageDefenseHandler (仙境守卫/村庄保卫) ----------
+
+	// sweep (2700002)
+	r.Register(&pb.VillageSweepRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.VillageSweepRequest)
+		return svc.VillageSweep(context.Background(), ctx.Sess.PlayerID(), req.GetLevel())
+	})
+	// confirmHero (2700003)
+	r.Register(&pb.VillageConfirmHeroRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.VillageConfirmHeroRequest)
+		return svc.VillageConfirmHero(context.Background(), ctx.Sess.PlayerID(), req.GetHeroId())
+	})
+	// build (2700004)
+	r.Register(&pb.VillageBuildRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.VillageBuild(context.Background(), ctx.Sess.PlayerID())
+	})
 }

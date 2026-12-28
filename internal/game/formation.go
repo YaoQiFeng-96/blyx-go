@@ -16,9 +16,10 @@ import (
 
 // BattleType values (Java module.battle.constant.BattleType).
 const (
-	BattleTypeMainline  int32 = 1
-	BattleTypeGoldenPig int32 = 6
-	battleTypeCount           = 11 // MAINLINE(1) .. ARENA_DEF(11)
+	BattleTypeMainline       int32 = 1
+	BattleTypeGoldenPig      int32 = 6
+	BattleTypeVillageDefense int32 = 8
+	battleTypeCount                = 11 // MAINLINE(1) .. ARENA_DEF(11)
 )
 
 // heroPos mirrors Java module.formation.struct.HeroPos (JSON: identity, pos).
@@ -91,6 +92,17 @@ func (s *Service) formationLimit(ctx context.Context, playerID int64) int32 {
 	return limit
 }
 
+// formationLimitForBattle ports BaseBattleProcessor.getFormationLimit for a
+// battle type: VILLAGE_DEFENSE overrides it to 4, every other processor
+// inherits trainingCampService.getMaxTroopNum. Used by createFormation /
+// canAutoIntoFormation (checkFormation still uses the training camp limit).
+func (s *Service) formationLimitForBattle(ctx context.Context, playerID int64, battleType int32) int32 {
+	if battleType == BattleTypeVillageDefense {
+		return 4
+	}
+	return s.formationLimit(ctx, playerID)
+}
+
 // createFormation ports FormationService.createFormation: auto-fill the
 // formation with the player's strongest heroes.
 func (s *Service) createFormation(ctx context.Context, playerID int64, battleType int32) (*store.Formation, error) {
@@ -100,7 +112,7 @@ func (s *Service) createFormation(ctx context.Context, playerID int64, battleTyp
 		return nil, err
 	}
 	sort.SliceStable(heroes, func(i, j int) bool { return heroes[i].Fighting > heroes[j].Fighting })
-	limit := s.formationLimit(ctx, playerID)
+	limit := s.formationLimitForBattle(ctx, playerID, battleType)
 	pos := map[int32]heroPos{}
 	var fighting int64
 	index := int32(1)

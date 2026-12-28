@@ -62,6 +62,13 @@ const (
 	GameCauseGoldenPigPass   int32 = 1700001
 	GameCauseGoldenPigTicket int32 = 1700002
 
+	GameCauseVillageTicket     int32 = 2700001
+	GameCauseVillageComplete   int32 = 2700002
+	GameCauseVillageSweep      int32 = 2700003
+	GameCauseVillageChallenge  int32 = 2700004
+	GameCauseVillageBuild      int32 = 2700005
+	GameCauseVillageRankFinish int32 = 2700006
+
 	GameCauseRecharge        int32 = 1900001
 	GameCauseRechargeVirtual int32 = 1900002
 	GameCauseRechargeVoucher int32 = 1900003
@@ -122,6 +129,12 @@ var gameCauseTexts = map[int32]string{
 	GameCausePrivilegeNormalExp:         "普通特权经验池奖励",
 	GameCauseGoldenPigPass:              "黄金猪挑战通关",
 	GameCauseGoldenPigTicket:            "黄金猪挑战门票",
+	GameCauseVillageTicket:              "村庄保卫门票",
+	GameCauseVillageComplete:            "挑战村庄保卫",
+	GameCauseVillageSweep:               "村庄保卫扫荡",
+	GameCauseVillageChallenge:           "村庄保卫挑战",
+	GameCauseVillageBuild:               "村庄保卫建造栅栏",
+	GameCauseVillageRankFinish:          "村庄保卫赛季结算奖励",
 	GameCauseRecharge:                   "充值",
 	GameCauseRechargeVirtual:            "虚拟充值GM充值",
 	GameCauseRechargeVoucher:            "代金券充值",

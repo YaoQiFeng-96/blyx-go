@@ -181,6 +181,13 @@ const (
 	GoldenPigChallenging    int32 = 1700006
 	GoldenPigMaxStage       int32 = 1700007
 
+	DungeonSettlementTime  int32 = 2200005
+	VillageOnlyOneZone     int32 = 2700001
+	VillageTicketEmpty     int32 = 2700002
+	VillageLevelUnfinished int32 = 2700003
+	VillagePointLack       int32 = 2700004
+	VillageBuildLimit      int32 = 2700005
+
 	RechargeServiceMiss int32 = 1900001
 
 	XSLBNotEmptyCondition int32 = 2100501
@@ -377,6 +384,12 @@ var texts = map[int32]string{
 	GoldenPigChallengeFront:          "需要先通关上一难度才能挑战",
 	GoldenPigChallenging:             "当前已经正在挑战黄金猪",
 	GoldenPigMaxStage:                "没有更高难度的黄金猪挑战",
+	DungeonSettlementTime:            "副本处于赛季结算时间",
+	VillageOnlyOneZone:               "仙境守卫只有一个区域",
+	VillageTicketEmpty:               "仙境守卫门票不足",
+	VillageLevelUnfinished:           "当前关卡未通过",
+	VillagePointLack:                 "仙境守卫积分不足",
+	VillageBuildLimit:                "仙境守卫防御建筑到达上限",
 	RechargeServiceMiss:              "充值商品%s配置错误",
 	XSLBNotEmptyCondition:            "为满足该礼包购买条件",
 	XSLBExpired:                      "该限时礼包已经超时",

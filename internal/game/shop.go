@@ -290,8 +290,9 @@ func (s *Service) getShopPlayer(ctx context.Context, pid int64, shopID int32) (*
 
 // shopLimitCondition ports ShopSystemService.limitCondition(pid, condition):
 // key 0 always true; 1 recharge_player.buy_products contains value; 2 role
-// level; 3 vip level; 4 opened day; 5 purgatory level; 6 village level; 7
-// first_recharge has any recharge data. Any other key is false.
+// level; 3 vip level; 4 opened day; 5 purgatory level (read-only table until
+// the purgatory module is migrated); 6 village level via getVillageEntity;
+// 7 first_recharge has any recharge data. Any other key is false.
 func (s *Service) shopLimitCondition(ctx context.Context, pid int64, cond design.Keyv, now time.Time) (bool, error) {
 	value := int32(cond.Value)
 	switch cond.Key {
@@ -333,11 +334,11 @@ func (s *Service) shopLimitCondition(ctx context.Context, pid int64, cond design
 		}
 		return level >= value, nil
 	case 6:
-		level, err := s.shopConds.VillageLevel(ctx, pid)
+		village, err := s.getVillageEntity(ctx, pid)
 		if err != nil {
 			return false, err
 		}
-		return level >= value, nil
+		return village.Level >= value, nil
 	case 7:
 		_, datas, err := s.getFirstRechargeEntity(ctx, pid)
 		if err != nil {

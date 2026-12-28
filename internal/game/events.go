@@ -65,6 +65,14 @@ type GoldenPigLoseEvent struct {
 	PlayerID int64
 }
 
+// VillageLevelEvent ports module.villagedefense.event.VillageLevelEvent
+// (ITaskEvent: COMPLETE_DUPLICATE with condition 8 = BattleType.VILLAGE_DEFENSE;
+// listener: VillageRankService).
+type VillageLevelEvent struct {
+	Pid   int64
+	Level int32
+}
+
 // RechargeEvent ports module.recharge.event.RechargeEvent (ITaskEvent:
 // ACCUMULATE_RECHARGE with targetNum = virtual ? prePayMoney : payMoney;
 // concrete listener: PlayerService marks create_pay when created today).
@@ -239,6 +247,11 @@ func (s *Service) registerEvents() {
 	eventbus.Subscribe(s.events, func(ctx context.Context, e ChallengeGoldenPigEvent) {
 		s.emitTaskChanges(ctx, e.PlayerID, []taskChange{
 			taskChangeOf(TaskCompleteDuplicate, []int32{BattleTypeGoldenPig}, 1),
+		})
+	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e VillageLevelEvent) {
+		s.emitTaskChanges(ctx, e.Pid, []taskChange{
+			taskChangeOf(TaskCompleteDuplicate, []int32{BattleTypeVillageDefense}, 1),
 		})
 	})
 	eventbus.Subscribe(s.events, func(ctx context.Context, e RechargeEvent) {
