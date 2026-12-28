@@ -57,7 +57,7 @@ type mainlinePlayerData struct {
 	finish   map[int32]bool
 }
 
-func (m *mainlinePlayerData) task() *taskData        { return &m.curTask }
+func (m *mainlinePlayerData) task() *taskData                    { return &m.curTask }
 func (m *mainlinePlayerData) parallelTasks() map[int32]*taskData { return m.parallel }
 
 func parseTask(raw string) taskData {

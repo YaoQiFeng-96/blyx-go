@@ -94,9 +94,12 @@ func LoadTable(path string) (*Table, error) {
 	}
 	headerIdx := -1
 	for i, rec := range records {
-		if len(rec) > 0 && strings.TrimSpace(strings.TrimPrefix(rec[0], "\ufeff")) == "id" {
-			headerIdx = i
-			break
+		if len(rec) > 0 {
+			v := strings.TrimSpace(strings.TrimPrefix(rec[0], "\ufeff"))
+			if v == "id" || v == "idx" {
+				headerIdx = i
+				break
+			}
 		}
 	}
 	if headerIdx < 0 {
@@ -125,7 +128,7 @@ func LoadTable(path string) (*Table, error) {
 			continue
 		}
 		first := strings.TrimSpace(rec[0])
-		if first == "id" {
+		if first == "id" || first == "idx" {
 			break // next concatenated table
 		}
 		if _, err := strconv.ParseInt(first, 10, 64); err != nil {

@@ -153,9 +153,9 @@ func (r *HomeRepo) Update(ctx context.Context, h *Home) error {
 
 // OpenFunction mirrors the `open_function` table.
 type OpenFunction struct {
-	Pid              int64
-	FunctionIDsJSON  string
-	GuidesJSON       string
+	Pid             int64
+	FunctionIDsJSON string
+	GuidesJSON      string
 }
 
 // OpenFunctionRepo provides CRUD for the open_function table.
@@ -197,30 +197,30 @@ func (r *OpenFunctionRepo) Update(ctx context.Context, of *OpenFunction) error {
 
 // MainlinePlayer mirrors the `mainline_player` table.
 type MainlinePlayer struct {
-	Pid                int64
-	CurrBattleType     int32
-	CurrScene          int32
-	DailyTime          time.Time
-	StartCampTime      int64
-	Camping            bool
-	CampTime           int64
-	CampAdvEndTime     int64
-	CampAdvNum         int32
-	CampProducesJSON   string
-	ReviveNum          int32
-	KillNum            int32
-	AllDeadNum         int32
-	TreasureNum        int32
-	BossTreasureJSON   string
-	MapTreasureJSON    string
-	NextBoxTime        time.Time
-	HangOpened         bool
-	HangStartTime      int64
-	HangBossID         int32
-	HasHangReward      bool
-	TaskJSON           string
-	ParallelTasksJSON  string
-	FinishTasksJSON    string
+	Pid               int64
+	CurrBattleType    int32
+	CurrScene         int32
+	DailyTime         time.Time
+	StartCampTime     int64
+	Camping           bool
+	CampTime          int64
+	CampAdvEndTime    int64
+	CampAdvNum        int32
+	CampProducesJSON  string
+	ReviveNum         int32
+	KillNum           int32
+	AllDeadNum        int32
+	TreasureNum       int32
+	BossTreasureJSON  string
+	MapTreasureJSON   string
+	NextBoxTime       time.Time
+	HangOpened        bool
+	HangStartTime     int64
+	HangBossID        int32
+	HasHangReward     bool
+	TaskJSON          string
+	ParallelTasksJSON string
+	FinishTasksJSON   string
 }
 
 // MainlinePlayerRepo provides CRUD for the mainline_player table.

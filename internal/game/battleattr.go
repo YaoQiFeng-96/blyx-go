@@ -141,6 +141,14 @@ func battleAttrAddKeyvs(a *pb.PbBattleAttr, kvs []design.Keyv) {
 	}
 }
 
+// battleAttrFromKeyvs builds a BattleAttr from attr[] entries (Java
+// MonsterConfig.getPanelAttr: new BattleAttr then addById each attr).
+func battleAttrFromKeyvs(kvs []design.Keyv) *pb.PbBattleAttr {
+	a := &pb.PbBattleAttr{}
+	battleAttrAddKeyvs(a, kvs)
+	return a
+}
+
 // battleAttrMerge ports BattleAttr.merge: adds every field of src into dst.
 func battleAttrMerge(dst, src *pb.PbBattleAttr) {
 	if dst == nil || src == nil {

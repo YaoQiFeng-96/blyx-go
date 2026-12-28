@@ -33,6 +33,7 @@ func main() {
 	homeActivate := flag.Int("homeactivate", 0, "building id to activate (optional, sends HomeBuildingActivateRequest)")
 	homeLevelUp := flag.Int("homelevelup", 0, "producer building id to level up (optional, sends HomeProducerLevelUpRequest)")
 	homeTake := flag.Int("hometake", 0, "producer building id to take reward (optional, sends HomeTakeProduceRewardRequest)")
+	seq := flag.String("seq", "", "semicolon-separated commands (battle/mainline e2e), e.g. enter:1:1000:1:0:1020001@1;zoneinfo:1;killall")
 	flag.Parse()
 
 	c, _, err := websocket.DefaultDialer.Dial(*url, nil)
@@ -45,6 +46,28 @@ func main() {
 	var loginStatus pb.LoginStatus
 	msgID := int32(0)
 	var lastProto int32
+	var lastZone *pb.PbZone
+	var lastAtk []*pb.PbSprite
+	printEndData := func(e *pb.PbBattleEndData) string {
+		if e == nil {
+			return "nil"
+		}
+		s := fmt.Sprintf("status=%v", e.GetStatus())
+		if e.GetStatus() == pb.PbBattleEndStatus_WAIT_REVIVE {
+			r := &pb.PbMainlineBattleResult{}
+			if proto.Unmarshal(e.GetData(), r) == nil {
+				s += fmt.Sprintf(" reviveNum=%d", r.GetReviveNum())
+			}
+		}
+		return s
+	}
+	printSprites := func(tag string, sprites []*pb.PbSprite) {
+		for _, sp := range sprites {
+			fmt.Printf("   %s: id=%d type=%v identity=%d level=%d configId=%d ctype=%d cx=%d cy=%d fogArea=%d rebornTime=%d maxHp=%d atk=%d\n",
+				tag, sp.GetId(), sp.GetType(), sp.GetIdentity(), sp.GetLevel(), sp.GetConfigId(), sp.GetCtype(),
+				sp.GetCx(), sp.GetCy(), sp.GetFogArea(), sp.GetRebornTime(), sp.GetBattleAttr().GetMaxHp(), sp.GetBattleAttr().GetAtk())
+		}
+	}
 	send := func(m proto.Message) {
 		pid, ok := pbmap.ProtoID(m)
 		if !ok {
@@ -262,6 +285,194 @@ func main() {
 				}
 				fmt.Printf("   ThingChangeMessage: showType=%d things=[%s]\n", r.GetShowType(), strings.Join(things, ","))
 			}
+		case 300001:
+			r := &pb.EnterBattleResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				lastAtk = r.GetHeroes()
+				fmt.Printf("   EnterBattleResponse: battleType=%d mapId=%d mainHero=%d type=%d paramsLen=%d heroes=%d\n",
+					r.GetBattleType(), r.GetMapId(), r.GetMainHero(), r.GetType(), len(r.GetBattleParams()), len(r.GetHeroes()))
+				printSprites("hero", r.GetHeroes())
+			}
+		case 300002:
+			r := &pb.EnterZoneResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   EnterZoneResponse: zoneId=%d\n", r.GetZoneId())
+			}
+		case 300003:
+			r := &pb.ZoneInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				z := r.GetZone()
+				lastZone = z
+				fmt.Printf("   ZoneInfoResponse: zoneId=%d sprites=%d harvests=%d\n", z.GetZoneId(), len(z.GetSprites()), len(z.GetHarvests()))
+				printSprites("sprite", z.GetSprites())
+				for _, h := range z.GetHarvests() {
+					fmt.Printf("   harvest: id=%d identity=%d ctype=%d cx=%d cy=%d fogArea=%d rebornTime=%d\n",
+						h.GetId(), h.GetIdentity(), h.GetCtype(), h.GetCx(), h.GetCy(), h.GetFogArea(), h.GetRebornTime())
+				}
+			}
+		case 300006:
+			r := &pb.BattleReviveResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				lastAtk = r.GetHeroes()
+				fmt.Printf("   BattleReviveResponse: heroes=%d\n", len(r.GetHeroes()))
+				printSprites("hero", r.GetHeroes())
+			}
+		case 300007:
+			fmt.Println("   BattleGiveUpResponse")
+		case 300008:
+			r := &pb.BattleKillSpriteResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   BattleKillSpriteResponse: serial=%d sprites=%d endData={%s}\n", r.GetSerialId(), len(r.GetSprites()), printEndData(r.GetEndData()))
+				for _, sp := range r.GetSprites() {
+					drops := make([]string, 0, len(sp.GetDrops()))
+					for _, d := range sp.GetDrops() {
+						drops = append(drops, fmt.Sprintf("%d x%d", d.GetItem(), d.GetNum()))
+					}
+					fmt.Printf("   killSprite: id=%d rebornTime=%d hasBox=%v drops=[%s]\n",
+						sp.GetId(), sp.GetRebornTime(), sp.GetHasBox(), strings.Join(drops, ","))
+				}
+			}
+		case 300011:
+			r := &pb.BattleRebornSpriteResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   BattleRebornSpriteResponse: sprites=%d\n", len(r.GetSprites()))
+				printSprites("reborn", r.GetSprites())
+			}
+		case 300012:
+			r := &pb.BattleSettleResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   BattleSettleResponse: endData={%s}\n", printEndData(r.GetEndData()))
+			}
+		case 300101:
+			r := &pb.SwitchBattleHeroResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				lastAtk = r.GetHeroes()
+				fmt.Printf("   SwitchBattleHeroResponse: mainHero=%d heroes=%d\n", r.GetMainHero(), len(r.GetHeroes()))
+				printSprites("hero", r.GetHeroes())
+			}
+		case 1300001:
+			r := &pb.PlayerTaskChangeMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				ts := make([]string, 0, len(r.GetTasks()))
+				for _, t := range r.GetTasks() {
+					ts = append(ts, fmt.Sprintf("{id=%d progress=%d status=%d}", t.GetId(), t.GetProgress(), t.GetStatus()))
+				}
+				fmt.Printf("   PlayerTaskChangeMessage: systemType=%d tasks=[%s]\n", r.GetTaskSystemType(), strings.Join(ts, ","))
+			}
+		case 1100002:
+			r := &pb.OpenFunctionMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   OpenFunctionMessage: openFunctionId=%d\n", r.GetOpenFunctionId())
+			}
+		case 400004:
+			r := &pb.MainlineFogOpenResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				pay := make([]string, 0, len(r.GetOpeningFog().GetPay()))
+				for _, p := range r.GetOpeningFog().GetPay() {
+					pay = append(pay, fmt.Sprintf("%d#%d", p.GetItem(), p.GetNum()))
+				}
+				fmt.Printf("   MainlineFogOpenResponse: unlockFog=%d openingFog={id=%d pay=[%s]}\n", r.GetUnlockFog(), r.GetOpeningFog().GetId(), strings.Join(pay, ","))
+			}
+		case 400005:
+			r := &pb.MainlineTeleportOpenResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineTeleportOpenResponse: unlockTeleport=%d openingTeleport=%v\n", r.GetUnlockTeleport(), r.GetOpeningTeleport() != nil)
+			}
+		case 400006:
+			r := &pb.MainlineNpcOpenResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				things := make([]string, 0, len(r.GetReceipt().GetThings()))
+				for _, t := range r.GetReceipt().GetThings() {
+					things = append(things, fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum()))
+				}
+				pay := make([]string, 0, len(r.GetOpeningNpc().GetPay()))
+				for _, p := range r.GetOpeningNpc().GetPay() {
+					pay = append(pay, fmt.Sprintf("%d#%d", p.GetItem(), p.GetNum()))
+				}
+				fmt.Printf("   MainlineNpcOpenResponse: unlockNpc=%d openingNpc=%v pay=[%s] receipt=[%s]\n",
+					r.GetUnlockNpc(), r.GetOpeningNpc() != nil, strings.Join(pay, ","), strings.Join(things, ","))
+			}
+		case 400007:
+			r := &pb.MainlineSetPortalResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineSetPortalResponse: portalX=%d portalY=%d\n", r.GetPortalX(), r.GetPortalY())
+			}
+		case 400008:
+			r := &pb.MainlineUsePortalResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineUsePortalResponse: portalX=%d portalY=%d\n", r.GetPortalX(), r.GetPortalY())
+			}
+		case 400010:
+			r := &pb.MainlineHarvestResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineHarvestResponse: zoneId=%d harvestId=%d rebornTime=%d\n", r.GetZoneId(), r.GetHarvestId(), r.GetRebornTime())
+			}
+		case 400011:
+			r := &pb.MainlineTaskRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineTaskRewardResponse: task={id=%d progress=%d status=%d}\n",
+					r.GetTask().GetId(), r.GetTask().GetProgress(), r.GetTask().GetStatus())
+			}
+		case 400013:
+			r := &pb.MainlineBoxInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				b := r.GetTreasureBox()
+				fmt.Printf("   MainlineBoxInfoResponse: boxType=%d disappearTime=%d boxArg=%d leftBoxNum=%d\n",
+					b.GetBoxType(), b.GetDisappearTime(), b.GetBoxArg(), r.GetLeftBoxNum())
+			}
+		case 400014:
+			fmt.Println("   MainlineTakeBoxResponse")
+		case 400015:
+			r := &pb.MainlineRefreshBoxResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineRefreshBoxResponse: nextBoxTime=%d hasBox=%v\n", r.GetNextBoxTime(), r.GetHasBox())
+			}
+		case 400016:
+			r := &pb.MainlineStartCampResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineStartCampResponse: campAdvEndTime=%d\n", r.GetCampAdvEndTime())
+			}
+		case 400017:
+			r := &pb.MainlineEndCampResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				things := make([]string, 0, len(r.GetThings()))
+				for _, t := range r.GetThings() {
+					things = append(things, fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum()))
+				}
+				fmt.Printf("   MainlineEndCampResponse: currCampTime=%d things=[%s]\n", r.GetCurrCampTime(), strings.Join(things, ","))
+			}
+		case 400018:
+			fmt.Println("   MainlineChallengeBossResponse")
+		case 400019:
+			r := &pb.MainlineOpenCampAdvResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineOpenCampAdvResponse: campAdvEndTime=%d campAdvNum=%d\n", r.GetCampAdvEndTime(), r.GetCampAdvNum())
+			}
+		case 400020:
+			r := &pb.MainlineKillMonsterNumResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineKillMonsterNumResponse: killNum=%d\n", r.GetKillNum())
+			}
+		case 400022:
+			r := &pb.MainlineTakeHangRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				things := make([]string, 0, len(r.GetReceipt().GetThings()))
+				for _, t := range r.GetReceipt().GetThings() {
+					things = append(things, fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum()))
+				}
+				fmt.Printf("   MainlineTakeHangRewardResponse: hangTime=%d receipt=[%s]\n", r.GetHangTime(), strings.Join(things, ","))
+			}
+		case 400023:
+			r := &pb.MainlineTimeBoxFarawayResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineTimeBoxFarawayResponse: nextBoxTime=%d\n", r.GetNextBoxTime())
+			}
+		case 400024:
+			r := &pb.MainlineOpenNextMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   MainlineOpenNextMessage: currSceneId=%d currOpenNext=%v newScene={id=%d maxStage=%d}\n",
+					r.GetCurrSceneId(), r.GetCurrOpenNext(), r.GetNewScene().GetSceneId(), r.GetNewScene().GetMaxStage())
+			}
 		}
 		return true
 	}
@@ -297,6 +508,231 @@ func main() {
 	send(&pb.HeartBeatRequest{})
 	if !readOne() { // HeartBeatResponse
 		os.Exit(1)
+	}
+	if *seq != "" {
+		parsePosList := func(s string) []*pb.PbFormationPos {
+			var out []*pb.PbFormationPos
+			for _, item := range strings.Split(s, ",") {
+				item = strings.TrimSpace(item)
+				if item == "" {
+					continue
+				}
+				kv := strings.SplitN(item, "@", 2)
+				if len(kv) != 2 {
+					continue
+				}
+				id, _ := strconv.Atoi(kv[0])
+				pos, _ := strconv.Atoi(kv[1])
+				out = append(out, &pb.PbFormationPos{Identity: int32(id), Pos: int32(pos)})
+			}
+			return out
+		}
+		parseIDs := func(s string) []int32 {
+			var out []int32
+			for _, item := range strings.Split(s, ",") {
+				id, err := strconv.Atoi(strings.TrimSpace(item))
+				if err == nil {
+					out = append(out, int32(id))
+				}
+			}
+			return out
+		}
+		// monsterIDs selects up to n unused monster sprite ids from the last
+		// ZoneInfoResponse: "m<identity>" with count n (default 1).
+		usedSprites := map[int32]bool{}
+		usedHarvests := map[int32]bool{}
+		monsterIDs := func(sel string, n int) []int32 {
+			id, _ := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(sel, "m")))
+			if n <= 0 {
+				n = 1
+			}
+			var out []int32
+			if lastZone != nil {
+				for _, sp := range lastZone.GetSprites() {
+					if sp.GetType() == pb.PbSpriteType_MONSTER && sp.GetIdentity() == int32(id) && !usedSprites[sp.GetId()] {
+						out = append(out, sp.GetId())
+						if len(out) >= n {
+							break
+						}
+					}
+				}
+			}
+			for _, id := range out {
+				usedSprites[id] = true
+			}
+			return out
+		}
+		for _, cmd := range strings.Split(*seq, ";") {
+			cmd = strings.TrimSpace(cmd)
+			if cmd == "" {
+				continue
+			}
+			parts := strings.Split(cmd, ":")
+			op := parts[0]
+			arg := func(i int) string {
+				if i < len(parts) {
+					return strings.TrimSpace(parts[i])
+				}
+				return ""
+			}
+			atoi := func(i int) int {
+				v, _ := strconv.Atoi(arg(i))
+				return v
+			}
+			var req proto.Message
+			var stop int32
+			switch op {
+			case "enter": // enter:battleType:mapId:stage:mainHero:poslist
+				params, _ := proto.Marshal(&pb.PbMainlineBattleParam{Stage: int32(atoi(3))})
+				req = &pb.EnterBattleRequest{BattleType: int32(atoi(1)), MapId: int32(atoi(2)), MainHero: int32(atoi(4)), BattleParams: params, PosList: parsePosList(arg(5))}
+				stop = 300001
+			case "enterzone":
+				req = &pb.EnterZoneRequest{ZoneId: int32(atoi(1))}
+				stop = 300002
+			case "zoneinfo":
+				req = &pb.ZoneInfoRequest{ZoneId: int32(atoi(1))}
+				stop = 300003
+			case "killall":
+				if lastZone == nil {
+					fmt.Println("killall: no lastZone")
+					os.Exit(1)
+				}
+				var ids []int32
+				for _, sp := range lastZone.GetSprites() {
+					if sp.GetType() == pb.PbSpriteType_MONSTER {
+						ids = append(ids, sp.GetId())
+					}
+				}
+				req = &pb.BattleKillSpriteRequest{SpriteIds: ids, SerialId: 1}
+				stop = 300008
+			case "kill":
+				var killIDs []int32
+				if strings.HasPrefix(arg(1), "m") {
+					killIDs = monsterIDs(arg(1), atoi(2))
+				} else {
+					killIDs = parseIDs(arg(1))
+				}
+				req = &pb.BattleKillSpriteRequest{SpriteIds: killIDs, SerialId: 1}
+				stop = 300008
+			case "killhero":
+				var ids []int32
+				for _, sp := range lastAtk {
+					ids = append(ids, sp.GetId())
+				}
+				req = &pb.BattleKillSpriteRequest{SpriteIds: ids, SerialId: 1}
+				stop = 300008
+			case "revive":
+				req = &pb.BattleReviveRequest{}
+				stop = 300006
+			case "giveup":
+				req = &pb.BattleGiveUpRequest{}
+				stop = 300007
+			case "settle":
+				req = &pb.BattleSettleRequest{}
+				stop = 300012
+			case "reborn":
+				req = &pb.BattleRebornSpriteRequest{SpriteIds: parseIDs(arg(1))}
+				stop = 300011
+			case "switch":
+				req = &pb.SwitchBattleHeroRequest{MainHero: int32(atoi(1)), PosList: parsePosList(arg(2))}
+				stop = 300101
+			case "fog":
+				req = &pb.MainlineFogOpenRequest{FogId: int32(atoi(1))}
+				stop = 400004
+			case "teleport":
+				req = &pb.MainlineTeleportOpenRequest{TeleportId: int32(atoi(1))}
+				stop = 400005
+			case "npc":
+				req = &pb.MainlineNpcOpenRequest{NpcId: int32(atoi(1))}
+				stop = 400006
+			case "setportal":
+				req = &pb.MainlineSetPortalRequest{PortalX: int32(atoi(1)), PortalY: int32(atoi(2))}
+				stop = 400007
+			case "useportal":
+				req = &pb.MainlineUsePortalRequest{}
+				stop = 400008
+			case "harvest":
+				hid := int32(0)
+				if arg(2) == "first" {
+					if lastZone != nil && len(lastZone.GetHarvests()) > 0 {
+						hid = lastZone.GetHarvests()[0].GetId()
+					}
+				} else if strings.HasPrefix(arg(2), "h") {
+					// h<identity>[:<index>]: with index picks that (1-based) match
+					// regardless of prior use; without index picks the next unused match.
+					target, _ := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(arg(2), "h")))
+					index := atoi(3)
+					if lastZone != nil {
+						seen := 0
+						for _, h := range lastZone.GetHarvests() {
+							if h.GetIdentity() != int32(target) {
+								continue
+							}
+							seen++
+							if index > 0 {
+								if seen == index {
+									hid = h.GetId()
+									break
+								}
+							} else if !usedHarvests[h.GetId()] {
+								hid = h.GetId()
+								break
+							}
+						}
+					}
+					if hid != 0 {
+						usedHarvests[hid] = true
+					}
+				} else {
+					hid = int32(atoi(2))
+				}
+				req = &pb.MainlineHarvestRequest{ZoneId: int32(atoi(1)), HarvestId: hid}
+				stop = 400010
+			case "taskreward":
+				req = &pb.MainlineTaskRewardRequest{}
+				stop = 400011
+			case "boxinfo":
+				req = &pb.MainlineBoxInfoRequest{BoxType: int32(atoi(1))}
+				stop = 400013
+			case "takebox":
+				req = &pb.MainlineTakeBoxRequest{BoxType: int32(atoi(1)), WatchAd: arg(2) == "1"}
+				stop = 400014
+			case "refreshbox":
+				req = &pb.MainlineRefreshBoxRequest{}
+				stop = 400015
+			case "startcamp":
+				req = &pb.MainlineStartCampRequest{}
+				stop = 400016
+			case "endcamp":
+				req = &pb.MainlineEndCampRequest{}
+				stop = 400017
+			case "challengeboss":
+				req = &pb.MainlineChallengeBossRequest{BossId: int32(atoi(1))}
+				stop = 400018
+			case "opencampadv":
+				req = &pb.MainlineOpenCampAdvRequest{}
+				stop = 400019
+			case "killnum":
+				req = &pb.MainlineKillMonsterNumRequest{}
+				stop = 400020
+			case "takehangreward":
+				req = &pb.MainlineTakeHangRewardRequest{}
+				stop = 400022
+			case "timeboxfaraway":
+				req = &pb.MainlineTimeBoxFarawayRequest{}
+				stop = 400023
+			case "sleep":
+				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
+				continue
+			default:
+				fmt.Println("unknown seq op:", op)
+				os.Exit(1)
+			}
+			send(req)
+			if !readUntil(stop) {
+				os.Exit(1)
+			}
+		}
 	}
 	if *saveFormation != "" {
 		parts := strings.SplitN(*saveFormation, ":", 3)

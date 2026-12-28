@@ -265,13 +265,13 @@ func (s *Service) calculateAndSetAttr(ctx context.Context, hero *store.Hero) {
 // buildPbHero ports PbHelper.build(Hero, firstGet).
 func buildPbHero(hero *store.Hero, firstGet bool) *pb.PbHero {
 	return &pb.PbHero{
-		Identity:     hero.Identity,
-		Level:        hero.Level,
-		Fragment:     hero.Fragment,
-		Fighting:     hero.Fighting,
-		PanelAttr:    battleAttrForClient(battleAttrFromJSON(hero.PanelAttrJSON)),
-		FirstGet:     firstGet,
-		AwakenLevel:  hero.AwakenLevel,
+		Identity:    hero.Identity,
+		Level:       hero.Level,
+		Fragment:    hero.Fragment,
+		Fighting:    hero.Fighting,
+		PanelAttr:   battleAttrForClient(battleAttrFromJSON(hero.PanelAttrJSON)),
+		FirstGet:    firstGet,
+		AwakenLevel: hero.AwakenLevel,
 	}
 }
 
@@ -444,6 +444,7 @@ func (s *Service) onSomeHeroFightingChange(ctx context.Context, pid int64, oldFi
 		return err
 	}
 	var updateList []*store.Formation
+	var mainFormation *store.Formation
 	for _, f := range formations {
 		pos := parseFormationPositions(f.PositionsJSON)
 		hit := false
@@ -469,18 +470,24 @@ func (s *Service) onSomeHeroFightingChange(ctx context.Context, pid int64, oldFi
 		}
 		f.EquipFighting = equipFighting
 		updateList = append(updateList, f)
+		if f.Type == BattleTypeMainline {
+			mainFormation = f
+		}
 	}
 	for _, f := range updateList {
 		if err := s.formations.Update(ctx, f); err != nil {
 			return err
 		}
 	}
+	if mainFormation != nil {
+		num := int64(len(parseFormationPositions(mainFormation.PositionsJSON)))
+		s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOf(TaskFormationNum, nil, num)})
+	}
 	msg := &pb.FormationChangeMessage{}
 	for _, f := range updateList {
 		msg.Formations = append(msg.Formations, buildPbFormation(f))
 	}
 	s.pushToPlayer(pid, msg)
-	// TODO: MainlineFormationChangeEvent（主线模块迁入后补）
 	return nil
 }
 
@@ -515,7 +522,11 @@ func (s *Service) LevelUpHero(ctx context.Context, pid int64, identity int32) (*
 	if err := s.calculateAttr(ctx, hero); err != nil {
 		return nil, err
 	}
-	// TODO: HeroUpLevelEvent 订阅者（主线任务计数、限时礼包）
+	// HeroUpLevelEvent: HERO_UP_LEVEL + HERO_REACH_LEVEL
+	s.emitTaskChanges(ctx, pid, []taskChange{
+		taskChangeOfDefault(TaskHeroUpLevel),
+		taskChangeOfDefault(TaskHeroReachLevel),
+	})
 	return buildPbHero(hero, false), nil
 }
 

@@ -23,15 +23,54 @@ const (
 	WoodLack int32 = 400009
 	MineLack int32 = 400010
 
-	BagItemLack       int32 = 500001
-	HeroFragmentLack  int32 = 700001
+	BagItemLack      int32 = 500001
+	HeroFragmentLack int32 = 700001
 
-	BattleTypeWrong     int32 = 300001
-	BattleHeroEmpty     int32 = 300008
-	BattleHeroCantRepeat int32 = 300013
-	BattlePosCantRepeat int32 = 300014
+	BattleTypeWrong        int32 = 300001
+	BattleCantEnter        int32 = 300002
+	BattleHeroLock         int32 = 300003
+	BattleContextMiss      int32 = 300004
+	BattleAllreadyInBattle int32 = 300005
+	BattleNoNextZone       int32 = 300006
+	BattleCantSwitchHero   int32 = 300007
+	BattleHeroEmpty        int32 = 300008
+	BattleNoRevive         int32 = 300009
+	BattleHasFin           int32 = 300010
+	BattleHeroLimit        int32 = 300011
+	BattleCantReviveTeam   int32 = 300012
+	BattleHeroCantRepeat   int32 = 300013
+	BattlePosCantRepeat    int32 = 300014
+	BattleZoneNotInit      int32 = 300015
+	BattleParamMiss        int32 = 300016
 
-	HeroNotExist int32 = 700003
+	Camping                 int32 = 400001
+	NotCamping              int32 = 400002
+	MainlineNoTheScene      int32 = 400003
+	MainlineLock            int32 = 400004
+	MainlineCanHarvest      int32 = 400005
+	MainlineNoHarvest       int32 = 400006
+	MainlineHarvested       int32 = 400007
+	NotInMainline           int32 = 400011
+	FogOpened               int32 = 400012
+	TeleportOpened          int32 = 400013
+	NpcOpened               int32 = 400014
+	MainlineTaskUnfin       int32 = 400015
+	MainlineTaskAllFin      int32 = 400016
+	MainlineStageFront      int32 = 400017
+	MainlineNoGiveUp        int32 = 400018
+	MainlineNoTypeBox       int32 = 400019
+	MainlineBoxTimeout      int32 = 400020
+	MainlineBoxNotRefresh   int32 = 400021
+	MainlineTaskError       int32 = 400022
+	MainlineTaskNotCurr     int32 = 400023
+	MainlineJumpTaskForward int32 = 400024
+	MainlinePortalMiss      int32 = 400025
+	FogLevelLimit           int32 = 400026
+	CampNoTime              int32 = 400027
+	CampAdvNotEnd           int32 = 400028
+	CampAdvNoNum            int32 = 400029
+
+	HeroNotExist           int32 = 700003
 	HeroAwakenNeedLv       int32 = 700004
 	HeroFragmentLack2      int32 = 700005
 	HeroAwakenPieceNotSelf int32 = 700006
@@ -39,43 +78,81 @@ const (
 	HeroSameHeroPiece      int32 = 700008
 	HeroSubFragmentLack    int32 = 700009
 
-	HomeProduceLevelLack            int32 = 1500001
-	HomeBuildingActivated           int32 = 1500002
-	HomeProduceUnactivated          int32 = 1500003
-	HomeProduceEmpty                int32 = 1500005
-	HomeProduceNotOpenPrecondition  int32 = 1500006
-	HomeProduceMaxUp                int32 = 1500010
+	HomeProduceLevelLack           int32 = 1500001
+	HomeBuildingActivated          int32 = 1500002
+	HomeProduceUnactivated         int32 = 1500003
+	HomeProduceEmpty               int32 = 1500005
+	HomeProduceNotOpenPrecondition int32 = 1500006
+	HomeProduceMaxUp               int32 = 1500010
 )
 
 var texts = map[int32]string{
-	DesignNotFound:         "配置未找到",
-	RequestFailed:          "处理请求失败",
-	ServerNotMatch:         "服务器ID不匹配",
-	PlayerNotReady:         "玩家未完成登陆",
-	PlayerNotExist:         "玩家%s不存在",
-	OpenIDNotEmpty:         "账户ID不能为空",
-	StringEmpty:            "字符串为空",
-	OpenIDForbid:           "玩家账号被封禁",
-	PlayerNameHasSensitive: "将修改的名字中含有敏感词",
-	RepeatedNick:           "该昵称已被占用",
-	GoldLack:               "金币不足",
-	DiamondLack:            "仙玉不足",
-	MeatLack:               "肉不足",
-	WoodLack:               "木材不足",
-	MineLack:               "矿不足",
-	BagItemLack:            "道具不足",
-	HeroFragmentLack:       "英雄碎片不足",
-	BattleTypeWrong:        "战斗类型参数错误",
-	BattleHeroEmpty:        "出战英雄不能为空",
-	BattleHeroCantRepeat:   "出战英雄不能重复",
-	BattlePosCantRepeat:    "出战站位不能重复",
-	HeroNotExist:           "没有该英雄%s",
-	HeroAwakenNeedLv:       "该英雄等级还未达到觉醒要求",
-	HeroFragmentLack2:      "英雄碎片不足",
-	HeroAwakenPieceNotSelf: "觉醒中的素材英雄碎片不能是本英雄",
-	HeroQualityNotMatch:    "素材英雄的品质不符合要求",
-	HeroSameHeroPiece:      "相同英雄不能作为两种素材",
-	HeroSubFragmentLack:    "素材英雄碎片不足",
+	DesignNotFound:                 "配置未找到",
+	RequestFailed:                  "处理请求失败",
+	ServerNotMatch:                 "服务器ID不匹配",
+	PlayerNotReady:                 "玩家未完成登陆",
+	PlayerNotExist:                 "玩家%s不存在",
+	OpenIDNotEmpty:                 "账户ID不能为空",
+	StringEmpty:                    "字符串为空",
+	OpenIDForbid:                   "玩家账号被封禁",
+	PlayerNameHasSensitive:         "将修改的名字中含有敏感词",
+	RepeatedNick:                   "该昵称已被占用",
+	GoldLack:                       "金币不足",
+	DiamondLack:                    "仙玉不足",
+	MeatLack:                       "肉不足",
+	WoodLack:                       "木材不足",
+	MineLack:                       "矿不足",
+	BagItemLack:                    "道具不足",
+	HeroFragmentLack:               "英雄碎片不足",
+	BattleTypeWrong:                "战斗类型参数错误",
+	BattleCantEnter:                "当前无法进入该战斗",
+	BattleHeroLock:                 "英雄未激活%s",
+	BattleContextMiss:              "还没有进入战斗",
+	BattleAllreadyInBattle:         "已经在该类型的战斗中",
+	BattleNoNextZone:               "该场景没有后续区域了",
+	BattleCantSwitchHero:           "%s战斗无法更换出战英雄",
+	BattleHeroEmpty:                "出战英雄不能为空",
+	BattleNoRevive:                 "该战斗复活次数已经用完",
+	BattleHasFin:                   "该战斗已经结束，无需放弃",
+	BattleHeroLimit:                "出战英雄数量超出限制",
+	BattleCantReviveTeam:           "%s战斗不能进行团队复活",
+	BattleHeroCantRepeat:           "出战英雄不能重复",
+	BattlePosCantRepeat:            "出战站位不能重复",
+	BattleZoneNotInit:              "区域%s数据还没有请求初始化",
+	BattleParamMiss:                "缺少战斗参数",
+	Camping:                        "当前已经在露营中",
+	NotCamping:                     "当前不在露营中",
+	MainlineNoTheScene:             "主线场景未定义该地图%s",
+	MainlineLock:                   "主线场景%s还没有解锁",
+	MainlineCanHarvest:             "主线场景中才能进行收割",
+	MainlineNoHarvest:              "未找到收割物%s",
+	MainlineHarvested:              "该收割物已经被收获",
+	NotInMainline:                  "当前不在主线场景中",
+	FogOpened:                      "该迷雾区域已经开启",
+	TeleportOpened:                 "该传送点已经开启",
+	NpcOpened:                      "该NPC已经缴纳完成",
+	MainlineTaskUnfin:              "该主线任务还没有完成",
+	MainlineTaskAllFin:             "该主线任务系列已经全部完成",
+	MainlineStageFront:             "需先通关该主线场景的前置难度",
+	MainlineNoGiveUp:               "无法放弃当前的主线挑战",
+	MainlineNoTypeBox:              "没有该类型的宝箱可以领取",
+	MainlineBoxTimeout:             "该宝箱已经消失",
+	MainlineBoxNotRefresh:          "地图宝箱的刷新时间未到",
+	MainlineTaskError:              "主线任务%s数据出错",
+	MainlineTaskNotCurr:            "该任务不属于当前主线",
+	MainlineJumpTaskForward:        "GM跳任务只能往前跳",
+	MainlinePortalMiss:             "回城传送门还未设置",
+	FogLevelLimit:                  "还没到达解锁迷雾的等级",
+	CampNoTime:                     "今天已经没有露营时间了",
+	CampAdvNotEnd:                  "当前还在高级露营中",
+	CampAdvNoNum:                   "今天高级露营次数已用光",
+	HeroNotExist:                   "没有该英雄%s",
+	HeroAwakenNeedLv:               "该英雄等级还未达到觉醒要求",
+	HeroFragmentLack2:              "英雄碎片不足",
+	HeroAwakenPieceNotSelf:         "觉醒中的素材英雄碎片不能是本英雄",
+	HeroQualityNotMatch:            "素材英雄的品质不符合要求",
+	HeroSameHeroPiece:              "相同英雄不能作为两种素材",
+	HeroSubFragmentLack:            "素材英雄碎片不足",
 	HomeProduceLevelLack:           "开启家园产出池等级不足",
 	HomeBuildingActivated:          "家园建筑已激活",
 	HomeProduceUnactivated:         "家园产出池未激活",

@@ -14,12 +14,12 @@ import (
 
 // OpenfunctionType values (Java module.function.constant.OpenfunctionType).
 const (
-	OpenTypePlayerLevel        int32 = 1
-	OpenTypeMainlineOpen       int32 = 2
-	OpenTypeTrainingCampLevel  int32 = 3
-	OpenTypeOpenDays           int32 = 4
-	OpenTypeDungeon            int32 = 5
-	OpenTypeMainlineTask       int32 = 6
+	OpenTypePlayerLevel       int32 = 1
+	OpenTypeMainlineOpen      int32 = 2
+	OpenTypeTrainingCampLevel int32 = 3
+	OpenTypeOpenDays          int32 = 4
+	OpenTypeDungeon           int32 = 5
+	OpenTypeMainlineTask      int32 = 6
 )
 
 // guide mirrors Java module.function.struct.Guide.
@@ -180,9 +180,32 @@ func (s *Service) checkAndGetNewFunctions(ctx context.Context, playerID int64, d
 		if err := s.saveOpenFunction(ctx, d); err != nil {
 			return nil, err
 		}
-		// TODO: OpenFunctionModuleService.onFunctionOpen(playerId, functionId)
+		for _, id := range newIDs {
+			s.onFunctionOpen(ctx, playerID, id)
+		}
 	}
 	return newIDs, nil
+}
+
+// openFunctionOfflineBenefits ports FunctionEnum.OFFLINE_BENEFITS (10055).
+const openFunctionOfflineBenefits int32 = 10055
+
+// onFunctionOpen ports OpenFunctionModuleService.onFunctionOpen: module hooks
+// invoked once when a function is newly opened. Only hooks whose modules are
+// migrated so far are handled.
+func (s *Service) onFunctionOpen(ctx context.Context, playerID int64, functionID int32) {
+	switch functionID {
+	case openFunctionOfflineBenefits:
+		// MainlineHangOpenFunctionService.onFunctionOpen
+		mp, err := s.loadMainlinePlayer(ctx, playerID)
+		if err != nil {
+			return
+		}
+		if !mp.row.HangOpened {
+			mp.row.HangOpened = true
+			_ = s.mainlinePlayers.Update(ctx, mp.row)
+		}
+	}
 }
 
 // filterFunctionByDevice ports OpenFunctionService.filterFunctionByDevice.

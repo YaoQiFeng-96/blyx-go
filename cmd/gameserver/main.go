@@ -51,6 +51,8 @@ func main() {
 		slog.Error("load design tables failed", "csvPath", cfg.CSVPath, "err", err)
 		os.Exit(1)
 	}
+	tables.Maps = design.LoadMapCache(cfg.MapPath)
+	slog.Info("map cache loaded", "dir", cfg.MapPath, "files", len(tables.Maps.Files))
 
 	svc := game.NewService(cfg, db, tables)
 

@@ -80,4 +80,133 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		}
 		return &pb.HomeTakeProduceRewardResponse{Producer: p}, nil
 	})
+
+	// ---------- BattleHandler ----------
+
+	// enterBattle (300001)
+	r.Register(&pb.EnterBattleRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.EnterBattleRequest)
+		return svc.EnterBattle(context.Background(), ctx.Sess.PlayerID(), req)
+	})
+	// enterZone (300002)
+	r.Register(&pb.EnterZoneRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.EnterZoneRequest)
+		return svc.EnterZone(context.Background(), ctx.Sess.PlayerID(), req.GetZoneId())
+	})
+	// zoneInfo (300003)
+	r.Register(&pb.ZoneInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ZoneInfoRequest)
+		return svc.ZoneInfo(context.Background(), ctx.Sess.PlayerID(), req.GetZoneId())
+	})
+	// revive (300006)
+	r.Register(&pb.BattleReviveRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.BattleRevive(context.Background(), ctx.Sess.PlayerID())
+	})
+	// giveUp (300007)
+	r.Register(&pb.BattleGiveUpRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.BattleGiveUp(context.Background(), ctx.Sess.PlayerID())
+	})
+	// killSprite (300008)
+	r.Register(&pb.BattleKillSpriteRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.BattleKillSpriteRequest)
+		return svc.BattleKillSprite(context.Background(), ctx.Sess.PlayerID(), req)
+	})
+	// syncKillMonster (300009)
+	r.Register(&pb.BattleSyncKillMonsterRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.BattleSyncKillMonsterRequest)
+		return svc.BattleSyncKillMonster(context.Background(), ctx.Sess.PlayerID(), req)
+	})
+	// rebornSprite (300011)
+	r.Register(&pb.BattleRebornSpriteRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.BattleRebornSpriteRequest)
+		return svc.BattleRebornSprite(context.Background(), ctx.Sess.PlayerID(), req)
+	})
+	// settle (300012)
+	r.Register(&pb.BattleSettleRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.BattleSettle(context.Background(), ctx.Sess.PlayerID())
+	})
+	// switchHero (300101)
+	r.Register(&pb.SwitchBattleHeroRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.SwitchBattleHeroRequest)
+		return svc.SwitchBattleHero(context.Background(), ctx.Sess.PlayerID(), req)
+	})
+
+	// ---------- MainlineHandler ----------
+
+	// fogOpen (400004)
+	r.Register(&pb.MainlineFogOpenRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MainlineFogOpenRequest)
+		return svc.MainlineFogOpen(context.Background(), ctx.Sess.PlayerID(), req.GetFogId())
+	})
+	// teleportOpen (400005)
+	r.Register(&pb.MainlineTeleportOpenRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MainlineTeleportOpenRequest)
+		return svc.MainlineTeleportOpen(context.Background(), ctx.Sess.PlayerID(), req.GetTeleportId())
+	})
+	// npcOpen (400006)
+	r.Register(&pb.MainlineNpcOpenRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MainlineNpcOpenRequest)
+		return svc.MainlineNpcOpen(context.Background(), ctx.Sess.PlayerID(), req.GetNpcId())
+	})
+	// setPortal (400007)
+	r.Register(&pb.MainlineSetPortalRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MainlineSetPortalRequest)
+		return svc.MainlineSetPortal(context.Background(), ctx.Sess.PlayerID(), req.GetPortalX(), req.GetPortalY())
+	})
+	// usePortal (400008)
+	r.Register(&pb.MainlineUsePortalRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.MainlineUsePortal(context.Background(), ctx.Sess.PlayerID())
+	})
+	// harvest (400010)
+	r.Register(&pb.MainlineHarvestRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MainlineHarvestRequest)
+		return svc.MainlineHarvest(context.Background(), ctx.Sess.PlayerID(), req.GetZoneId(), req.GetHarvestId())
+	})
+	// taskReward (400011)
+	r.Register(&pb.MainlineTaskRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.MainlineTaskReward(context.Background(), ctx.Sess.PlayerID())
+	})
+	// boxInfo (400013)
+	r.Register(&pb.MainlineBoxInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MainlineBoxInfoRequest)
+		return svc.MainlineBoxInfo(context.Background(), ctx.Sess.PlayerID(), req.GetBoxType())
+	})
+	// takeBox (400014)
+	r.Register(&pb.MainlineTakeBoxRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MainlineTakeBoxRequest)
+		return svc.MainlineTakeBox(context.Background(), ctx.Sess.PlayerID(), req.GetBoxType(), req.GetWatchAd())
+	})
+	// refreshBox (400015)
+	r.Register(&pb.MainlineRefreshBoxRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.MainlineRefreshBox(context.Background(), ctx.Sess.PlayerID())
+	})
+	// startCamp (400016)
+	r.Register(&pb.MainlineStartCampRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.MainlineStartCamp(context.Background(), ctx.Sess.PlayerID())
+	})
+	// endCamp (400017)
+	r.Register(&pb.MainlineEndCampRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.MainlineEndCamp(context.Background(), ctx.Sess.PlayerID())
+	})
+	// challengeBoss (400018)
+	r.Register(&pb.MainlineChallengeBossRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.MainlineChallengeBossRequest)
+		return svc.MainlineChallengeBoss(context.Background(), ctx.Sess.PlayerID(), req.GetBossId())
+	})
+	// openCampAdv (400019)
+	r.Register(&pb.MainlineOpenCampAdvRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.MainlineOpenCampAdv(context.Background(), ctx.Sess.PlayerID())
+	})
+	// killNum (400020)
+	r.Register(&pb.MainlineKillMonsterNumRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.MainlineKillNum(context.Background(), ctx.Sess.PlayerID())
+	})
+	// takeHangReward (400022)
+	r.Register(&pb.MainlineTakeHangRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.MainlineTakeHangReward(context.Background(), ctx.Sess.PlayerID())
+	})
+	// timeBoxFaraway (400023)
+	r.Register(&pb.MainlineTimeBoxFarawayRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.MainlineTimeBoxFaraway(context.Background(), ctx.Sess.PlayerID())
+	})
 }

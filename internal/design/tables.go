@@ -12,20 +12,32 @@ import (
 type Tables struct {
 	CSVPath string
 
-	NameRandom      *NameRandom
-	BattleConst     *BattleConstTable
-	FunctionOpen    *FunctionOpenTable
-	HomeProducePool *HomeProducePoolTable
-	HomeStoreHouse  *HomeStoreHouseTable
-	Guide           *GuideTable
-	MainlineTask    *MainlineTaskTable
-	MainlineScene   *MainlineSceneTable
-	HeroType        *HeroTypeTable
-	Item            *ItemTable
-	HeroLevel       *HeroLevelTable
-	SkillLevel      *SkillLevelTable
-	HeroAwaken      *HeroAwakenTable
-	NpcBuilding     *NpcBuildingTable
+	NameRandom          *NameRandom
+	BattleConst         *BattleConstTable
+	FunctionOpen        *FunctionOpenTable
+	HomeProducePool     *HomeProducePoolTable
+	HomeStoreHouse      *HomeStoreHouseTable
+	Guide               *GuideTable
+	MainlineTask        *MainlineTaskTable
+	MainlineScene       *MainlineSceneTable
+	HeroType            *HeroTypeTable
+	Item                *ItemTable
+	HeroLevel           *HeroLevelTable
+	SkillLevel          *SkillLevelTable
+	HeroAwaken          *HeroAwakenTable
+	NpcBuilding         *NpcBuildingTable
+	SceneFog            *SceneFogTable
+	SceneTeleport       *SceneTeleportTable
+	SceneNpc            *SceneNpcTable
+	Harvest             *HarvestTable
+	MainlineTreasureBox *MainlineTreasureBoxTable
+	ItemRandomPack      *ItemRandomPackTable
+	Monster             *MonsterTable
+	OfflineBenefits     *OfflineBenefitsTable
+	ExpLimit            *ExpLimitTable
+	SceneZone           *SceneZoneTable
+	PlayerLevel         *PlayerLevelTable
+	Maps                *MapCache
 }
 
 // LoadTables loads all tables needed by the game server from csvPath.
@@ -58,6 +70,17 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"SkillLevel", func(t *Tables, raw *Table) { t.SkillLevel = newSkillLevelTable(raw) }},
 		{"HeroAwaken", func(t *Tables, raw *Table) { t.HeroAwaken = newHeroAwakenTable(raw) }},
 		{"NpcBuilding", func(t *Tables, raw *Table) { t.NpcBuilding = newNpcBuildingTable(raw) }},
+		{"SceneFog", func(t *Tables, raw *Table) { t.SceneFog = newSceneFogTable(raw) }},
+		{"SceneTeleport", func(t *Tables, raw *Table) { t.SceneTeleport = newSceneTeleportTable(raw) }},
+		{"SceneNpc", func(t *Tables, raw *Table) { t.SceneNpc = newSceneNpcTable(raw) }},
+		{"Harvest", func(t *Tables, raw *Table) { t.Harvest = newHarvestTable(raw) }},
+		{"MainlineTreasureBox", func(t *Tables, raw *Table) { t.MainlineTreasureBox = newMainlineTreasureBoxTable(raw) }},
+		{"ItemRandomPack", func(t *Tables, raw *Table) { t.ItemRandomPack = newItemRandomPackTable(raw) }},
+		{"Monster", func(t *Tables, raw *Table) { t.Monster = newMonsterTable(raw) }},
+		{"OfflineBenefits", func(t *Tables, raw *Table) { t.OfflineBenefits = newOfflineBenefitsTable(raw) }},
+		{"ExpLimit", func(t *Tables, raw *Table) { t.ExpLimit = newExpLimitTable(raw) }},
+		{"SceneZone", func(t *Tables, raw *Table) { t.SceneZone = newSceneZoneTable(raw) }},
+		{"PlayerLevel", func(t *Tables, raw *Table) { t.PlayerLevel = newPlayerLevelTable(raw) }},
 	}
 	for _, l := range loaders {
 		path, err := FindTableFile(csvPath, l.name)
@@ -379,6 +402,20 @@ func (m *MainlineTaskTable) Get(id int32) *MainlineTaskRow {
 		return nil
 	}
 	return m.byID[id]
+}
+
+// FindByPreTask returns the first config whose preTask equals taskID (Java:
+// mainlineTaskCache.findInPreTaskIndex(taskId)).
+func (m *MainlineTaskTable) FindByPreTask(taskID int32) *MainlineTaskRow {
+	if m == nil {
+		return nil
+	}
+	for _, r := range m.rows {
+		if r.PreTask == taskID {
+			return r
+		}
+	}
+	return nil
 }
 
 // FirstTask returns the first config whose preTask is 0 (Java:

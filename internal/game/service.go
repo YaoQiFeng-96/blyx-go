@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
+	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 	"github.com/YaoQiFeng-96/blyx-go/internal/backstage"
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
 	"github.com/YaoQiFeng-96/blyx-go/internal/config"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
-	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 )
 
 // Logout types, from Java LogoutType.
@@ -63,6 +63,10 @@ type Service struct {
 	createMu sync.Mutex
 	locks    sync.Map // playerID -> *sync.Mutex
 
+	battleMu   sync.Mutex
+	battleCtxs map[int64]*battleContext // Java BaseBattleProcessor.playerToContextMap (MAINLINE)
+	currBattle map[int64]*battleContext // Java BaseBattleProcessor.currBattleContexts
+
 	pushMu  sync.RWMutex
 	pushers []pushEntry
 }
@@ -94,6 +98,8 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		bags:            store.NewBagRepo(db),
 		resources:       store.NewResourceRepo(db),
 		trainingCamp:    store.NewTrainingCampRepo(db),
+		battleCtxs:      map[int64]*battleContext{},
+		currBattle:      map[int64]*battleContext{},
 	}
 	s.initFightingSystems()
 	s.registerStorers()
@@ -409,6 +415,8 @@ func (s *Service) Logout(ctx context.Context, playerID int64, logoutType int32) 
 		slog.Error("logout: update player failed", "playerID", playerID, "err", err)
 	}
 	s.reportPlayer(p)
+	// PlayerLogoutEvent listeners ported so far: MainlinePlayerService.listen
+	s.onMainlineLogout(ctx, playerID)
 }
 
 // ChangeName ports PlayerHandler.changeName (first rename is free, later renames are TODO).

@@ -52,6 +52,7 @@ func (s *Service) registerStorers() {
 	for _, st := range []thingStorer{
 		goldStorer{},
 		diamondStorer{},
+		expStorer{},
 		homeResourceStorer{itemKind: design.ItemKindWood, lack: bizerr.WoodLack, thingID: 4, field: homeWood, limit: func(c *design.HomeStoreHouseRow) int64 { return c.Wood }},
 		homeResourceStorer{itemKind: design.ItemKindMeat, lack: bizerr.MeatLack, thingID: 5, field: homeMeat, limit: func(c *design.HomeStoreHouseRow) int64 { return c.Meat }},
 		homeResourceStorer{itemKind: design.ItemKindMine, lack: bizerr.MineLack, thingID: 6, field: homeMine, limit: func(c *design.HomeStoreHouseRow) int64 { return c.Mine }},
@@ -361,6 +362,68 @@ func (diamondStorer) doCost(ctx context.Context, s *Service, pid int64, items []
 	return detailsFromItems(items), nil
 }
 
+// expStorer ports PlayerExpStorer (ItemType.EXP, thing id 3): adds player exp,
+// levels up against PlayerLevel.csv, opens new functions and posts
+// PlayerUpLevelEvent (task ROLE_LEVEL). TODO: VIP privilege boost is not
+// migrated, boostRate is treated as 0.
+type expStorer struct{}
+
+func (expStorer) kind() int32     { return design.ItemKindExp }
+func (expStorer) lackCode() int32 { return bizerr.RequestFailed }
+func (expStorer) getCount(ctx context.Context, s *Service, pid int64, _ int32) (int64, error) {
+	p, err := s.players.GetByID(ctx, pid)
+	if err != nil || p == nil {
+		return 0, err
+	}
+	return p.Exp, nil
+}
+func (expStorer) doCost(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error) {
+	// Java: throw new UnsupportedOperationException("不应该被调用的函数")
+	return nil, fmt.Errorf("exp cannot be cost")
+}
+func (expStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error) {
+	var total int64
+	for _, it := range items {
+		total += it.Num
+	}
+	p, err := s.players.GetByID(ctx, pid)
+	if err != nil {
+		return nil, err
+	}
+	if p == nil {
+		return nil, bizerr.New(bizerr.PlayerNotExist, fmt.Sprint(pid))
+	}
+	oldLevel := p.Level
+	p.Exp += total
+	levelUp := false
+	for cfg := s.tables.PlayerLevel.Get(p.Level); cfg != nil && cfg.Exp > 0 && p.Exp >= cfg.Exp; cfg = s.tables.PlayerLevel.Get(p.Level) {
+		p.Level++
+		p.Exp -= cfg.Exp
+		levelUp = true
+	}
+	if err := s.players.Update(ctx, p); err != nil {
+		return nil, err
+	}
+	if !levelUp {
+		return []thingDetail{{ThingID: 3, Num: total}}, nil
+	}
+	pbExp := &pb.PbPlayerExp{OldLevel: oldLevel, NewLevel: p.Level, CurrExp: p.Exp}
+	if d, err := s.loadOpenFunction(ctx, pid); err == nil {
+		if ids, err := s.checkAndGetNewFunctions(ctx, pid, d); err == nil {
+			pbExp.OpenFunctions = s.filterFunctionByDevice(p.LoginDeviceType, ids)
+		} else {
+			slog.Error("exp levelup open function check failed", "playerID", pid, "err", err)
+		}
+	} else {
+		slog.Error("exp levelup load open function failed", "playerID", pid, "err", err)
+	}
+	s.reportPlayer(p)
+	// PlayerUpLevelEvent (task ROLE_LEVEL)
+	s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOf(TaskRoleLevel, nil, int64(p.Level))})
+	extra, _ := proto.Marshal(pbExp)
+	return []thingDetail{{ThingID: 3, Num: total, Extra: extra}}, nil
+}
+
 // homeResourceStorer ports WoodStorer / MeatStorer / MineStorer.
 type homeResourceStorer struct {
 	itemKind int32
@@ -416,6 +479,7 @@ func (st homeResourceStorer) doAdd(ctx context.Context, s *Service, pid int64, i
 	if err := s.homes.Update(ctx, h); err != nil {
 		return nil, err
 	}
+	s.emitHomeChanged(ctx, pid, st.itemKind, *cur)
 	return []thingDetail{{ThingID: st.thingID, Num: total}}, nil
 }
 func (st homeResourceStorer) doCost(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error) {
@@ -430,7 +494,21 @@ func (st homeResourceStorer) doCost(ctx context.Context, s *Service, pid int64, 
 	if err := s.homes.Update(ctx, h); err != nil {
 		return nil, err
 	}
+	s.emitHomeChanged(ctx, pid, st.itemKind, *cur)
 	return detailsFromItems(items), nil
+}
+
+// emitHomeChanged ports MeatStorer/WoodStorer/MineStorer posting
+// MeatChangeEvent/WoodChangeEvent/MineChangeEvent (task type HAVE_*).
+func (s *Service) emitHomeChanged(ctx context.Context, pid int64, itemKind int32, value int64) {
+	switch itemKind {
+	case design.ItemKindWood:
+		s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOf(TaskHaveWood, nil, value)})
+	case design.ItemKindMeat:
+		s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOf(TaskHaveMeat, nil, value)})
+	case design.ItemKindMine:
+		s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOf(TaskHaveMine, nil, value)})
+	}
 }
 
 // ---------- hero storer ----------

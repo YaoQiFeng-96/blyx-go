@@ -16,7 +16,7 @@ import (
 // BattleType values (Java module.battle.constant.BattleType).
 const (
 	BattleTypeMainline int32 = 1
-	battleTypeCount    = 11 // MAINLINE(1) .. ARENA_DEF(11)
+	battleTypeCount          = 11 // MAINLINE(1) .. ARENA_DEF(11)
 )
 
 // heroPos mirrors Java module.formation.struct.HeroPos (JSON: identity, pos).
@@ -179,18 +179,16 @@ type heroAndPos struct {
 	pos  int32
 }
 
-// SaveFormation ports FormationHandler.save: validates the requested
-// formation and persists it, returning the saved PbFormation.
-func (s *Service) SaveFormation(ctx context.Context, playerID int64, battleType int32, mainHero int32, posList []*pb.PbFormationPos) (*pb.PbFormation, error) {
-	if battleType < 1 || battleType > battleTypeCount {
-		return nil, bizerr.New(bizerr.BattleTypeWrong)
-	}
+// buildFormationResult ports FormationService.buildFormationResult: validates
+// the requested heroes/positions, drops unowned heroes, sorts by pos and
+// defaults the main hero to the first one.
+func (s *Service) buildFormationResult(ctx context.Context, playerID int64, mainHero int32, posList []*pb.PbFormationPos) ([]heroAndPos, int32, error) {
 	if len(posList) == 0 {
-		return nil, bizerr.New(bizerr.BattleHeroEmpty)
+		return nil, 0, bizerr.New(bizerr.BattleHeroEmpty)
 	}
 	heroes, err := s.heroes.ListByPid(ctx, playerID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	heroMap := make(map[int32]*store.Hero, len(heroes))
 	for _, h := range heroes {
@@ -202,10 +200,10 @@ func (s *Service) SaveFormation(ctx context.Context, playerID int64, battleType 
 	resultMain := int32(0)
 	for _, pbPos := range posList {
 		if heroSet[pbPos.GetIdentity()] {
-			return nil, bizerr.New(bizerr.BattleHeroCantRepeat)
+			return nil, 0, bizerr.New(bizerr.BattleHeroCantRepeat)
 		}
 		if posSet[pbPos.GetPos()] {
-			return nil, bizerr.New(bizerr.BattlePosCantRepeat)
+			return nil, 0, bizerr.New(bizerr.BattlePosCantRepeat)
 		}
 		hero := heroMap[pbPos.GetIdentity()]
 		if hero == nil {
@@ -219,13 +217,18 @@ func (s *Service) SaveFormation(ctx context.Context, playerID int64, battleType 
 		}
 	}
 	if len(result) == 0 {
-		return nil, bizerr.New(bizerr.BattleHeroEmpty)
+		return nil, 0, bizerr.New(bizerr.BattleHeroEmpty)
 	}
 	sort.SliceStable(result, func(i, j int) bool { return result[i].pos < result[j].pos })
 	if resultMain == 0 {
 		resultMain = result[0].hero.Identity
 	}
+	return result, resultMain, nil
+}
 
+// saveFormationResult ports FormationService.saveFormation: stores the
+// formation when it changed (or has never been manually edited).
+func (s *Service) saveFormationResult(ctx context.Context, playerID int64, battleType int32, resultMain int32, result []heroAndPos) (*store.Formation, error) {
 	f, err := s.getFormationEntity(ctx, playerID, battleType)
 	if err != nil {
 		return nil, err
@@ -267,6 +270,40 @@ func (s *Service) SaveFormation(ctx context.Context, playerID int64, battleType 
 		if err := s.formations.Update(ctx, f); err != nil {
 			return nil, err
 		}
+	}
+	return f, nil
+}
+
+// checkAndUpdate ports FormationService.checkAndUpdate: saves the formation,
+// posts MainlineFormationChangeEvent (task FORMATION_NUM) for the mainline
+// formation and pushes FormationChangeMessage(1000002).
+func (s *Service) checkAndUpdateFormation(ctx context.Context, playerID int64, battleType int32, resultMain int32, result []heroAndPos) (*store.Formation, error) {
+	f, err := s.saveFormationResult(ctx, playerID, battleType, resultMain, result)
+	if err != nil {
+		return nil, err
+	}
+	if battleType == BattleTypeMainline {
+		num := int64(len(parseFormationPositions(f.PositionsJSON)))
+		s.emitTaskChanges(ctx, playerID, []taskChange{taskChangeOf(TaskFormationNum, nil, num)})
+	}
+	msg := &pb.FormationChangeMessage{Formations: []*pb.PbFormation{buildPbFormation(f)}}
+	s.pushToPlayer(playerID, msg)
+	return f, nil
+}
+
+// SaveFormation ports FormationHandler.save: validates the requested
+// formation and persists it, returning the saved PbFormation.
+func (s *Service) SaveFormation(ctx context.Context, playerID int64, battleType int32, mainHero int32, posList []*pb.PbFormationPos) (*pb.PbFormation, error) {
+	if battleType < 1 || battleType > battleTypeCount {
+		return nil, bizerr.New(bizerr.BattleTypeWrong)
+	}
+	result, resultMain, err := s.buildFormationResult(ctx, playerID, mainHero, posList)
+	if err != nil {
+		return nil, err
+	}
+	f, err := s.saveFormationResult(ctx, playerID, battleType, resultMain, result)
+	if err != nil {
+		return nil, err
 	}
 	return buildPbFormation(f), nil
 }

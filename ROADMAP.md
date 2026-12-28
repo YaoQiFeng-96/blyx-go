@@ -98,9 +98,17 @@
 - ✅ 英雄觉醒 `HeroAwakenRequest/Response(700004)`：本体碎片 / 素材英雄品质与碎片校验（700005/700007/700008/700009）、消耗走 `ThingCost`、觉醒等级 +1 重算属性
 - ✅ `HeroService.calculateAttr`：团队属性变化时重算全部英雄，否则只重算当前英雄；`HeroFightingChangeMessage(700003)` 推送；`FormationService.listen(SomeHeroFightingChangeEvent)` 同步编队战力并推 `FormationChangeMessage(1000002)`
 - ✅ 家园交互 handler：`HomeBuildingActivateRequest(1500002)`（建筑解锁交付 `checkSceneOpening` 累计支付，产出池/仓库解锁）、`HomeProducerLevelUpRequest(1500003)`、`HomeTakeProduceRewardRequest(1500004)`（仓库上限截断、`ThingAdd` 领取）；新增 `NpcBuilding` 建筑表、`ThingEnough`/`ThingCount`
-- 下一步：`TrainingCampAttrService`/`HandbookFightingService`/`EquipAttrService`/`EvilAttrService` 四个属性系统；`HeroLogger` 战力日志（x1_4_log）；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
-- 后续：`equip`（装备背包/穿戴/强化）、`bag` 使用道具/快捷购买、`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
-- 后续：`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
+- ✅ 主线战斗 + 主线交互 handler + 任务系统（M3-C3）：
+  - 新设计表（`internal/design/battletables.go`）：`SceneFog`、`SceneTeleport`、`SceneNpc`、`Harvest`、`MainlineTreasureBox`（首列为 `idx`，`LoadTable` 兼容）、`ItemRandomPack`、`Monster`、`OfflineBenefits`、`ExpLimit`、`SceneZone`、`PlayerLevel`；地图刷怪数据 `internal/design/mapdata.go`（`LoadMapCache` 读取 `map.file.path` 下 `*.json`，`mainline` 区域按 `monster_point`/`resource_point` × `max_num` 生成精灵/收割物）
+  - 掉落/随机奖励 `internal/game/drop.go`：`randomRewards`（按掉落组加权抽行再按 rate/10000 抽道具）、`multiplyRewardFloat`（`(int)(long*float)` float32 语义）
+  - 战斗上下文 `internal/game/battle.go`：`battleContext`/`battleTeam`/`battleSprite`，`EnterBattle(300001)`（仅 MAINLINE，其他战斗类型返回“暂未迁移”）、`EnterZone(300002)`、`ZoneInfo(300003)`（安全区重置复活次数并复活英雄、按 `kill_monsters` 移除已击杀 Boss）、`SwitchBattleHero(300101)`、`BattleRevive(300006)`（扣 `mainline_revive_cost`）、`BattleGiveUp(300007)`（主线不允许放弃）、`BattleKillSprite(300008)`（英雄死亡/怪物击杀/掉落/经验/任务事件/Boss 宝箱/开启下一场景推送 `MainlineOpenNextMessage`）、`BattleSettle(300012)`、`BattleRebornSprite(300011)`、`BattleSyncKillMonster(300009)`；`checkBattleEnd`（BATTLING/WAIT_REVIVE/FAIL/ATK_ALL_DEAD_CAMPING）
+  - 主线交互 `internal/game/mainline_handler.go`：`FogOpen(400004)`、`TeleportOpen(400005)`、`NpcOpen(400006)`（奖励与英雄自动上阵）、`SetPortal(400007)`、`UsePortal(400008)`、`Harvest(400010)`、`TaskReward(400011)`、`BoxInfo(400013)`、`TakeBox(400014)`（看广告双倍）、`RefreshBox(400015)`、`StartCamp(400016)`、`EndCamp(400017)`、`ChallengeBoss(400018)`、`OpenCampAdv(400019)`、`KillNum(400020)`、`TakeHangReward(400022)`（离线挂机收益 + 经验上限）、`TimeBoxFaraway(400023)`；登出结算露营时长并准备离线挂机（`onMainlineLogout`）
+  - 任务系统 `internal/game/task.go`：主线任务容器（当前任务 + 并行任务 + 已完成），各 TaskType 处理器（击杀/交互/迷雾/传送/建筑/收集/资源持有/等级/上阵人数等）、`PlayerTaskChangeMessage(1300001)` 推送、`MainlineTaskReward` 切任务与 `OpenFunction` 检查；各事件源已接入（击杀怪物、迷雾、传送、NPC、家园资源变化、升级、领取宝箱、露营、看广告、编队人数、英雄升级/进阶等）
+  - 资源 Storer 补齐：`expStorer`（角色经验 + `PlayerLevel` 自动升级 + `OpenFunction` 检查 + 推送 `PbPlayerExp` + `ROLE_LEVEL` 任务事件）；`OpenFunction` 的 `onFunctionOpen` 钩子接入 `OFFLINE_BENEFITS(10055)` → `mainline_player.hang_opened=true`
+  - 验收：`e2e_mainline.sh`（152 项断言）覆盖建号 → 主线任务 10001~10009 全链路（击杀/领奖/NPC/迷雾/采集/资源持有）→ 下一场景开启 → 场景 1001 迷雾/传送/部分交付/传送门 → 露营击杀 58 怪 + 高级修行 → Boss 宝箱（广告双倍）→ 切换英雄/阵亡/复活/超时复活 → 离线挂机奖励 → FAIL 结算 → 挂机时间上限 → 地图宝箱刷新/超时/远离清除等
+  - 已知限制：`MainlineTreasureBox` 地图宝箱（type 2）的随机组含装备（kind 300），装备模块迁移前 `TakeBox` 命中装备组会失败（e2e 仅覆盖刷新/信息/超时/清除）；`cleanBattle`（离线 30 分钟回收战斗上下文）与主线每日重置（在线玩家）待补
+- 下一步：`equip`（装备 Storer/背包/穿戴/强化，解除地图宝箱装备奖励限制）；`TrainingCampAttrService`/`HandbookFightingService`/`EquipAttrService`/`EvilAttrService` 四个属性系统；`HeroLogger` 战力日志（x1_4_log）；`GetNewHeroEvent`/`HeroAwakenEvent` 订阅者；`cleanBattle` 定时回收与每日重置
+- 后续：`bag` 使用道具/快捷购买、`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
 - 后续：创号补齐各 `PlayerOneToOneService` 关联表行（`training_camp`、`equip_wear` 等）
 
 ### M4 玩法模块逐个迁移

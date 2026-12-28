@@ -37,6 +37,18 @@ message MessageWrapper {
 | `2技能表_SkillLevel` | 技能等级属性（`nailAttr`）与战力 |
 | `Y英雄觉醒表_HeroAwaken` | 英雄觉醒等级属性 |
 | `M名字随机_NameRandom` | 随机昵称（失败回退内置字库） |
+| `Z主线野外迷雾表_SceneFog` / `Z主线野外传送点表_SceneTeleport` / `Z主线野外NPC表_SceneNpc` | 主线场景交互点（开启消耗/奖励/等级、NPC 交付与奖励及所属区域） |
+| `H采集表_Harvest` | 采集物产出与刷新时间 |
+| `C场景宝箱配置表_MainlineTreasureBox` | Boss 宝箱（type 1，参数为怪物 ID）与地图宝箱（type 2，参数为区域 ID）的随机掉落组（首列为 `idx`，`LoadTable` 兼容） |
+| `D掉落表_ItemRandomPack` | 掉落组：权重行 + `rate#item#num|...`（万分之一概率） |
+| `G怪物表_Monster` | 怪物属性/等级/类型/刷新/固定产出/随机掉落组/技能 |
+| `L离线收益表_OfflineBenefits` | 离线挂机每分钟收益（按挂机 Boss 分组） |
+| `L经验上限表_ExpLimit` | 每日杀怪数区间对应的经验倍率 |
+| `C场景区域表_SceneZone` | 场景区域（`mapData` 地图文件、`safeZone` 复活重置） |
+| `J角色等级表_PlayerLevel` | 角色升级经验（`expStorer` 使用） |
+| `configs/map-server/*.json` | 地图刷怪点 `monster_point` / 采集点 `resource_point`（`internal/design/mapdata.go`，`LoadMapCache` 启动加载；`map.file.path` 配置） |
+
+主线任务/奖励等事件由 `internal/game/task.go` 统一分发（`taskChange{Type, Conditions, TargetNum}`，对应 Java `TaskChange`/`EventBus` 的任务事件；后续玩法模块迁入时直接调用 `emitTaskChanges`）。主线战斗/交互实现集中在 `internal/game/battle.go`、`internal/game/mainline_handler.go`、`internal/game/drop.go`。
 
 复合单元格用 `#` 分隔字段、`|` 分隔对象（对应 Java `X1SeparatorDesignParser`：`reward`/`cost`/`keyv`/`attr` 为 `item#num|item#num`，`int[]` 为 `1#1#1`）。
 
@@ -127,9 +139,12 @@ client ──binary frame──▶ gorilla/websocket
 ## 6. 已知差异 / TODO
 
 - 同一账号的并发消息目前按“会话”串行，尚未按 `playerID` 归并 actor（Java 为每玩家一个 actor）；同号两个连接同时操作时靠 `lockPlayer` 兜底。
-- 尚未实现：渠道登录校验、维护白名单、训练营/图鉴/装备/邪物属性系统、`equip`、`player_detail`、`LanguageTips`、各类玩法 handler（home 激活/升级/领取、mainline 交互等），以及创号时其余关联表建行。
-- 英雄升级/觉醒已实现；`calculateAttr` 在团队属性变化时会重算全部英雄并推 `HeroFightingChangeMessage`，编队战力同步更新并推 `FormationChangeMessage`；`HeroLogger` 战力日志（x1_4_log）与 `HeroUpLevelEvent` 等事件订阅者待对应模块迁入。
+- 尚未实现：渠道登录校验、维护白名单、训练营/图鉴/装备/邪物属性系统、`equip`、`player_detail`、`LanguageTips`、其余玩法模块（副本/招募/商店/爬塔/训练营等）handler，以及创号时其余关联表建行。
+- 主线战斗/交互（M3-C3）已实现：战斗上下文保存在 `Service.battleCtxs`（进程内存，`battleMu` 保护），仅 MAINLINE 战斗类型迁移，其他 `battleType` 返回 `RequestFailed("战斗类型N暂未迁移")`；`cleanBattle`（离线 30 分钟回收上下文）、主线每日重置（在线玩家）待补。
+- 地图宝箱（`boxType=2`）随机掉落组 `501501~501505` 含装备（`Item.kind=300`），装备 Storer 迁移前命中装备组会失败；Boss 宝箱（`boxType=1` 的 400501~ 组）仅含资源/道具/英雄/金币可正常领取。
+- 怪物掉落/任务奖励中的角色经验走 `expStorer`（`PlayerLevel` 升级、`OpenFunction` 检查、`ROLE_LEVEL` 任务事件），经验不能作为消耗项。
+- 英雄升级/觉醒已实现；`calculateAttr` 在团队属性变化时会重算全部英雄并推 `HeroFightingChangeMessage`，编队战力同步更新并推 `FormationChangeMessage`；`HeroLogger` 战力日志（x1_4_log）与 `GetNewHeroEvent`/`HeroAwakenEvent` 等事件订阅者待对应模块迁入。
 - `BagInfoResponse.equips` 暂为空（待装备模块）；资源类 `ItemType` 中招募/村庄/炼狱/日常/周常/成就积分通过 `ResourceRepo` 读取对应模块表。
-- `OpenFunction` 的副本条件（type 5）待副本模块迁入；`onFunctionOpen` 回调未接。
+- `OpenFunction` 的副本条件（type 5）待副本模块迁入；`onFunctionOpen` 已接 `OFFLINE_BENEFITS(10055)`（置 `mainline_player.hang_opened`），其余模块钩子待迁入。
 - 改名：敏感词待接入；非首次消耗已接入（`ThingCost` 改名卡）。
 - `gaming-agent` 热更能力不复刻。

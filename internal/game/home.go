@@ -349,7 +349,12 @@ func (s *Service) HomeTake(ctx context.Context, pid int64, buildingID int32) (*p
 	if _, err := s.ThingAdd(ctx, pid, []design.Item{{Item: cfg.ProduceType, Num: canTake}}, NoticeSilent); err != nil {
 		return nil, err
 	}
-	// TODO: HomeCollectionResourceEvent 订阅者
+	// HomeCollectionResourceEvent
+	conds := []int32{cfg.ProduceType}
+	s.emitTaskChanges(ctx, pid, []taskChange{
+		taskChangeOf(TaskHomeCollectionRes, conds, canTake),
+		taskChangeOf(TaskHomeCollectionNum, conds, canTake),
+	})
 	return buildPbHomeProducer(p), nil
 }
 
@@ -416,6 +421,10 @@ func (s *Service) HomeActivate(ctx context.Context, pid int64, buildingID int32)
 	h.ProducersJSON = encodeJSON(producers, "{}")
 	if err := s.homes.Update(ctx, h); err != nil {
 		return nil, 0, nil, err
+	}
+	if flag {
+		// UnlockBuildingsEvent
+		s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOf(TaskUnlockBuildings, []int32{buildingID}, 1)})
 	}
 	var pbProducer *pb.PbHomeProducer
 	if newProducer != nil {

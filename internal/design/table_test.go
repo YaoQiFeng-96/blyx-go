@@ -124,6 +124,90 @@ func TestLoadTables(t *testing.T) {
 			"\"建筑物ID\",\"建筑类型\",\"前置建筑ID\",\"功能表id\",\"开启条件\",\"解锁消耗道具\",\"建筑等级\"\n"+
 			"\"200\",\"2\",\"0\",\"10021\",\"0\",\"4#10\",\"0\"\n"+
 			"\"301\",\"3\",\"0\",\"10068\",\"0\",\"4#300\",\"1\"\n")
+	writeCSV(t, dir, "Z主线野外迷雾表_SceneFog.csv",
+		"\"#name SceneFog\",\"#unique id\"\n"+
+			"\"id\",\"mainlineId\",\"fogId\",\"openCosts\",\"openRewards\",\"belongZoneId\",\"openLevel\"\n"+
+			"\"int\",\"int\",\"int\",\"cost[]\",\"reward\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"S\",\"*\"\n"+
+			"\"序号\",\"场景ID\",\"迷雾点ID\",\"开启消耗\",\"开启奖励\",\"所属区域ID\",\"开启等级\"\n"+
+			"\"1\",\"1000\",\"1\",\"4#5\",\"1#10\",\"1\",\"1\"\n")
+	writeCSV(t, dir, "Z主线野外传送点表_SceneTeleport.csv",
+		"\"#name SceneTeleport\",\"#unique id\"\n"+
+			"\"id\",\"mainlineId\",\"teleportId\",\"openCosts\"\n"+
+			"\"int\",\"int\",\"int\",\"cost[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"主线场景ID\",\"传送点ID\",\"开启消耗\"\n"+
+			"\"1\",\"1000\",\"2\",\"5#3\"\n")
+	writeCSV(t, dir, "Z主线野外NPC表_SceneNpc.csv",
+		"\"#name SceneNpc\",\"#unique id\"\n"+
+			"\"id\",\"sceneId\",\"npcId\",\"questCosts\",\"finishRewards\",\"belongZoneId\"\n"+
+			"\"int\",\"int\",\"int\",\"cost[]\",\"reward[]\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"S\"\n"+
+			"\"序号\",\"场景ID\",\"npcId\",\"完成消耗\",\"完成奖励\",\"所属区域ID\"\n"+
+			"\"1\",\"1000\",\"1\",\"5#3\",\"1010005#1\",\"1\"\n")
+	writeCSV(t, dir, "S收割资源类型表_Harvest.csv",
+		"\"#name Harvest\",\"#unique id\"\n"+
+			"\"id\",\"name\",\"refreshTime\",\"needNum\",\"produce\"\n"+
+			"\"int\",\"lang\",\"int\",\"int\",\"reward\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"收割资源ID\",\"资源名称\",\"刷新时间秒\",\"需收割次数\",\"收割产出\"\n"+
+			"\"4000001\",\"草堆\",\"300\",\"1\",\"4#1\"\n")
+	writeCSV(t, dir, "C场景宝箱配置表_MainlineTreasureBox.csv",
+		"\"#name MainlineTreasureBox\",\"#unique idx\"\n"+
+			"\"idx\",\"type\",\"typeArg\",\"reward\"\n"+
+			"\"int\",\"int\",\"int\",\"int[]\"\n"+
+			"\"*\",\"*\",\"*\",\"S\"\n"+
+			"\"序号\",\"宝箱类型\",\"类型参数\",\"宝箱奖励\"\n"+
+			"\"3\",\"2\",\"4\",\"501501#501502\"\n"+
+			"\"4\",\"1\",\"7000003\",\"501503\"\n")
+	writeCSV(t, dir, "D掉落表_ItemRandomPack.csv",
+		"\"#name ItemRandomPack\",\"#unique id\"\n"+
+			"\"id\",\"group\",\"weight\",\"reward\"\n"+
+			"\"int\",\"int\",\"int\",\"randItem[]\"\n"+
+			"\"*\",\"*\",\"S\",\"*\"\n"+
+			"\"序号\",\"掉落组ID\",\"权重\",\"掉落奖励(概率#道具id#数量|)\"\n"+
+			"\"1\",\"3\",\"1\",\"2500#1#6|7500#4#60\"\n"+
+			"\"2\",\"501501\",\"1\",\"10000#1#10\"\n")
+	writeCSV(t, dir, "G怪物表_Monster.csv",
+		"\"#name Monster\",\"#unique id\"\n"+
+			"\"id\",\"name\",\"identity\",\"scale\",\"level\",\"type\",\"attribute\",\"maxHurt\",\"refreshTime\",\"huntingRange\",\"chaseRange\",\"outOfRange\",\"revitalize\",\"produce\",\"randomProduce\",\"skills\",\"superArmor\",\"fighting\"\n"+
+			"\"int\",\"lang\",\"int\",\"int\",\"int\",\"int\",\"attr[]\",\"int\",\"int\",\"int\",\"int\",\"int\",\"string\",\"reward\",\"int[]\",\"keyv[]\",\"string\",\"long\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"S\",\"*\",\"*\",\"*\"\n"+
+			"\"怪物ID\",\"怪物名称\",\"怪物模型\",\"放大系数\",\"等级\",\"类型\",\"怪物属性\",\"最高扣血\",\"刷新时间秒\",\"寻敌范围\",\"追击范围\",\"脱战范围\",\"脱战回血效率\",\"击杀固定产出\",\"随机掉落组\",\"怪物技能\",\"霸体状态\",\"怪物战力\"\n"+
+			"\"7000001\",\"人参果\",\"7000005\",\"85\",\"1\",\"1\",\"202#26|203#1|217#250\",\"0\",\"60\",\"50\",\"1200\",\"1200\",\"\",\"3#8\",\"3\",\"\",\"\",\"120\"\n"+
+			"\"7000003\",\"BOSS\",\"7000007\",\"100\",\"5\",\"3\",\"202#500|203#30\",\"0\",\"-1\",\"50\",\"1200\",\"1200\",\"\",\"3#50\",\"\",\"\",\"\",\"500\"\n")
+	writeCSV(t, dir, "L离线收益表_OfflineBenefits.csv",
+		"\"#name OfflineBenefits\",\"#unique id\"\n"+
+			"\"id\",\"monster\",\"item\",\"min\",\"max\",\"time\"\n"+
+			"\"int\",\"int\",\"int\",\"float\",\"float\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"怪物id\",\"道具id\",\"最小数量\",\"最大数量\",\"基础时间\"\n"+
+			"\"1\",\"7000003\",\"3\",\"10\",\"20\",\"5\"\n"+
+			"\"2\",\"7000003\",\"4\",\"5\",\"10\",\"5\"\n")
+	writeCSV(t, dir, "J角色经验获取限制_ExpLimit.csv",
+		"\"#name ExpLimit\",\"#unique id\"\n"+
+			"\"id\",\"limitMin\",\"limitMax\",\"expAdd\"\n"+
+			"\"int\",\"int\",\"int\",\"float\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"最小限制\",\"最大限制\",\"经验加成\"\n"+
+			"\"1\",\"0\",\"100\",\"1\"\n"+
+			"\"2\",\"101\",\"0\",\"0.5\"\n")
+	writeCSV(t, dir, "C场景区域表_SceneZone.csv",
+		"\"#name SceneZone\",\"#unique id\"\n"+
+			"\"id\",\"sceneId\",\"sceneType\",\"zoneId\",\"comment\",\"mapData\",\"safeZone\",\"bgMusic\",\"mapResource\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"string\",\"string\",\"int\",\"string\",\"string\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"S\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"场景ID\",\"场景类型\",\"区域ID\",\"备注\",\"地区刷怪数据文件\",\"是否安全区\",\"背景音效\",\"地图资源\"\n"+
+			"\"1\",\"1000\",\"1\",\"1\",\"新手村\",\"2000010.json\",\"1\",\"bgmusic\",\"tmx_2000010#img_2000010\"\n"+
+			"\"2\",\"1000\",\"1\",\"2\",\"野外\",\"\",\"0\",\"bgmusic\",\"\"\n")
+	writeCSV(t, dir, "J角色等级表_PlayerLevel.csv",
+		"\"#name PlayerLevel\",\"#unique id\"\n"+
+			"\"id\",\"exp\"\n"+
+			"\"int\",\"int\"\n"+
+			"\"*\",\"*\"\n"+
+			"\"等级\",\"升到下一级需要的经验\"\n"+
+			"\"1\",\"80\"\n"+
+			"\"2\",\"225\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -232,6 +316,91 @@ func TestLoadTables(t *testing.T) {
 	}
 	if nb301 := tb.NpcBuilding.Get(301); nb301 == nil || nb301.Type != 3 || nb301.Level != 1 {
 		t.Fatalf("npc building 301 = %+v", nb301)
+	}
+
+	fog := tb.SceneFog.Get(1000, 1)
+	if fog == nil || fog.OpenLevel != 1 || len(fog.OpenCosts) != 1 || fog.OpenCosts[0].Item != 4 || fog.OpenCosts[0].Num != 5 ||
+		len(fog.OpenRewards) != 1 || fog.OpenRewards[0].Item != 1 || fog.BelongZoneID != 1 {
+		t.Fatalf("scene fog = %+v", fog)
+	}
+	if tp := tb.SceneTeleport.Get(1000, 2); tp == nil || len(tp.OpenCosts) != 1 || tp.OpenCosts[0].Item != 5 {
+		t.Fatalf("scene teleport = %+v", tp)
+	}
+	npc := tb.SceneNpc.Get(1000, 1)
+	if npc == nil || len(npc.QuestCosts) != 1 || len(npc.FinishRewards) != 1 || npc.FinishRewards[0].Item != 1010005 || npc.FinishRewards[0].Num != 1 {
+		t.Fatalf("scene npc = %+v", npc)
+	}
+	hv := tb.Harvest.Get(4000001)
+	if hv == nil || hv.RefreshTime != 300 || hv.NeedNum != 1 || len(hv.Produce) != 1 || hv.Produce[0].Item != 4 || hv.Produce[0].Num != 1 {
+		t.Fatalf("harvest = %+v", hv)
+	}
+	if box := tb.MainlineTreasureBox.GetTimeBox(4); box == nil || box.Idx != 3 || len(box.Reward) != 2 || box.Reward[1] != 501502 {
+		t.Fatalf("time box = %+v", box)
+	}
+	if box := tb.MainlineTreasureBox.GetBossBox(7000003); box == nil || box.Idx != 4 || len(box.Reward) != 1 || box.Reward[0] != 501503 {
+		t.Fatalf("boss box = %+v", box)
+	}
+	if pack := tb.ItemRandomPack.Groups(3); len(pack) != 1 || pack[0].Weight != 1 || len(pack[0].Reward) != 2 ||
+		pack[0].Reward[0].Rate != 2500 || pack[0].Reward[0].Item != 1 || pack[0].Reward[0].Num != 6 ||
+		pack[0].Reward[1].Rate != 7500 || pack[0].Reward[1].Item != 4 || pack[0].Reward[1].Num != 60 {
+		t.Fatalf("item random pack = %+v", pack)
+	}
+	mon := tb.Monster.Get(7000001)
+	if mon == nil || mon.Level != 1 || mon.Type != 1 || mon.RefreshTime != 60 || len(mon.Attribute) != 3 ||
+		mon.Attribute[0].Key != 202 || mon.Attribute[0].Value != 26 || len(mon.Produce) != 1 || mon.Produce[0].Item != 3 || mon.Produce[0].Num != 8 ||
+		len(mon.RandomProduce) != 1 || mon.RandomProduce[0] != 3 || mon.Fighting != 120 {
+		t.Fatalf("monster = %+v", mon)
+	}
+	if boss := tb.Monster.Get(7000003); boss == nil || boss.Type != 3 || boss.RefreshTime != -1 {
+		t.Fatalf("boss = %+v", boss)
+	}
+	ob := tb.OfflineBenefits.GetInMonsterCollector(7000003)
+	if len(ob) != 2 || ob[0].Item != 3 || ob[0].Min != 10 || ob[0].Max != 20 || ob[0].Time != 5 || ob[1].Item != 4 {
+		t.Fatalf("offline benefits = %+v", ob)
+	}
+	if got := tb.ExpLimit.ExpRate(50); got != 1 {
+		t.Fatalf("exp rate 50 = %v", got)
+	}
+	if got := tb.ExpLimit.ExpRate(200); got != 0.5 {
+		t.Fatalf("exp rate 200 = %v", got)
+	}
+	if z := tb.SceneZone.Get(1000, 1); z == nil || z.SafeZone != 1 || z.MapData != "2000010.json" {
+		t.Fatalf("scene zone = %+v", z)
+	}
+	if len(tb.SceneZone.ByScene(1000)) != 2 {
+		t.Fatalf("scene zones = %d", len(tb.SceneZone.ByScene(1000)))
+	}
+	if pl := tb.PlayerLevel.Get(2); pl == nil || pl.Exp != 225 {
+		t.Fatalf("player level 2 = %+v", pl)
+	}
+	if tb.PlayerLevel.Get(3) != nil {
+		t.Fatal("unexpected player level 3")
+	}
+	if ft := tb.MainlineTask.FindByPreTask(10001); ft == nil || ft.ID != 10002 {
+		t.Fatalf("find by preTask = %+v", ft)
+	}
+}
+
+func TestParseMapData(t *testing.T) {
+	raw := []byte(`{"monster_point":[{"id":"7000001","x":"1283.23","y":"2585.43","fog_area":"1","max_num":"2"}],
+		"resource_point":[{"id":"4000003","name":"resource_point","x":1163.8,"y":"1842.2","max_num":"1","fog_area":"1"}],
+		"map_monster_point":[{"id":"5","x":"1.5","y":"2.5"}]}`)
+	m, err := ParseMapData(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.MonsterPoints) != 1 || m.MonsterPoints[0].ID != 7000001 || m.MonsterPoints[0].MaxNum != 2 || m.MonsterPoints[0].FogArea != 1 ||
+		m.MonsterPoints[0].X != 1283.23 || m.MonsterPoints[0].Y != 2585.43 {
+		t.Fatalf("monster points = %+v", m.MonsterPoints)
+	}
+	if len(m.ResourcePoints) != 1 || m.ResourcePoints[0].ID != 4000003 || m.ResourcePoints[0].X != 1163.8 || m.ResourcePoints[0].MaxNum != 1 {
+		t.Fatalf("resource points = %+v", m.ResourcePoints)
+	}
+	if len(m.MapMonsterPts) != 1 || m.MapMonsterPts[0].X != 1.5 {
+		t.Fatalf("map monster points = %+v", m.MapMonsterPts)
+	}
+	if m2, err := ParseMapData([]byte(`{}`)); err != nil || m2 == nil {
+		t.Fatalf("empty map data: %v", err)
 	}
 }
 
