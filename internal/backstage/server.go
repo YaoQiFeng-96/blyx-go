@@ -167,6 +167,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	registerAdminPlayer(s)
 	registerAdminStats(s)
 	registerAdminDotData(s)
+	registerAdminConfig(s)
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := s.SyncMenus(ctx); err != nil {
@@ -184,6 +185,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	s.mux.HandleFunc("/api/playerReport", s.guard(s.handlePlayerReport))
 	s.mux.HandleFunc("/api/heartBeat", s.handleHeartBeat)
 	s.mux.HandleFunc("/api/isWhiteList", s.handleIsWhiteList)
+	s.mux.HandleFunc("/api/canUseCode", s.handleCanUseCode)
 	return s
 }
 
@@ -223,6 +225,13 @@ func (s *Server) Start() error {
 	if s.statsStopCh == nil {
 		s.statsStopCh = make(chan struct{})
 		go s.statsTimerLoop(s.statsStopCh)
+	}
+	{
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if err := fixGiftCodeConfigNames(ctx, s.store.db); err != nil {
+			slog.Warn("fix gift code config names failed", "err", err)
+		}
+		cancel()
 	}
 	return nil
 }
@@ -482,10 +491,10 @@ func (s *Server) handleServerInRegion(w http.ResponseWriter, r *http.Request) *E
 
 // GET /api/clientLog?level=&title=&content=&playerId=&name=&data=
 func (s *Server) handleClientLog(w http.ResponseWriter, r *http.Request) *Error {
-	q := r.URL.Query()
+	_ = r.ParseForm()
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	err := s.store.InsertClientLog(ctx, q.Get("level"), q.Get("title"), q.Get("content"), q.Get("playerId"), q.Get("name"), q.Get("data"))
+	err := s.store.InsertClientLog(ctx, r.FormValue("level"), r.FormValue("title"), r.FormValue("content"), r.FormValue("playerId"), r.FormValue("name"), r.FormValue("data"))
 	if err != nil {
 		return internalError("clientLog", err)
 	}

@@ -33,6 +33,21 @@ type rechargeProductCfgForm struct {
 	Money int64  `json:"money"`
 }
 
+type giftCodeCfgForm struct {
+	ID   int32  `json:"id"`
+	Name string `json:"name"`
+}
+
+type itemCfgForm struct {
+	ID   int32  `json:"id"`
+	Name string `json:"name"`
+}
+
+type gameCauseForm struct {
+	ID   int32  `json:"id"`
+	Name string `json:"name"`
+}
+
 // Server is the game HTTP API server.
 type Server struct {
 	svc        *game.Service
@@ -47,6 +62,9 @@ func New(svc *game.Service) *Server {
 	s.mux.HandleFunc("/rechargeApi/rechargeCallback", s.handleRechargeCallback)
 	s.mux.HandleFunc("/rechargeApi/virtualRecharge", s.handleVirtualRecharge)
 	s.mux.HandleFunc("/rechargeProductCfgApi/update", s.handleRechargeProductCfgUpdate)
+	s.mux.HandleFunc("/giftCodeApi/update", s.handleGiftCodeCfgUpdate)
+	s.mux.HandleFunc("/itemCfgApi/update", s.handleItemCfgUpdate)
+	s.mux.HandleFunc("/gameCauseApi/update", s.handleGameCauseUpdate)
 	s.mux.HandleFunc("/serverApi/openNow", s.handleServerOpenNow)
 	s.mux.HandleFunc("/serverApi/setOpenTime", s.handleServerSetOpenTime)
 	s.mux.HandleFunc("/serverApi/maintain", s.handleServerMaintain)
@@ -478,6 +496,52 @@ func (s *Server) handleRechargeProductCfgUpdate(w http.ResponseWriter, r *http.R
 				Money: row.Money,
 			})
 		}
+	}
+	data, err := json.Marshal(list)
+	if err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS", Data: string(data)})
+}
+
+func (s *Server) handleGiftCodeCfgUpdate(w http.ResponseWriter, r *http.Request) {
+	tbl := s.svc.Tables().GiftCode
+	list := make([]giftCodeCfgForm, 0)
+	if tbl != nil {
+		for _, row := range tbl.All() {
+			list = append(list, giftCodeCfgForm{ID: row.ID, Name: row.Name})
+		}
+	}
+	data, err := json.Marshal(list)
+	if err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS", Data: string(data)})
+}
+
+func (s *Server) handleItemCfgUpdate(w http.ResponseWriter, r *http.Request) {
+	tbl := s.svc.Tables().Item
+	list := make([]itemCfgForm, 0)
+	if tbl != nil {
+		for _, row := range tbl.All() {
+			list = append(list, itemCfgForm{ID: row.ID, Name: row.Name})
+		}
+	}
+	data, err := json.Marshal(list)
+	if err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS", Data: string(data)})
+}
+
+func (s *Server) handleGameCauseUpdate(w http.ResponseWriter, r *http.Request) {
+	rows := game.GameCauseAll()
+	list := make([]gameCauseForm, 0, len(rows))
+	for _, row := range rows {
+		list = append(list, gameCauseForm{ID: row.ID, Name: row.Name})
 	}
 	data, err := json.Marshal(list)
 	if err != nil {

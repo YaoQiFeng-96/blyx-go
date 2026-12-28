@@ -606,6 +606,14 @@
 - 渠道登录校验接口按 `issueplatform` 现有模式扩展（37wan/yile/wabo/fushun + 后续 QQ 登录）
 - 充值回调、订单、发货、封号、邮件、公告等
 
+#### M5-F 配置与兑换码模块（兑换码/游戏事件/道具配置/充值商品配置/客户端日志） ✅
+- `internal/backstage/admin_config.go`、`admin_config_models.go`、`server.go`（注册配置/兑换码/客户端日志路由与公开 `/api/canUseCode`；启动 `fixGiftCodeConfigNames` 修正 `gift_code.config_name` 为空的行并记 Warn；`/api/clientLog` 改为 `ParseForm` 同时支持 GET/POST）；`internal/design/herotables.go`（`ItemTable.All()` 返回 CSV 文件顺序行）；`internal/game/gamecause.go`（`GameCauseAll()` 按 Java `GameCause.values()` 枚举声明顺序输出 101 条，含重复 code 2100102/2100103 两次）；`internal/gameapi/server.go`（新增 `/giftCodeApi/update`、`/itemCfgApi/update`、`/gameCauseApi/update`，与既有 `/rechargeProductCfgApi/update` 一起把行列表 JSON 字符串放入 `ServerResponse.data`）
+- 配置刷新：`giftCodeCfg`/`itemCfg`/`rechargeProductCfg` 对齐 `GameServerService.randomRunning` 顺序 GET `/serverApi/testRunning` 取首个有响应服务器（日志“当前可用的服务为…”/“没有可用的服务器”）再 formPost 对应 update，解析 data 列表（null/空为 []）后 deleteAll+insertAll；`gameCause` 取 `listServers()` 第一个服务器、不测试 testRunning，upsert 仅更新同 id 行并保留无关旧行（`ON DUPLICATE KEY UPDATE`）；四个配置 data 分页与 options（`giftCodeCfg|gameCause|itemCfg`）对齐 Java；无可用服/无响应记 ERROR 返回 10002
+- 兑换码：`/giftCode/data.auth`（configId 精确、code/playerName like、playerId 精确、page/limit 默认 1/50）；`/giftCode/save.authw`（type==1 单条写入给定 code；否则写 num 条 type=2、8 位随机码使用 54 字符字母表 `23456789abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ`，每 100 条批量插入失败回退逐条忽略重复；无参数校验）；`/giftCodeShareLog/data.auth`（code/playerId/playerName like）；公开 `/api/canUseCode` 原始 JSON `{"giftConfigId":X,"tipsCode":Y}`：按 channel_id+code 查无 tips1；type1 按 player_id+code 查 share_log 存在 tips3 否则插入并返回 configId tips0；type2 已被绑定 tips2、同渠道同 configId 已被该玩家使用 tips3、否则条件更新 `id=? AND player_id=0` 绑定玩家并返回 configId tips0；参数缺失/非法 400、DB 错 500
+- 客户端日志：公开 `/api/clientLog` 支持 GET/POST（level/title/content/playerId/name/data，`send` char(5) 默认 false）；`/clientLog/data.auth` 按 id desc 分页
+- 验收：`e2e_backstage_m5f.sh` 46 项通过（独立起 `bin/backstage` 9002 + mock 游戏服 21101：四类配置 refresh/data/options 与 mock 请求、gameCause upsert 保留旧行、giftCode type1/type2 写入与随机码格式/分页过滤、`/api/canUseCode` 全部 tips 分支与绑定写入、shareLog 过滤、clientLog GET+POST 与倒序数据、日志无 ERROR、清理并恢复配置表/game_server）；`e2e_gameapi_m5f.sh` 15 项通过（真实 `bin/gameserver` 20014 + mock backstage：`/giftCodeApi/update` 19 条、`/itemCfgApi/update` 934 条、`/rechargeProductCfgApi/update` 143 条、`/gameCauseApi/update` 101 条且重复 code 顺序正确、GET 可用、日志无 ERROR）；`e2e_backstage.sh` 88、`e2e_backstage_m5b.sh` 164、`e2e_backstage_m5c.sh` 71、`e2e_backstage_m5d.sh` 63、`e2e_backstage_m5e.sh` 52、`e2e_m3c11.sh` 31、`e2e_gameapi_m5b.sh` 16、`e2e_gameapi_m5c.sh` 36、`e2e_gameapi_m5d.sh` 50、`e2e_gameapi_m5e.sh` 22 项通过；36 套件游戏回归通过
+- 未迁：`clientLog` 的 fatal 邮件告警定时任务（`ClientLogService.runInSchedule`/`MailSettingService`）未迁；热更、GM 命令、`/api/dbs` GameDb、issueplatform 等其余 M5 模块与 `api_doc` 自动同步
+
 ### M6 跨服 / 可选
 - 重写 `x1-cross-server`（独立进程、独立协议）
 - 若不做跨服，可在配置中关闭相关模块（原 Java 服不启 cross 也能跑）

@@ -40,6 +40,7 @@ type ItemRow struct {
 
 // ItemTable indexes Item.csv by id.
 type ItemTable struct {
+	rows []*ItemRow
 	byID map[int32]*ItemRow
 }
 
@@ -56,9 +57,18 @@ func newItemTable(raw *Table) *ItemTable {
 			UseType:   r.Int32("useType"),
 			UseData:   r.Str("useData"),
 		}
+		t.rows = append(t.rows, row)
 		t.byID[row.ID] = row
 	}
 	return t
+}
+
+// All returns all rows in file order (Java ItemCache.all()).
+func (t *ItemTable) All() []*ItemRow {
+	if t == nil {
+		return nil
+	}
+	return t.rows
 }
 
 // Get returns the item config or nil (Java getOrNull).
