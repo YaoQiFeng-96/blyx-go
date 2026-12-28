@@ -371,6 +371,14 @@ func (s *Server) RequestLogout(sess *session.Session, logoutType int32) {
 	_ = sess.Close()
 }
 
+// RequestLogoutForbid sends LogoutMessage{type: FORBID, forbind_end_time} to
+// sess and closes it (Java LogoutInternalMessage.forbidEndTime).
+func (s *Server) RequestLogoutForbid(sess *session.Session, forbidEndTime int64) {
+	s.setLogoutType(sess.ID, game.LogoutForbid)
+	_ = sess.SendPush(&pb.LogoutMessage{Type: game.LogoutForbid, ForbindEndTime: forbidEndTime})
+	_ = sess.Close()
+}
+
 // OnlineSession returns the session currently bound to playerID.
 func (s *Server) OnlineSession(playerID int64) *session.Session {
 	s.mu.Lock()

@@ -128,6 +128,9 @@ type Server struct {
 	mailQueue    []*dbMailSystem
 	mailStopCh   chan struct{}
 	mailStopOnce sync.Once
+
+	godFingerStopCh   chan struct{}
+	godFingerStopOnce sync.Once
 }
 
 // New creates a backstage HTTP server. backlogDB is optional (x1_backlog for
@@ -147,6 +150,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	registerAdminFramework(s)
 	registerAdminGameserver(s)
 	registerAdminMail(s)
+	registerAdminPlayer(s)
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := s.SyncMenus(ctx); err != nil {
@@ -161,6 +165,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	s.mux.HandleFunc("/api/loginDot", s.guard(s.handleLoginDot))
 	s.mux.HandleFunc("/api/playerReport", s.guard(s.handlePlayerReport))
 	s.mux.HandleFunc("/api/heartBeat", s.handleHeartBeat)
+	s.mux.HandleFunc("/api/isWhiteList", s.handleIsWhiteList)
 	return s
 }
 
@@ -181,6 +186,10 @@ func (s *Server) Start() error {
 		s.mailStopCh = make(chan struct{})
 		go s.mailTimerLoop(s.mailStopCh)
 	}
+	if s.godFingerStopCh == nil {
+		s.godFingerStopCh = make(chan struct{})
+		go s.godFingerTimerLoop(s.godFingerStopCh)
+	}
 	return nil
 }
 
@@ -191,6 +200,9 @@ func (s *Server) Addr() string { return s.listenAddr }
 func (s *Server) Shutdown(ctx context.Context) error {
 	if s.mailStopCh != nil {
 		s.mailStopOnce.Do(func() { close(s.mailStopCh) })
+	}
+	if s.godFingerStopCh != nil {
+		s.godFingerStopOnce.Do(func() { close(s.godFingerStopCh) })
 	}
 	if s.httpSrv == nil {
 		return nil

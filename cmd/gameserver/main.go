@@ -98,6 +98,11 @@ func main() {
 			srv.RequestLogout(sess, logoutType)
 		}
 	})
+	svc.SetForbidKicker(func(playerID int64, forbidEndTime int64) {
+		if sess := srv.OnlineSession(playerID); sess != nil {
+			srv.RequestLogoutForbid(sess, forbidEndTime)
+		}
+	})
 	svc.SetBroadcaster(srv.BroadcastPush)
 	// Embedded HTTP API (Java game server server.port): recharge callback,
 	// virtual recharge and recharge product config update.

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -129,6 +131,7 @@ type Service struct {
 	onlineCheck  func(int64) bool   // Java PlayerContextManager.isOnline
 	onlineLister func() []int64     // Java PlayerContextManager.onlines
 	kicker       func(int64, int32) // forced logout (Java PlayerActorPool.tell)
+	forbidKicker func(int64, int64) // forbid logout with forbidEndTime ms (Java LogoutInternalMessage.forbidEndTime)
 
 	fightingSystems []heroFightingSystem
 	defaultHeroes   map[int32]*pb.PbHero
@@ -281,6 +284,23 @@ func (s *Service) SetOnlineChecker(fn func(int64) bool) { s.onlineCheck = fn }
 // PlayerContextManager.onlines) for EVERYONE system mail notifications.
 func (s *Service) SetOnlineLister(fn func() []int64) { s.onlineLister = fn }
 
+// SetForbidKicker wires the gateway's forbid logout including forbidEndTime
+// (epoch millis, Java LogoutMessage.forbind_end_time).
+func (s *Service) SetForbidKicker(fn func(playerID int64, forbidEndTime int64)) { s.forbidKicker = fn }
+
+// isWhite ports PlayerService.isWhite/BackstagePoster.formPost: POST
+// /api/isWhiteList to the backstage; only the exact body "true" allows login.
+func (s *Service) isWhite(ctx context.Context, channelID int64, openID string) bool {
+	form := url.Values{}
+	form.Set("channelId", strconv.FormatInt(channelID, 10))
+	form.Set("openId", openID)
+	body, ok := s.backstageFormPost(ctx, "/api/isWhiteList", form)
+	if !ok {
+		return false
+	}
+	return body == "true"
+}
+
 func (s *Service) isPlayerOnline(pid int64) bool {
 	if s.onlineCheck == nil {
 		return false
@@ -370,10 +390,12 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 	if err != nil {
 		return nil, err
 	}
-	// 维护中或未开服：Java 还会通过后台查白名单（playerService.isWhite），待 Backstage 模块迁入后补上。
+	// 正在维护或者服务器还没有对外开放的时候，需要看看是不是白名单账号
 	if si.Maintain || !si.Opened {
-		slog.Info("server maintain or not open, reject login", "openID", openID, "maintain", si.Maintain, "opened", si.Opened)
-		return &LoginResult{Status: pb.LoginStatus_MAINTAIN}, nil
+		if !s.isWhite(ctx, int64(in.ChannelID), in.OpenID) {
+			slog.Info("server maintain or not open, reject login", "openID", openID, "maintain", si.Maintain, "opened", si.Opened)
+			return &LoginResult{Status: pb.LoginStatus_MAINTAIN}, nil
+		}
 	}
 	forbid, err := s.forbid.IsForbid(ctx, openID)
 	if err != nil {

@@ -55,6 +55,15 @@ func New(svc *game.Service) *Server {
 	s.mux.HandleFunc("/mailApi/deleteMailSystem", s.handleMailDeleteSystem)
 	s.mux.HandleFunc("/mailApi/queryPlayerMails", s.handleMailQueryPlayerMails)
 	s.mux.HandleFunc("/mailApi/deletePlayerMail", s.handleMailDeletePlayerMail)
+	s.mux.HandleFunc("/playerApi/info", s.handlePlayerInfo)
+	s.mux.HandleFunc("/playerApi/heroes", s.handlePlayerHeroes)
+	s.mux.HandleFunc("/playerApi/bag", s.handlePlayerBag)
+	s.mux.HandleFunc("/playerApi/onlines", s.handlePlayerOnlines)
+	s.mux.HandleFunc("/playerApi/forbid", s.handlePlayerForbid)
+	s.mux.HandleFunc("/playerApi/forbidList", s.handlePlayerForbidList)
+	s.mux.HandleFunc("/playerApi/forcedOffline", s.handlePlayerForcedOffline)
+	s.mux.HandleFunc("/playerApi/forceChangeName", s.handlePlayerForceChangeName)
+	s.mux.HandleFunc("/godFingerApi/sendGift", s.handleGodFingerSendGift)
 	return s
 }
 
@@ -276,6 +285,181 @@ func (s *Server) handleMailDeletePlayerMail(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err := s.svc.DeletePlayerMail(r.Context(), playerID, mailID); err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS"})
+}
+
+func writePlayerNotFound(w http.ResponseWriter) {
+	writeResponse(w, serverResponse{Code: game.ServerCodePlayerNotFound, Message: "未找到玩家"})
+}
+
+func writeJSONData(w http.ResponseWriter, data any) {
+	b, err := json.Marshal(data)
+	if err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS", Data: string(b)})
+}
+
+// GET/POST /playerApi/info?playerId=
+func (s *Server) handlePlayerInfo(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	pid, err := strconv.ParseInt(r.FormValue("playerId"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "playerId参数错误"})
+		return
+	}
+	form, found, err := s.svc.PlayerDetail(r.Context(), pid)
+	if err != nil {
+		failResponse(w, err)
+		return
+	}
+	if !found {
+		writePlayerNotFound(w)
+		return
+	}
+	writeJSONData(w, form)
+}
+
+// GET/POST /playerApi/heroes?playerId=
+func (s *Server) handlePlayerHeroes(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	pid, err := strconv.ParseInt(r.FormValue("playerId"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "playerId参数错误"})
+		return
+	}
+	list, found, err := s.svc.PlayerHeroes(r.Context(), pid)
+	if err != nil {
+		failResponse(w, err)
+		return
+	}
+	if !found {
+		writePlayerNotFound(w)
+		return
+	}
+	if list == nil {
+		list = make([]game.HeroForm, 0)
+	}
+	writeJSONData(w, list)
+}
+
+// GET/POST /playerApi/bag?playerId=
+func (s *Server) handlePlayerBag(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	pid, err := strconv.ParseInt(r.FormValue("playerId"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "playerId参数错误"})
+		return
+	}
+	list, err := s.svc.PlayerBag(r.Context(), pid)
+	if err != nil {
+		failResponse(w, err)
+		return
+	}
+	if list == nil {
+		list = make([]game.BagForm, 0)
+	}
+	writeJSONData(w, list)
+}
+
+// GET/POST /playerApi/onlines
+func (s *Server) handlePlayerOnlines(w http.ResponseWriter, r *http.Request) {
+	table, err := s.svc.PlayerOnlines(r.Context())
+	if err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeJSONData(w, table)
+}
+
+// GET/POST /playerApi/forbid?playerId=&forbidEndTime=
+func (s *Server) handlePlayerForbid(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	pid, err := strconv.ParseInt(r.FormValue("playerId"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "playerId参数错误"})
+		return
+	}
+	forbidEndTime, err := strconv.ParseInt(r.FormValue("forbidEndTime"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "forbidEndTime参数错误"})
+		return
+	}
+	found, err := s.svc.PlayerForbid(r.Context(), pid, forbidEndTime)
+	if err != nil {
+		failResponse(w, err)
+		return
+	}
+	if !found {
+		writePlayerNotFound(w)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS"})
+}
+
+// POST /playerApi/forbidList (JSON body ForbidTable)
+func (s *Server) handlePlayerForbidList(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: err.Error()})
+		return
+	}
+	var in game.ForbidTable
+	if err := json.Unmarshal(body, &in); err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: err.Error()})
+		return
+	}
+	if err := s.svc.PlayerForbidList(r.Context(), in.OpenIDs); err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS"})
+}
+
+// GET/POST /playerApi/forcedOffline?playerId=
+func (s *Server) handlePlayerForcedOffline(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	pid, err := strconv.ParseInt(r.FormValue("playerId"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "playerId参数错误"})
+		return
+	}
+	s.svc.PlayerForcedOffline(r.Context(), pid)
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS"})
+}
+
+// GET/POST /playerApi/forceChangeName?playerId=
+func (s *Server) handlePlayerForceChangeName(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	pid, err := strconv.ParseInt(r.FormValue("playerId"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "playerId参数错误"})
+		return
+	}
+	if err := s.svc.PlayerForceChangeName(r.Context(), pid); err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS"})
+}
+
+// POST /godFingerApi/sendGift (JSON body GodFingerTable)
+func (s *Server) handleGodFingerSendGift(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: err.Error()})
+		return
+	}
+	var in game.GodFingerTable
+	if err := json.Unmarshal(body, &in); err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: err.Error()})
+		return
+	}
+	if err := s.svc.GodFingerSendGift(r.Context(), in.Datas); err != nil {
 		failResponse(w, err)
 		return
 	}
