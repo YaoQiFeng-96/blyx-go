@@ -11,9 +11,9 @@ import (
 
 // Dungeon mirrors the `dungeon` table.
 type Dungeon struct {
-	Pid               int64
+	Pid                int64
 	NormalDungeonsJSON string
-	DailyTime         time.Time
+	DailyTime          time.Time
 }
 
 // DungeonRepo provides CRUD for the dungeon table.
