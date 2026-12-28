@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -50,6 +51,10 @@ func New(svc *game.Service) *Server {
 	s.mux.HandleFunc("/serverApi/setOpenTime", s.handleServerSetOpenTime)
 	s.mux.HandleFunc("/serverApi/maintain", s.handleServerMaintain)
 	s.mux.HandleFunc("/serverApi/testRunning", s.handleServerTestRunning)
+	s.mux.HandleFunc("/mailApi/sendMailSystem", s.handleMailSendSystem)
+	s.mux.HandleFunc("/mailApi/deleteMailSystem", s.handleMailDeleteSystem)
+	s.mux.HandleFunc("/mailApi/queryPlayerMails", s.handleMailQueryPlayerMails)
+	s.mux.HandleFunc("/mailApi/deletePlayerMail", s.handleMailDeletePlayerMail)
 	return s
 }
 
@@ -204,6 +209,77 @@ func (s *Server) handleServerMaintain(w http.ResponseWriter, r *http.Request) {
 // POST/GET /serverApi/testRunning
 func (s *Server) handleServerTestRunning(w http.ResponseWriter, r *http.Request) {
 	writeResponse(w, serverResponse{Code: game.ServerCodeSuccess, Message: "SUCCESS"})
+}
+
+// POST /mailApi/sendMailSystem (JSON body MailToGameServer)
+func (s *Server) handleMailSendSystem(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: err.Error()})
+		return
+	}
+	var in game.MailToGameServer
+	if err := json.Unmarshal(body, &in); err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: err.Error()})
+		return
+	}
+	slog.Info("收到系统邮件添加请求", "mailId", in.ID)
+	code, msg := s.svc.SendMailSystem(r.Context(), in)
+	if code != 0 && code != game.MailSystemRepeatCode {
+		slog.Warn("系统邮件添加失败", "mailId", in.ID, "message", msg)
+	}
+	writeResponse(w, serverResponse{Code: code, Message: msg})
+}
+
+// GET/POST /mailApi/deleteMailSystem?mailSystemId=
+func (s *Server) handleMailDeleteSystem(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	id, err := strconv.ParseInt(r.FormValue("mailSystemId"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "mailSystemId参数错误"})
+		return
+	}
+	if err := s.svc.DeleteMailSystem(r.Context(), id); err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS"})
+}
+
+// GET/POST /mailApi/queryPlayerMails?playerId=
+func (s *Server) handleMailQueryPlayerMails(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	playerID, err := strconv.ParseInt(r.FormValue("playerId"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "playerId参数错误"})
+		return
+	}
+	data, err := s.svc.QueryPlayerMails(r.Context(), playerID)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: err.Error()})
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS", Data: data})
+}
+
+// GET/POST /mailApi/deletePlayerMail?playerId=&mailId=
+func (s *Server) handleMailDeletePlayerMail(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	playerID, err := strconv.ParseInt(r.FormValue("playerId"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "playerId参数错误"})
+		return
+	}
+	mailID, err := strconv.ParseInt(r.FormValue("mailId"), 10, 64)
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: "mailId参数错误"})
+		return
+	}
+	if err := s.svc.DeletePlayerMail(r.Context(), playerID, mailID); err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS"})
 }
 
 func (s *Server) handleRechargeProductCfgUpdate(w http.ResponseWriter, r *http.Request) {

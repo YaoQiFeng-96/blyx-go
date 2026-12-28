@@ -297,7 +297,7 @@ func (s *Server) handleGamePlatformData(w http.ResponseWriter, r *http.Request, 
 		return adminInternal("gamePlatform.data", err)
 	}
 	sort.SliceStable(list, func(i, j int) bool { return list[i].ID < list[j].ID })
-	page := pageN(list, formInt(form, "page"), formInt(form, "limit"))
+	page := pageNQuery(list, formInt(form, "page"), formInt(form, "limit"))
 	out := make([]platformJSON, 0, len(page))
 	for _, p := range page {
 		out = append(out, p.toJSON())
@@ -379,7 +379,7 @@ func (s *Server) handleGameChannelData(w http.ResponseWriter, r *http.Request, f
 		return adminInternal("gameChannel.data", err)
 	}
 	sort.SliceStable(list, func(i, j int) bool { return list[i].ID < list[j].ID })
-	page := pageN(list, formInt(form, "page"), formInt(form, "limit"))
+	page := pageNQuery(list, formInt(form, "page"), formInt(form, "limit"))
 	out := make([]channelJSON, 0, len(page))
 	for _, c := range page {
 		out = append(out, c.toJSON())
@@ -566,7 +566,7 @@ func (s *Server) handleGameRegionData(w http.ResponseWriter, r *http.Request, fo
 			return adminInternal("gameRegion.data.list", err)
 		}
 		sort.SliceStable(list, func(i, j int) bool { return list[i].RegionID < list[j].RegionID })
-		paged := pageN(list, page, limit)
+		paged := pageNQuery(list, page, limit)
 		out := make([]regionJSON, 0, len(paged))
 		for _, rg := range paged {
 			out = append(out, rg.toJSON())
@@ -711,7 +711,7 @@ func (s *Server) handleChannelServerData(w http.ResponseWriter, r *http.Request,
 			return adminInternal("gameChannelServer.data.list", err)
 		}
 		sort.SliceStable(list, func(i, j int) bool { return list[i].ServerID > list[j].ServerID })
-		paged := pageN(list, page, limit)
+		paged := pageNQuery(list, page, limit)
 		out := make([]channelServerJSON, 0, len(paged))
 		for _, rel := range paged {
 			out = append(out, rel.toJSON())
@@ -941,7 +941,7 @@ func (s *Server) handleGameServerData(w http.ResponseWriter, r *http.Request, fo
 		}
 		return list[i].ServerID > list[j].ServerID
 	})
-	paged := pageN(list, formInt(form, "page"), formInt(form, "limit"))
+	paged := pageNQuery(list, formInt(form, "page"), formInt(form, "limit"))
 	writeAdminOK(w, pageDataJSON{Count: adminPageCount(len(list)), Data: paged})
 	return nil
 }
@@ -1238,6 +1238,12 @@ func (s *Server) handleServerOpenData(w http.ResponseWriter, r *http.Request, fo
 }
 
 func pageNDesc[T any](list []T, page, pageSize int) []T {
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 50
+	}
 	startIndex := (page - 1) * pageSize
 	endIndex := page * pageSize
 	out := make([]T, 0)
@@ -1514,7 +1520,7 @@ func (s *Server) handleBulletinData(w http.ResponseWriter, r *http.Request, form
 		return adminInternal("bulletin.data", err)
 	}
 	sort.SliceStable(list, func(i, j int) bool { return list[i].ID < list[j].ID })
-	paged := pageN(list, formInt(form, "page"), formInt(form, "limit"))
+	paged := pageNQuery(list, formInt(form, "page"), formInt(form, "limit"))
 	out := make([]bulletinJSON, 0, len(paged))
 	for _, b := range paged {
 		out = append(out, b.toJSON())

@@ -123,6 +123,11 @@ type Server struct {
 	adminUserTokens   map[int64]string
 	adminAuth         map[string]string
 	adminCurrChannels map[int64]int64
+
+	mailQueueMu  sync.Mutex
+	mailQueue    []*dbMailSystem
+	mailStopCh   chan struct{}
+	mailStopOnce sync.Once
 }
 
 // New creates a backstage HTTP server. backlogDB is optional (x1_backlog for
@@ -141,6 +146,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	}
 	registerAdminFramework(s)
 	registerAdminGameserver(s)
+	registerAdminMail(s)
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := s.SyncMenus(ctx); err != nil {
@@ -171,6 +177,10 @@ func (s *Server) Start() error {
 			slog.Error("backstage http server stopped", "err", err)
 		}
 	}()
+	if s.mailStopCh == nil {
+		s.mailStopCh = make(chan struct{})
+		go s.mailTimerLoop(s.mailStopCh)
+	}
 	return nil
 }
 
@@ -179,6 +189,9 @@ func (s *Server) Addr() string { return s.listenAddr }
 
 // Shutdown stops the HTTP server.
 func (s *Server) Shutdown(ctx context.Context) error {
+	if s.mailStopCh != nil {
+		s.mailStopOnce.Do(func() { close(s.mailStopCh) })
+	}
 	if s.httpSrv == nil {
 		return nil
 	}

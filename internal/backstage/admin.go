@@ -196,6 +196,18 @@ func pageN[T any](list []T, page, pageSize int) []T {
 	return out
 }
 
+// pageNQuery mirrors QuerySet.limit + PageUtil.pageN (page<=0 -> 1,
+// pageSize<=0 -> 50) used by controllers that build a QuerySet.
+func pageNQuery[T any](list []T, page, pageSize int) []T {
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 50
+	}
+	return pageN(list, page, pageSize)
+}
+
 func (s *Server) registerAdminRoute(path, controller string, h adminHandler) {
 	s.adminAuth[path] = controller
 	s.mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
