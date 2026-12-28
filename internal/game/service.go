@@ -13,6 +13,7 @@ import (
 	"time"
 
 	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
+	"github.com/YaoQiFeng-96/blyx-go/internal/backstage"
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
 	"github.com/YaoQiFeng-96/blyx-go/internal/config"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
@@ -41,6 +42,7 @@ type Service struct {
 	serverInfo *store.ServerInfoRepo
 	forbid     *store.ForbidRepo
 	names      *design.NameRandom
+	reporter   *backstage.Reporter
 
 	createMu sync.Mutex
 	locks    sync.Map // playerID -> *sync.Mutex
@@ -48,6 +50,10 @@ type Service struct {
 
 // NewService wires repositories for the game logic.
 func NewService(cfg *config.Config, db *sql.DB, names *design.NameRandom) *Service {
+	var reporter *backstage.Reporter
+	if cfg.BackstageURL != "" {
+		reporter = backstage.NewReporter(cfg.BackstageURL)
+	}
 	return &Service{
 		cfg:        cfg,
 		db:         db,
@@ -55,7 +61,41 @@ func NewService(cfg *config.Config, db *sql.DB, names *design.NameRandom) *Servi
 		serverInfo: store.NewServerInfoRepo(db),
 		forbid:     store.NewForbidRepo(db),
 		names:      names,
+		reporter:   reporter,
 	}
+}
+
+// reportPlayer pushes a player snapshot to the backstage (Java:
+// PlayerService.addToReport + reportToBackstage).
+func (s *Service) reportPlayer(p *store.Player) {
+	if s.reporter == nil || p == nil {
+		return
+	}
+	var born, lastLogin int64
+	if !p.InsertTime.IsZero() {
+		born = p.InsertTime.UnixMilli()
+	}
+	if !p.LastLoginTime.IsZero() {
+		lastLogin = p.LastLoginTime.UnixMilli()
+	}
+	s.reporter.ReportPlayer(int32(s.cfg.GameServerID), backstage.PlayerData{
+		PlatformID:    int64(s.cfg.PlatformID),
+		ChannelID:     int64(p.CreateChannel),
+		PlayerID:      p.ID,
+		OpenID:        p.OpenID,
+		ServerID:      p.ServerID,
+		Nick:          p.Nick,
+		Head:          p.Head,
+		Sex:           p.Sex,
+		Level:         p.Level,
+		Gold:          p.Gold,
+		Diamond:       p.Diamond,
+		Online:        p.Online,
+		DailyOnline:   int64(p.DailyOnline),
+		BornTime:      born,
+		LastLoginTime: lastLogin,
+		Fighting:      p.Fighting,
+	})
 }
 
 // Config exposes the loaded configuration.
@@ -146,6 +186,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 			return nil, err
 		}
 	}
+	s.reportPlayer(p)
 	return &LoginResult{
 		Status:   pb.LoginStatus_NORMAL,
 		Player:   p,
@@ -185,6 +226,7 @@ func (s *Service) EasyLogin(ctx context.Context, serverID int32, openID, deviceT
 	if err := s.players.Update(ctx, p); err != nil {
 		return nil, err
 	}
+	s.reportPlayer(p)
 	return &LoginResult{
 		Status:   pb.LoginStatus_NORMAL,
 		Player:   p,
@@ -320,6 +362,7 @@ func (s *Service) Logout(ctx context.Context, playerID int64, logoutType int32) 
 	if err := s.players.Update(ctx, p); err != nil {
 		slog.Error("logout: update player failed", "playerID", playerID, "err", err)
 	}
+	s.reportPlayer(p)
 }
 
 // ChangeName ports PlayerHandler.changeName (first rename is free, later renames are TODO).
@@ -357,6 +400,7 @@ func (s *Service) ChangeName(ctx context.Context, playerID int64, newName string
 	if err := s.players.Update(ctx, p); err != nil {
 		return nil, err
 	}
+	s.reportPlayer(p)
 	return p, nil
 }
 

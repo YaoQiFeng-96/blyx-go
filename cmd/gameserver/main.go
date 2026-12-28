@@ -33,6 +33,10 @@ func main() {
 		slog.Error("load config failed", "path", *cfgPath, "err", err)
 		os.Exit(1)
 	}
+	if cfg.MySQLDSN == "" {
+		slog.Error("mysql dsn is empty: need alias \"game\" in database.db referenced by database.config.file")
+		os.Exit(1)
+	}
 	db, err := store.Open(cfg.MySQLDSN)
 	if err != nil {
 		slog.Error("open mysql failed", "err", err)

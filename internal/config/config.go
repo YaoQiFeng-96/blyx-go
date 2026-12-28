@@ -38,8 +38,11 @@ type Config struct {
 	BackstageKey    string
 	MySQLDSN        string
 	LogMySQLDSN     string
-	Redis           RedisConfig
-	props           map[string]string
+	// BackstageMySQLDSN is the "backstage" alias (x1_backstage) used by cmd/backstage.
+	BackstageMySQLDSN string
+	BacklogDSN        string
+	Redis             RedisConfig
+	props             map[string]string
 }
 
 // Load reads a Java-style .properties file and the referenced database.db.
@@ -88,12 +91,14 @@ func Load(path string) (*Config, error) {
 		}
 		c.MySQLDSN = dsns["game"]
 		c.LogMySQLDSN = dsns["log"]
+		c.BackstageMySQLDSN = dsns["backstage"]
+		c.BacklogDSN = dsns["backlog"]
 	}
 	if v := os.Getenv("BLYX_DSN"); v != "" {
 		c.MySQLDSN = v
 	}
-	if c.MySQLDSN == "" {
-		return nil, fmt.Errorf("mysql dsn is empty: check database.config.file in %s", abs)
+	if v := os.Getenv("BLYX_BACKSTAGE_DSN"); v != "" {
+		c.BackstageMySQLDSN = v
 	}
 	return c, nil
 }

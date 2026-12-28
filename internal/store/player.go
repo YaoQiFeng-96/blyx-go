@@ -134,7 +134,7 @@ func (r *PlayerRepo) Insert(ctx context.Context, p *Player) error {
 		login_ip, login_device_type, login_device_id, login_version,
 		create_ip, create_device_type, create_device_id, create_channel, create_pay, lang_type
 	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		p.InsertTime, p.UpdateTime, p.ID, p.OpenID, p.ServerID, p.Nick, p.Head, p.Image, p.Sex, p.Level, p.Exp,
+		nullTime(p.InsertTime), nullTime(p.UpdateTime), p.ID, p.OpenID, p.ServerID, p.Nick, p.Head, p.Image, p.Sex, p.Level, p.Exp,
 		p.VipLevel, p.VipExp, p.Gold, p.Diamond, p.Fighting, p.ChangeNameNum, boolStr(p.Online),
 		nullTime(p.LastLoginTime), nullTime(p.LastLogoutTime), nullTime(p.ForbidEndTime), boolStr(p.BuyPrivilege), p.DailyOnline, nullTime(p.DailyTime),
 		p.LoginIP, p.LoginDeviceType, p.LoginDeviceID, p.LoginVersion,

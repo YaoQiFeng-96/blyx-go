@@ -10,6 +10,7 @@ tidy:
 
 build:
 	go build -o bin/gameserver ./cmd/gameserver
+	go build -o bin/backstage ./cmd/backstage
 	go build -o bin/testclient ./cmd/testclient
 
 run:
