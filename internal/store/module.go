@@ -1393,3 +1393,58 @@ func (r *PlayerDetailRepo) Update(ctx context.Context, d *PlayerDetail) error {
 		nullTime(time.Now()), d.ChatCdsJSON, d.Pid)
 	return err
 }
+
+// ---------- login_sign ----------
+
+// LoginSign mirrors the `login_sign` table (Java
+// module.loginsign.model.LoginSign).
+type LoginSign struct {
+	Pid             int64
+	LoginDay        int32
+	SignDay         int32
+	TakeSignReward  bool
+	TakeLoginReward bool
+	DailyTime       time.Time
+}
+
+// LoginSignRepo provides CRUD for the login_sign table.
+type LoginSignRepo struct{ db *sql.DB }
+
+func NewLoginSignRepo(db *sql.DB) *LoginSignRepo { return &LoginSignRepo{db: db} }
+
+// Get returns the row of a player or (nil, nil).
+func (r *LoginSignRepo) Get(ctx context.Context, pid int64) (*LoginSign, error) {
+	ls := &LoginSign{}
+	var takeSign, takeLogin string
+	var daily sql.NullTime
+	err := r.db.QueryRowContext(ctx,
+		"SELECT pid, login_day, sign_day, COALESCE(take_sign_reward,'false'), COALESCE(take_login_reward,'false'), daily_time FROM login_sign WHERE pid = ? LIMIT 1", pid).
+		Scan(&ls.Pid, &ls.LoginDay, &ls.SignDay, &takeSign, &takeLogin, &daily)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	ls.TakeSignReward = parseBool(takeSign)
+	ls.TakeLoginReward = parseBool(takeLogin)
+	ls.DailyTime = timeVal(daily)
+	return ls, nil
+}
+
+// Insert inserts a login_sign row.
+func (r *LoginSignRepo) Insert(ctx context.Context, ls *LoginSign) error {
+	now := time.Now()
+	_, err := r.db.ExecContext(ctx,
+		"INSERT INTO login_sign (insert_time, update_time, pid, login_day, sign_day, take_sign_reward, take_login_reward, daily_time) VALUES (?,?,?,?,?,?,?,?)",
+		nullTime(now), nullTime(now), ls.Pid, ls.LoginDay, ls.SignDay, boolStr(ls.TakeSignReward), boolStr(ls.TakeLoginReward), nullTime(ls.DailyTime))
+	return err
+}
+
+// Update persists a login_sign row.
+func (r *LoginSignRepo) Update(ctx context.Context, ls *LoginSign) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE login_sign SET update_time=?, login_day=?, sign_day=?, take_sign_reward=?, take_login_reward=?, daily_time=? WHERE pid=?",
+		nullTime(time.Now()), ls.LoginDay, ls.SignDay, boolStr(ls.TakeSignReward), boolStr(ls.TakeLoginReward), nullTime(ls.DailyTime), ls.Pid)
+	return err
+}

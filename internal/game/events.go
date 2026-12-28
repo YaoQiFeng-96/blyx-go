@@ -25,6 +25,12 @@ type CostGoldEvent struct {
 	PlayerID int64
 }
 
+// PlayerVipUpLevelEvent ports module.player.event.PlayerVipUpLevelEvent
+// (posted by PlayerVipExpStorer.doAdd; listener: XianShiLiBao ALL).
+type PlayerVipUpLevelEvent struct {
+	Player *store.Player
+}
+
 // HeroUpLevelEvent ports module.hero.event.HeroUpLevelEvent (ITaskEvent:
 // HERO_UP_LEVEL + HERO_REACH_LEVEL).
 type HeroUpLevelEvent struct {

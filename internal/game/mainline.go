@@ -266,6 +266,10 @@ func (s *Service) onPlayerCreate(ctx context.Context, playerID int64) error {
 	if _, err := s.getPlayerDetailEntity(ctx, playerID); err != nil {
 		return err
 	}
+	// LoginSign is a PlayerOneToOneResetableService as well.
+	if _, err := s.getLoginSignEntity(ctx, playerID); err != nil {
+		return err
+	}
 	if items := s.tables.BattleConst.Items("hero_on_create"); len(items) > 0 {
 		if _, err := s.ThingAdd(ctx, playerID, items, NoticeNo); err != nil {
 			return err

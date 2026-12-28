@@ -51,6 +51,12 @@ func (s *Service) registerXianShiLiBaoEvents() {
 	eventbus.Subscribe(s.events, func(ctx context.Context, e CostGoldEvent) {
 		s.checkXianShiLiBaoGiftConditions(ctx, e.PlayerID, XSLBTypeGold)
 	})
+	eventbus.Subscribe(s.events, func(ctx context.Context, e PlayerVipUpLevelEvent) {
+		if e.Player == nil {
+			return
+		}
+		s.checkXianShiLiBaoGiftConditions(ctx, e.Player.ID, XSLBTypeAll)
+	})
 }
 
 // getXslbPlayerEntity ports XianShiLiBaoPlayerService.getEntity

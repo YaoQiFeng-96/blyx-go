@@ -349,6 +349,23 @@ func main() {
 			}
 		case 210001:
 			fmt.Println("   GiftCodeUseResponse")
+		case 3300001:
+			r := &pb.LoginSignInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   LoginSignInfoResponse: login_day=%d open_server_day=%d sign_day=%d can_sign_day=%d\n",
+					r.GetLoginDay(), r.GetOpenServerDay(), r.GetSignDay(), r.GetCanSignDay())
+			}
+		case 3300002:
+			r := &pb.LoginSignTakeLoginRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   LoginSignTakeLoginRewardResponse: login_day=%d\n", r.GetLoginDay())
+			}
+		case 3300003:
+			r := &pb.LoginSignTakeSignRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   LoginSignTakeSignRewardResponse: sign_day=%d take_sign=%v can_sign_day=%d\n",
+					r.GetSignDay(), r.GetTakeSign(), r.GetCanSignDay())
+			}
 		case 2100502:
 			r := &pb.XianShiLiPushDetailMessage{}
 			if proto.Unmarshal(w.Data, r) == nil {
@@ -973,6 +990,12 @@ func main() {
 			case "giftcode": // giftcode:<code>
 				req = &pb.GiftCodeUseRequest{Code: arg(1)}
 				stop = 210001
+			case "loginreward":
+				req = &pb.LoginSignTakeLoginRewardRequest{}
+				stop = 3300002
+			case "signreward":
+				req = &pb.LoginSignTakeSignRewardRequest{}
+				stop = 3300003
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue

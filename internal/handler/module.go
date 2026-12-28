@@ -322,4 +322,15 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		}
 		return &pb.GiftCodeUseResponse{}, nil
 	})
+
+	// ---------- LoginSignHandler ----------
+
+	// takeLoginReward (3300002)
+	r.Register(&pb.LoginSignTakeLoginRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.LoginSignTakeLoginReward(context.Background(), ctx.Sess.PlayerID())
+	})
+	// takeSignReward (3300003)
+	r.Register(&pb.LoginSignTakeSignRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.LoginSignTakeSignReward(context.Background(), ctx.Sess.PlayerID())
+	})
 }

@@ -54,6 +54,7 @@ func (s *Service) registerStorers() {
 		goldStorer{},
 		diamondStorer{},
 		expStorer{},
+		vipExpStorer{},
 		homeResourceStorer{itemKind: design.ItemKindWood, lack: bizerr.WoodLack, thingID: 4, field: homeWood, limit: func(c *design.HomeStoreHouseRow) int64 { return c.Wood }},
 		homeResourceStorer{itemKind: design.ItemKindMeat, lack: bizerr.MeatLack, thingID: 5, field: homeMeat, limit: func(c *design.HomeStoreHouseRow) int64 { return c.Meat }},
 		homeResourceStorer{itemKind: design.ItemKindMine, lack: bizerr.MineLack, thingID: 6, field: homeMine, limit: func(c *design.HomeStoreHouseRow) int64 { return c.Mine }},

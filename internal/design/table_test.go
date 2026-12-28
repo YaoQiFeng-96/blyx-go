@@ -381,6 +381,30 @@ func TestLoadTables(t *testing.T) {
 			"\"1\",\"10001\",\"配置未找到\",\"\"\n"+
 			"\"22\",\"210001\",\"兑换码服务暂时无法使用，请稍后再尝试\",\"\"\n"+
 			"\"23\",\"210002\",\"兑换码无效\",\"Gift code invalid\"\n")
+	writeCSV(t, dir, "D登录豪礼表_LoginGift.csv",
+		"\"#name LoginGift\",\"#unique id\",\"\"\n"+
+			"\"id\",\"reward\",\"bigGift\"\n"+
+			"\"int\",\"reward\",\"int\"\n"+
+			"\"*\",\"*\",\"*\"\n"+
+			"\"天数\",\"奖励\",\"是否大奖\"\n"+
+			"\"1\",\"1#300\",\"0\"\n"+
+			"\"2\",\"2#100\",\"1\"\n")
+	writeCSV(t, dir, "Q签到表_SignGift.csv",
+		"\"#name SignGift\",\"#unique id\"\n"+
+			"\"id\",\"reward\"\n"+
+			"\"int\",\"reward\"\n"+
+			"\"*\",\"*\"\n"+
+			"\"天数\",\"奖励\"\n"+
+			"\"1\",\"2#20\"\n"+
+			"\"2\",\"7#60\"\n")
+	writeCSV(t, dir, "VIP配置表_Vip.csv",
+		"\"#name Vip\",\"#unique level\",\"\",\"\",\"\",\"\"\n"+
+			"\"level\",\"needExp\",\"privilege\",\"rewards\",\"currentPrice\"\n"+
+			"\"int\",\"long\",\"keyv[]\",\"reward[]\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"vip等级\",\"贵族经验奖励\",\"vip特权\",\"vip奖励\",\"现价\"\n"+
+			"\"0\",\"60\",\"0\",\"\",\"0\"\n"+
+			"\"1\",\"300\",\"101#500\",\"6#300|1#1000\",\"188\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -730,6 +754,35 @@ func TestLoadTables(t *testing.T) {
 	}
 	if got := tb.LanguageTips.GetText("cn", "999999"); got != "999999" {
 		t.Fatalf("language tips GetText missing = %q", got)
+	}
+	lg := tb.LoginGift.Get(1)
+	if lg == nil || len(lg.Reward) != 1 || lg.Reward[0].Item != 1 || lg.Reward[0].Num != 300 || lg.BigGift != 0 {
+		t.Fatalf("login gift 1 = %+v", lg)
+	}
+	if lg2 := tb.LoginGift.Get(2); lg2 == nil || lg2.BigGift != 1 || lg2.Reward[0].Item != 2 || lg2.Reward[0].Num != 100 {
+		t.Fatalf("login gift 2 = %+v", lg2)
+	}
+	if tb.LoginGift.Get(3) != nil || len(tb.LoginGift.All()) != 2 {
+		t.Fatalf("login gift table = %+v", tb.LoginGift.All())
+	}
+	sg := tb.SignGift.Get(2)
+	if sg == nil || len(sg.Reward) != 1 || sg.Reward[0].Item != 7 || sg.Reward[0].Num != 60 {
+		t.Fatalf("sign gift 2 = %+v", sg)
+	}
+	if tb.SignGift.Get(3) != nil || len(tb.SignGift.All()) != 2 {
+		t.Fatalf("sign gift table = %+v", tb.SignGift.All())
+	}
+	v0 := tb.Vip.Get(0)
+	if v0 == nil || v0.NeedExp != 60 || len(v0.Privilege) != 1 || v0.Privilege[0].Key != 0 || v0.Privilege[0].Value != 0 {
+		t.Fatalf("vip 0 = %+v", v0)
+	}
+	v1 := tb.Vip.Get(1)
+	if v1 == nil || v1.NeedExp != 300 || len(v1.Privilege) != 1 || v1.Privilege[0].Key != 101 || v1.Privilege[0].Value != 500 ||
+		len(v1.Rewards) != 2 || v1.Rewards[0].Item != 6 || v1.Rewards[0].Num != 300 || v1.CurrentPrice != 188 {
+		t.Fatalf("vip 1 = %+v", v1)
+	}
+	if tb.Vip.Get(2) != nil {
+		t.Fatal("unexpected vip 2")
 	}
 }
 

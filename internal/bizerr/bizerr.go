@@ -26,6 +26,10 @@ const (
 	CodeUseSameType int32 = 210004
 	CodeExpire      int32 = 210005
 
+	LoginsignLoginRewardTook int32 = 3300001
+	LoginsignSignRewardTook  int32 = 3300002
+	LoginsignLoginRewardMax  int32 = 3300003
+
 	MeatLack int32 = 400008
 	WoodLack int32 = 400009
 	MineLack int32 = 400010
@@ -152,6 +156,9 @@ var texts = map[int32]string{
 	CodeUsed:                       "兑换码已被使用",
 	CodeUseSameType:                "已使用过同类兑换码",
 	CodeExpire:                     "兑换码已经过期",
+	LoginsignLoginRewardTook:       "登陆天数不足",
+	LoginsignSignRewardTook:        "今天的签到奖励已经领取",
+	LoginsignLoginRewardMax:        "已经没有更多的登录奖励可领取",
 	MeatLack:                       "肉不足",
 	WoodLack:                       "木材不足",
 	MineLack:                       "矿不足",

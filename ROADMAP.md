@@ -153,7 +153,7 @@
   - `internal/game/xianshilibao.go`：`getXslbPlayerEntity`（懒建行 + 每日重置：`now > daily_time` 时推进到下一个 05:00 并清空 `daily_limits`，新建行同样立即推进）；`xslbActiveGifts`（删除 `end_time <= now` 的过期礼包并按 giftId 索引）；`checkXianShiLiBaoGiftConditions` 对齐 `XianShiLiBaoService.checkGiftConditions`（vipLevel 门槛；type1 等级/type2 指定英雄等级/type3 主线已完成任务/type5 金币低于阈值/type6 通天塔(TODO 未迁移)/type7 主线全死次数/type8 仙玉低于阈值/type9-12，lifeLimits 为终生各一次、type5/7/8 dailyLimits 每日上限 3/1/3 按 type 计数）；`addXianShiLiBao` 入库并推送 `XianShiLiPushDetailMessage(2100502)`；`PushXianShiLiBao` 为 DETAIL 推送 `XianShiLiBaoInfoResponse(2100501)`（过滤过期/已购买，`game.arraign.type=true` 且 IOS 设备返回空）
   - 订阅：`PlayerUpLevelEvent -> LEVEL`、`HeroUpLevelEvent`/`GetNewHeroEvent -> HERO_LEVEL`、`CostGoldEvent -> GOLD`；`config.GameArraignType` 读取 `game.arraign.type`
   - 验收：e2e_xslb.sh 62 项通过（创号 GetNewHeroEvent 建 xslb_player 且 daily_time 推进 05:00；主线任务发英雄触发 HERO_LEVEL 礼包 99020、推送与 30 分钟有效期；英雄升级触发 99021 与 life_limits；玩家升级触发等级礼包 99010 且 vip 门槛 99012 不触发；过期礼包在下一次事件删除；life 上限阻止过期后再触发；更信息只返回有效礼包并过滤已购买/过期；金币消耗触发 type5、每日上限 3 与过期重建；xslb_player 每日重置清空 daily_limits；服务端日志干净）
-  - 未迁：`XianShiLiBaoRechargeService`（依赖充值模块）、塔/副本/黄金猪/招募/主线死亡/VIP 升级等事件的礼包监听、type 6 通天塔层数判断
+  - 未迁：`XianShiLiBaoRechargeService`（依赖充值模块）、塔/副本/黄金猪/招募/主线死亡/VIP 升级等事件的礼包监听（VIP 升级监听已于 M3-C12 接入）、type 6 通天塔层数判断
 - ✅ Tips 多语言 / 兑换码 / 玩家杂项 `M3-C11`：
   - 设计表：新增 `YLanguageTips_LanguageTips`（按 `langId` 索引，`Lookup(language, langId)` 对齐 `LanguageTipsCache.getText`：`language=="en"` 取 `en`，否则 `cn`，缺失返回 `ok=false`；`GetText` 缺失回退 `langId` 字符串）与 `D兑换码礼包表_GiftCode`（id/name/startTime/endTime/rewards）
   - 网关 Tips 文案：`gateway.Server.SetTipsText` 注入 `LanguageTips.Lookup(cfg.Language, code)`，`TipsMessage.dev_tips` 对齐 `TipsHelper.onException`；`bizerr.Error.WithText` 自定义文案保留（用于未迁移功能的诊断），其余业务错误未命中表时回退内置中文；`bizerr` 新增 `CODE_UNUSABLE(210001)`/`CODE_NOT_FOUND(210002)`/`CODE_USED(210003)`/`CODE_USE_SAME_TYPE(210004)`/`CODE_EXPIRE(210005)`
@@ -162,7 +162,16 @@
   - Handler：`GiftCodeUseRequest/Response(210001)`（PlayerSpace）；`testclient` 新增 `giftcode:<code>` 与 210001 打印
   - 验收：e2e_m3c11.sh 31 项通过（mock backstage HTTP 服务校验表单字段/路径/方法/Content-Type；成功奖励金币+100 仙玉+5 与 `ThingChangeMessage` showType=2；tipsCode 1/2/3、未知/空兑换码、配置缺失、过期/未开始日期、HTTP 500、非法 JSON、`null` 响应各错误码与中文 DevTips；`game.language=en` 时 DevTips 取英文列（为空）；创号建 `player_detail.chat_cds={}`；日志无 ERROR/panic）
   - 未迁：后台 `/api/canUseCode` 的 Go 管理后台实现（当前由原 Java backstage 或 mock 提供，M5 迁移）；聊天冷却使用 `player_detail` 待聊天模块迁入
-- 下一步：创号补齐其余 `PlayerOneToOneService` 关联表行（`bag`、`equip_wear`、`training_camp` 等，对齐 Java `createPlayerDatas`）；随后进入 M4 玩法模块（`mail`、`task` 日常/周常、`shop`、`recharge` 等）
+- ✅ 登录豪礼 / 签到 / VIP 经验 `M3-C12`：
+  - 设计表：新增 `LoginGift`（`D登录豪礼表_LoginGift`：id/reward 单奖励/bigGift）、`SignGift`（`Q签到表_SignGift`：id/reward）、`Vip`（`VIP配置表_Vip`：首个 `level` 列、needExp/privilege/rewards/currentPrice）
+  - `internal/store`：`login_sign`（`LoginSignRepo`，GET/INSERT/UPDATE，`take_*_reward` char(5) bool）；`internal/game/player_detail.go` 同批在 `onPlayerCreate` 创建 `login_sign` 行
+  - `internal/game/loginsign.go`：`getLoginSignEntity` 对齐 `PlayerOneToOneResetableService.getEntity`（缺行建行后第二次 `time.Now()` 立即触发每日重置：`daily_time=nextDayOTime` 即下一个 05:00、`sign_day >= SignGift 行数` 归零、清空 `take_login_reward`/`take_sign_reward`）；`PushLoginSign` DETAIL 推送 `LoginSignInfoResponse(3300001)`（`open_server_day`：未领=login_day+1/已领=login_day；`can_sign_day`：未签=sign_day+1/已签=0）；`LoginSignTakeLoginReward`（重复领 `LOGINSIGN_LOGIN_REWARD_TOOK 3300001`、无更多天 `LOGINSIGN_LOGIN_REWARD_MAX 3300003`、`ThingAddCause(..., TIPS, LOGINSIGN_LOGIN=3300001)`）；`LoginSignTakeSignReward`（重复签 `LOGINSIGN_SIGN_REWARD_TOOK 3300002`、先更新行再取 SignGift 配置，配置缺失对齐 Java NPE → `REQUEST_FAILED 10002`、奖励 `ThingAddCause(..., NORMAL, LOGINSIGN_SIGN=3300002)`；`take_sign` 响应默认 false）
+  - `internal/game/vip.go`：`vipExpStorer`（ItemKind.VIP/道具 7）对齐 `PlayerVipExpStorer`：`player.vip_exp += total`，按 `Vip` 表 `needExp > 0 && vipExp >= needExp` 循环升级扣经验；升级时发 `PlayerVipUpLevelEvent`（`events.go` 新增）并携带 `PbPlayerVipExp`；`player_exp_log` 日志未迁
+  - `PlayerVipUpLevelEvent` 订阅：`XianShiLiBaoService.listen(PlayerVipUpLevelEvent)` → `checkXianShiLiBaoGiftConditions(..., XSLBTypeAll)`（ALL 扫描全表并按其自身 type 规则判定，如仙玉不足触发 type 8 礼包）
+  - Handler：`LoginSignTakeLoginRewardRequest/Response(3300002)`、`LoginSignTakeSignRewardRequest/Response(3300003)`；`testclient` 新增 `loginreward`/`signreward` 与 3300001/3300002/3300003 打印
+  - 验收：e2e_loginsign.sh 47 项通过（创号建 login_sign 行并推进 05:00；领取登录奖励 TIPS 推送/金币+300/重复领 3300001；签到 NORMAL 推送/仙玉+20/重复签 3300002；跨日重置清空两个标记并推进 05:00；登录第 2 天发放英雄 1040007#50 且 GetNewHeroEvent 触发 type2 礼包 20007；签到第 2 天金币+200；第 3 天 VIP 经验 60 升 VIP1 并触发 ALL 扫描 type8 礼包 80001/daily_limits 8=1；sign_day=28 跨日归零；无 daily_time 重置时越界 10002 且行先更新；日志无 ERROR/panic）
+  - 未迁：VIP 模块其余部分（`VipInfoResponse` DETAIL 推送、`buyVipGift`、`VipService.boostRate/boostTimes` 特权加成、`privilege_boost` 表读写；当前金币/经验等加成仍按 0 处理）；`player_exp_log` 日志
+- 下一步：创号补齐其余 `PlayerOneToOneService` 关联表行（`bag`、`equip_wear`、`training_camp` 等，对齐 Java `createPlayerDatas`）；随后进入 M4 玩法模块（`mail`、`task` 日常/周常、`shop`、`recharge`、VIP 剩余部分等）
 
 ### M4 玩法模块逐个迁移
 按客户端功能面板逐模块移植（achievement/arena/chat/dailyWeekly/dayRecharge/dungeon/evil/firstRecharge/friend/goldenpig/handbook/home/loginsign/mail/mainline/openFunction/privilege/promotion/purgatory/rank/recharge/recruit/shop/task/tower/trainingCamp/treasure/village/vip 等）。
