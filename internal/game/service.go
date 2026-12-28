@@ -78,6 +78,11 @@ type Service struct {
 	dailyTasks      *store.DailyTaskRepo
 	weeklyTasks     *store.WeeklyTaskRepo
 	achievements    *store.AchievementRepo
+	chatWorlds      *store.ChatWorldRepo
+
+	chat        chatState
+	sensitive   *sensitiveMatcher
+	broadcaster func(proto.Message)
 
 	events *eventbus.Bus
 
@@ -156,10 +161,13 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		dailyTasks:      store.NewDailyTaskRepo(db),
 		weeklyTasks:     store.NewWeeklyTaskRepo(db),
 		achievements:    store.NewAchievementRepo(db),
+		chatWorlds:      store.NewChatWorldRepo(db),
+		chat:            chatState{cds: map[int64]map[int32]int64{}},
 		events:          eventbus.New(),
 		battleCtxs:      map[int64]*battleContext{},
 		currBattle:      map[int64]*battleContext{},
 	}
+	s.sensitive = loadSensitiveMatcher(tables.CSVPath)
 	s.initFightingSystems()
 	s.registerStorers()
 	s.initDefaultHeroes()

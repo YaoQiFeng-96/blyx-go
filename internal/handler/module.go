@@ -392,4 +392,17 @@ func RegisterModules(r *Registry, svc *game.Service) {
 	r.Register(&pb.AchievementPointRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
 		return svc.AchievementPointReward(context.Background(), ctx.Sess.PlayerID())
 	})
+
+	// ---------- ChatHandler ----------
+
+	// channelInfo (3600001)
+	r.Register(&pb.ChatChannelInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ChatChannelInfoRequest)
+		return svc.ChatChannelInfo(context.Background(), ctx.Sess.PlayerID(), req.GetChannel(), req.GetTargetId())
+	})
+	// chatTo (3600002)
+	r.Register(&pb.ChatToRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ChatToRequest)
+		return svc.ChatSend(context.Background(), ctx.Sess.PlayerID(), req.GetChannel(), req.GetTargetId(), req.GetContent())
+	})
 }

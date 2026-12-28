@@ -161,7 +161,7 @@
   - `internal/game/playerspace.go`：`GiftCodeUse` 对齐 `PlayerSpaceHandler.useCode`：表单 POST `backstage.url + /api/canUseCode`（`channelId`=CreateChannel、`code`、`playerId`、`playerName`=nick，`application/x-www-form-urlencoded`）；连接失败/非 2xx → `CODE_UNUSABLE`；返回 JSON `{giftConfigId,tipsCode}`，tipsCode 1/2/3 → `CODE_NOT_FOUND`/`CODE_USED`/`CODE_USE_SAME_TYPE`；JSON 解析失败/null → `REQUEST_FAILED`；`GiftCode` 配置缺失 → `DesignNotFound`；`startTime/endTime` 按 Java 宽松 `yyyy-MM-dd` 本地零点解析（`2024-1-1` 与 `2024-01-01` 均可，空/非法回退当前时间），`now` 不在闭区间 → `CODE_EXPIRE`；奖励 `ThingAddCause(..., NORMAL, GIFTCODE_USE)`（`GameCause` 新增 `GIFTCODE_USE(210001)`）
   - Handler：`GiftCodeUseRequest/Response(210001)`（PlayerSpace）；`testclient` 新增 `giftcode:<code>` 与 210001 打印
   - 验收：e2e_m3c11.sh 31 项通过（mock backstage HTTP 服务校验表单字段/路径/方法/Content-Type；成功奖励金币+100 仙玉+5 与 `ThingChangeMessage` showType=2；tipsCode 1/2/3、未知/空兑换码、配置缺失、过期/未开始日期、HTTP 500、非法 JSON、`null` 响应各错误码与中文 DevTips；`game.language=en` 时 DevTips 取英文列（为空）；创号建 `player_detail.chat_cds={}`；日志无 ERROR/panic）
-  - 未迁：后台 `/api/canUseCode` 的 Go 管理后台实现（当前由原 Java backstage 或 mock 提供，M5 迁移）；聊天冷却使用 `player_detail` 待聊天模块迁入
+  - 未迁：后台 `/api/canUseCode` 的 Go 管理后台实现（当前由原 Java backstage 或 mock 提供，M5 迁移）；聊天冷却已由 M4-D 聊天模块接入 `player_detail`（内存态对齐 Java JvmCache）
 - ✅ 登录豪礼 / 签到 / VIP 经验 `M3-C12`：
   - 设计表：新增 `LoginGift`（`D登录豪礼表_LoginGift`：id/reward 单奖励/bigGift）、`SignGift`（`Q签到表_SignGift`：id/reward）、`Vip`（`VIP配置表_Vip`：首个 `level` 列、needExp/privilege/rewards/currentPrice）
   - `internal/store`：`login_sign`（`LoginSignRepo`，GET/INSERT/UPDATE，`take_*_reward` char(5) bool）；`internal/game/player_detail.go` 同批在 `onPlayerCreate` 创建 `login_sign` 行
@@ -188,6 +188,18 @@
   - 验收：e2e_create.sh 45 项通过（创号后各一对一行存在且默认值正确、mainline_player/mainline_scene/hero/formation 就绪；登录任务推送与 DETAIL 推送 Bag/EquipWear/TrainingCamp/Home/OpenFunction/LoginSign/Vip/DailyWeekly/Achievement 正常；重登行数不重复；删除 bag/equip_wear 后懒重建 `{}`；日志无 ERROR/panic；清理后已迁移 pid 表孤儿行 0）
   - 未迁：上述未迁移模块的创号行；`player_exp_log` 等日志表
 - 下一步：继续 M4 玩法模块（`shop`、`recharge`、`goldenpig` 等；迁移各模块时一并接入其 `createWhenNull` 创号行）
+
+#### M4-D 聊天模块 ✅
+- `internal/store/chat.go`：`chat_world` 表 `ChatWorldRepo.Insert`（自动 id、`insert_time` 秒级、`doubt` char(5) `false`）
+- `internal/game/chat.go`：
+  - `sensitiveMatcher` 对齐 `SensitiveUtil`（`SensitiveService.start` 从 `M敏感词库表统计_SensitiveWords.csv` 加载，首字分组 + 后缀去重 + 长度降序，`has` 去空白后返回首个最长敏感词；`matchAnyPattern` 无正则模式恒 false → `doubt=false`）；`internal/game/chat_test.go` 单测
+  - `chatState`：世界频道历史队列（上限 100，启动不读库，对齐 `hisChatDatas`）与 `player_detail.chat_cds` 冷却表（首次从库读入、`markChatCd` 写 `now+30000` 但不回写库，对齐 Java JvmCache 未 update）
+  - `ChatChannelInfo(3600001)`：频道 1 返回历史 + `getChatCd`；频道 2 跨服（M6）无响应；其余 `CHAT_CHANNEL_MISS(3600002, channel)`
+  - `ChatSend(3600002)`：敏感词 `CHAT_HAS_SENSITIVE(3600001)`；频道 1 写 `chat_world`、组装 `PbChatData`（`time=insert_time` ms）、追加历史并 `pushToAll` 推 `ChatToMessage(3600003)`（doubt 仅本人）；频道 2 不推送（M6）；`markChatCd` 返回 `ChatToResponse{channel, chat_cd}`
+  - `SetBroadcaster`/`pushToAll` 对应 `PlayerContextManager.pushAll`；`gateway.Server.BroadcastPush` 向全部在线会话广播，`cmd/gameserver` 注入
+- `internal/bizerr`：`CHAT_HAS_SENSITIVE(3600001)`/`CHAT_CHANNEL_MISS(3600002)`；Handler：`ChatChannelInfoRequest(3600001)`、`ChatToRequest(3600002)`；`testclient` 新增 3600001..3600003 打印与 `chatinfo:<channel>`/`chatto:<channel>:<content>`/`recv:<ms>` 与 `readOneTimeout`
+- 验收：e2e_chat.sh 29 项通过（真实敏感词表；空历史与 cd=0、player_detail `{}`；发送世界消息 ChatToResponse cd≈now+30000、ChatToMessage 推给发送者与第二个在线客户端、chat_world 行字段与 pb time=insert_time ms、player_detail 不被回写；channelInfo 返回历史与缓存 cd；敏感词 `习二狗` 3600001 不入库不改 cd；频道 3 `CHAT_CHANNEL_MISS` params=[3]；第二条消息历史顺序与 cd2>cd1；日志无 panic/ERROR；孤儿 0）；21 个 e2e 套件全量回归通过
+- 未迁：跨服频道 2 的 `ChatingToCrossService`/`ChatToRpcRequest`/`ChatToRpcResponse`（M6）；`doubt` 正则（当前无配置）；`ChangeName` 敏感词校验（`SensitiveUtil.hasSensitive`）
 
 ### M4 玩法模块逐个迁移
 按客户端功能面板逐模块移植（achievement/arena/chat/dailyWeekly/dayRecharge/dungeon/evil/firstRecharge/friend/goldenpig/handbook/home/loginsign/mail/mainline/openFunction/privilege/promotion/purgatory/rank/recharge/recruit/shop/task/tower/trainingCamp/treasure/village/vip 等）。

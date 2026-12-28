@@ -135,8 +135,8 @@ func main() {
 		}
 		fmt.Printf("-> proto_id=%d id=%d %T\n", pid, msgID, m)
 	}
-	readOne := func() bool {
-		_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
+	readOneTimeout := func(timeout time.Duration) bool {
+		_ = c.SetReadDeadline(time.Now().Add(timeout))
 		_, data, err := c.ReadMessage()
 		if err != nil {
 			fmt.Println("read failed:", err)
@@ -799,9 +799,33 @@ func main() {
 			if proto.Unmarshal(w.Data, r) == nil {
 				fmt.Printf("   AchievementPointRewardResponse: pointRewardId=%d\n", r.GetPointRewardId())
 			}
+		case 3600001:
+			r := &pb.ChatChannelInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				ds := make([]string, 0, len(r.GetChatDatas()))
+				for _, d := range r.GetChatDatas() {
+					ds = append(ds, fmt.Sprintf("{id=%d speakerId=%d nick=%q head=%q sex=%d content=%q vip=%d level=%d time=%d}",
+						d.GetId(), d.GetSpeakerId(), d.GetSpeakerNick(), d.GetHead(), d.GetSex(), d.GetContent(), d.GetVipLevel(), d.GetLevel(), d.GetTime()))
+				}
+				fmt.Printf("   ChatChannelInfoResponse: channel=%d targetId=%d cd=%d datas=[%s]\n",
+					r.GetChannel(), r.GetTargetId(), r.GetChatCd(), strings.Join(ds, ","))
+			}
+		case 3600002:
+			r := &pb.ChatToResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ChatToResponse: channel=%d cd=%d\n", r.GetChannel(), r.GetChatCd())
+			}
+		case 3600003:
+			r := &pb.ChatToMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				d := r.GetChatData()
+				fmt.Printf("   ChatToMessage: channel=%d targetId=%d data={id=%d speakerId=%d nick=%q head=%q sex=%d content=%q vip=%d level=%d time=%d}\n",
+					r.GetChannel(), r.GetTargetId(), d.GetId(), d.GetSpeakerId(), d.GetSpeakerNick(), d.GetHead(), d.GetSex(), d.GetContent(), d.GetVipLevel(), d.GetLevel(), d.GetTime())
+			}
 		}
 		return true
 	}
+	readOne := func() bool { return readOneTimeout(5 * time.Second) }
 	// readUntil reads frames until stopProto (or an error Tips) arrives (or the read fails).
 	readUntil := func(stopProto int32) bool {
 		for {
@@ -1146,6 +1170,24 @@ func main() {
 			case "achpoint":
 				req = &pb.AchievementPointRewardRequest{}
 				stop = 3700003
+			case "chatinfo": // chatinfo:<channel>
+				req = &pb.ChatChannelInfoRequest{Channel: int32(atoi(1))}
+				stop = 3600001
+			case "chatto": // chatto:<channel>:<content>
+				req = &pb.ChatToRequest{Channel: int32(atoi(1)), Content: arg(2)}
+				stop = 3600002
+			case "recv": // recv:<ms>: print pushes arriving during the window
+				end := time.Now().Add(time.Duration(atoi(1)) * time.Millisecond)
+				for {
+					rem := time.Until(end)
+					if rem <= 0 {
+						break
+					}
+					if !readOneTimeout(rem) {
+						break
+					}
+				}
+				continue
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue

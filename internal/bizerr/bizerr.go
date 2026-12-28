@@ -147,6 +147,9 @@ const (
 	EviPosError        int32 = 2500009
 	EviNoRunning       int32 = 2500010
 
+	ChatHasSensitive int32 = 3600001
+	ChatChannelMiss  int32 = 3600002
+
 	AchievementTaskRewardTook int32 = 3700001
 	AchievementTaskUnDone     int32 = 3700002
 	AchievementPointNoMore    int32 = 3700003
@@ -280,6 +283,8 @@ var texts = map[int32]string{
 	EviSpeedupTimeLack:             "炼妖加速已用完",
 	EviPosError:                    "炼妖位置参数错误",
 	EviNoRunning:                   "当前没有正在进行的炼妖",
+	ChatHasSensitive:               "聊天信息含有敏感信息",
+	ChatChannelMiss:                "未找到该聊天频道%s",
 	AchievementTaskRewardTook:      "该成就奖励已经领取",
 	AchievementTaskUnDone:          "该成就还没有达成",
 	AchievementPointNoMore:         "已经没有更多的成就点数奖励",

@@ -390,6 +390,22 @@ func (s *Server) OnlinePlayerIDs() []int64 {
 	return out
 }
 
+// BroadcastPush sends a push message to every currently bound online session
+// (Java PlayerContextManager.pushAll). Failures are logged per session.
+func (s *Server) BroadcastPush(msg proto.Message) {
+	s.mu.Lock()
+	sessions := make([]*session.Session, 0, len(s.online))
+	for _, sess := range s.online {
+		sessions = append(sessions, sess)
+	}
+	s.mu.Unlock()
+	for _, sess := range sessions {
+		if err := sess.SendPush(msg); err != nil {
+			slog.Warn("broadcast push failed", "sid", sess.ID, "err", err)
+		}
+	}
+}
+
 func remoteHost(remoteAddr string) string {
 	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {

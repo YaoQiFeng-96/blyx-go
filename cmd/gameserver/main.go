@@ -92,6 +92,7 @@ func main() {
 		return srv.OnlineSession(playerID) != nil
 	})
 	svc.SetOnlineLister(srv.OnlinePlayerIDs)
+	svc.SetBroadcaster(srv.BroadcastPush)
 	// Java MailSystemService.start(): mail_system rows with post_time 0 take
 	// insert_time as post_time at startup.
 	if err := svc.FixMailSystemPostTime(context.Background()); err != nil {
