@@ -38,6 +38,7 @@ const dayResetHour = 5 // TimeSetting.oClock default: game day resets at 05:00
 type Service struct {
 	cfg        *config.Config
 	db         *sql.DB
+	logDB      *sql.DB
 	tables     *design.Tables
 	players    *store.PlayerRepo
 	serverInfo *store.ServerInfoRepo
@@ -54,6 +55,9 @@ type Service struct {
 	bags            *store.BagRepo
 	resources       *store.ResourceRepo
 	trainingCamp    *store.TrainingCampRepo
+	equips          *store.EquipRepo
+	equipWears      *store.EquipWearRepo
+	equipLogs       *store.EquipLogRepo
 
 	fightingSystems []heroFightingSystem
 	defaultHeroes   map[int32]*pb.PbHero
@@ -80,9 +84,18 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 	if cfg.BackstageURL != "" {
 		reporter = backstage.NewReporter(cfg.BackstageURL)
 	}
+	var logDB *sql.DB
+	if cfg.LogMySQLDSN != "" {
+		if ldb, err := store.Open(cfg.LogMySQLDSN); err == nil {
+			logDB = ldb
+		} else {
+			slog.Warn("open log mysql failed, log tables disabled", "err", err)
+		}
+	}
 	s := &Service{
 		cfg:             cfg,
 		db:              db,
+		logDB:           logDB,
 		tables:          tables,
 		players:         store.NewPlayerRepo(db),
 		serverInfo:      store.NewServerInfoRepo(db),
@@ -98,6 +111,9 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		bags:            store.NewBagRepo(db),
 		resources:       store.NewResourceRepo(db),
 		trainingCamp:    store.NewTrainingCampRepo(db),
+		equips:          store.NewEquipRepo(db),
+		equipWears:      store.NewEquipWearRepo(db),
+		equipLogs:       store.NewEquipLogRepo(logDB),
 		battleCtxs:      map[int64]*battleContext{},
 		currBattle:      map[int64]*battleContext{},
 	}

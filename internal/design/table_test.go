@@ -208,6 +208,45 @@ func TestLoadTables(t *testing.T) {
 			"\"等级\",\"升到下一级需要的经验\"\n"+
 			"\"1\",\"80\"\n"+
 			"\"2\",\"225\"\n")
+	writeCSV(t, dir, "Z装备表_Equip.csv",
+		"\"#name Equip\",\"#unique equipId\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"equipId\",\"bigType\",\"type\",\"name\",\"quality\",\"level\",\"attrs\",\"attrRep\",\"appraise\",\"score\",\"smeltReward\",\"suitId\"\n"+
+			"\"int\",\"int\",\"int\",\"lang\",\"int\",\"int\",\"attr[]\",\"int\",\"int\",\"int\",\"reward[]\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"S\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"装备ID\",\"装备大类\",\"装备小类\",\"装备名称\",\"装备品质\",\"等级限制\",\"装备基础属性\",\"附加属性库\",\"是否需要鉴定\",\"基础评分\",\"分解获得\",\"套装ID\"\n"+
+			"\"3001011\",\"1\",\"1\",\"玄铁短剑\",\"1\",\"10\",\"202#0|203#9\",\"0\",\"0\",\"1200\",\"1#1\",\"0\"\n"+
+			"\"3001041\",\"1\",\"1\",\"玄铁短剑\",\"4\",\"10\",\"202#0|203#18\",\"101001\",\"1\",\"3000\",\"1#1\",\"0\"\n")
+	writeCSV(t, dir, "Z装备品质概率表_EquipRate.csv",
+		"\"#name EquipRate\",\"#unique id\",\"\",\"\"\n"+
+			"\"id\",\"weight\",\"attrDown\",\"attrUp\"\n"+
+			"\"int\",\"int\",\"int\",\"int\"\n"+
+			"\"*\",\"S\",\"*\",\"*\"\n"+
+			"\"序号\",\"随机权重\",\"属性下限\",\"属性上限\"\n"+
+			"\"1\",\"2500\",\"2000\",\"3500\"\n"+
+			"\"2\",\"3000\",\"3500\",\"5500\"\n")
+	writeCSV(t, dir, "Z装备套装属性表_EquipSuitAttr.csv",
+		"\"#name EquipSuitAttr\",\"#unique id\",\"#collector suitId\",\"\"\n"+
+			"\"id\",\"suitId\",\"num\",\"attrs\"\n"+
+			"\"int\",\"int\",\"int\",\"attr\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"套装ID\",\"套装数量\",\"装备套装属性\"\n"+
+			"\"1\",\"1001\",\"2\",\"203#1775\"\n"+
+			"\"2\",\"1001\",\"4\",\"222#1400\"\n")
+	writeCSV(t, dir, "Z装备附加属性库_EquipattrStash.csv",
+		"\"#name EquipattrStash\",\"#unique id\",\"#collector stashId\",\"\",\"\",\"\"\n"+
+			"\"id\",\"stashId\",\"type\",\"max\",\"weight\",\"score\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"库id\",\"属性类型\",\"Max属性值\",\"随机权重\",\"评分\"\n"+
+			"\"1\",\"101001\",\"202\",\"79\",\"500\",\"100\"\n"+
+			"\"2\",\"101001\",\"203\",\"10\",\"500\",\"100\"\n")
+	writeCSV(t, dir, "K快捷购买表_QuickBuying.csv",
+		"\"#name QuickBuying\",\"#unique id\",\"\"\n"+
+			"\"id\",\"num\",\"cost\"\n"+
+			"\"int\",\"int\",\"cost\"\n"+
+			"\"*\",\"*\",\"*\"\n"+
+			"\"道具ID\",\"每份数量\",\"购买消耗\"\n"+
+			"\"1\",\"2\",\"2#1\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -378,6 +417,32 @@ func TestLoadTables(t *testing.T) {
 	}
 	if ft := tb.MainlineTask.FindByPreTask(10001); ft == nil || ft.ID != 10002 {
 		t.Fatalf("find by preTask = %+v", ft)
+	}
+	eq := tb.Equip.Get(3001041)
+	if eq == nil || eq.Type != 1 || eq.Quality != 4 || eq.Level != 10 || eq.AttrRep != 101001 || eq.Appraise != 1 ||
+		eq.Score != 3000 || len(eq.Attrs) != 2 || eq.Attrs[1].Key != 203 || eq.Attrs[1].Value != 18 ||
+		len(eq.SmeltReward) != 1 || eq.SmeltReward[0].Item != 1 {
+		t.Fatalf("equip 3001041 = %+v", eq)
+	}
+	if eq := tb.Equip.Get(3001011); eq == nil || eq.Appraise != 0 || eq.SuitID != 0 {
+		t.Fatalf("equip 3001011 = %+v", eq)
+	}
+	if len(tb.EquipRate.All()) != 2 || tb.EquipRate.All()[1].Weight != 3000 || tb.EquipRate.All()[1].AttrUp != 5500 {
+		t.Fatalf("equip rate = %+v", tb.EquipRate.All())
+	}
+	stash := tb.EquipattrStash.GetInStashCollector(101001)
+	if len(stash) != 2 || stash[0].Type != 202 || stash[0].Max != 79 || stash[0].Weight != 500 || stash[0].Score != 100 {
+		t.Fatalf("equipattr stash = %+v", stash)
+	}
+	if tb.EquipattrStash.GetInStashCollector(999) != nil {
+		t.Fatal("unexpected stash 999")
+	}
+	suit := tb.EquipSuitAttr.GetInSuitCollector(1001)
+	if len(suit) != 2 || suit[0].Num != 2 || !suit[0].HasAttr || suit[0].Attr.Key != 203 || suit[0].Attr.Value != 1775 {
+		t.Fatalf("equip suit attr = %+v", suit)
+	}
+	if qb := tb.QuickBuying.Get(1); qb == nil || qb.Num != 2 || len(qb.Cost) != 1 || qb.Cost[0].Item != 2 || qb.Cost[0].Num != 1 {
+		t.Fatalf("quick buying = %+v", qb)
 	}
 }
 

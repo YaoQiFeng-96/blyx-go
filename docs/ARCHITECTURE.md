@@ -20,11 +20,11 @@ message MessageWrapper {
 
 ### 设计表（CSV）加载
 
-`deploy/config/server-csv/<前缀>_<Name>.csv` 的布局：row0 `#name/#unique id/#index...`、row1 列名（首列 `id`）、row2 类型、row3 `*`/`S`、row4 中文说明、row5 起为数据。Go 侧 `internal/design.LoadTable` 按列名取值（不依赖列序），`Tables` 在启动时加载：
+`deploy/config/server-csv/<前缀>_<Name>.csv` 的布局：row0 `#name/#unique id/#index...`、row1 列名（首列 `id`，`Equip.csv` 为 `equipId`，`LoadTable` 同样兼容）、row2 类型、row3 `*`/`S`、row4 中文说明、row5 起为数据。Go 侧 `internal/design.LoadTable` 按列名取值（不依赖列序），`Tables` 在启动时加载：
 
 | 表 | 用途 |
 |---|---|
-| `3常量表_BattleConst` | 常量：`hero_on_create`、`mainline_box_time`、`troop_init_num`、`hero_init_attr`… |
+| `3常量表_BattleConst` | 常量：`hero_on_create`、`mainline_box_time`、`troop_init_num`、`hero_init_attr`、`equip_attr_numbr`… |
 | `G功能开启表_FunctionOpen` | 功能开启条件（`openCondition` keyv[]：1 等级 / 2 主线开启(废弃) / 3 训练营 / 4 开服天数 / 5 副本 / 6 主线任务） |
 | `J家园产出池等级表_HomeProducePool` | 产出池 `maxStore/produceGap/produce` |
 | `J家园仓库容量表_HomeStoreHouse` | 仓库容量（肉/木/矿） |
@@ -37,18 +37,18 @@ message MessageWrapper {
 | `2技能表_SkillLevel` | 技能等级属性（`nailAttr`）与战力 |
 | `Y英雄觉醒表_HeroAwaken` | 英雄觉醒等级属性 |
 | `M名字随机_NameRandom` | 随机昵称（失败回退内置字库） |
-| `Z主线野外迷雾表_SceneFog` / `Z主线野外传送点表_SceneTeleport` / `Z主线野外NPC表_SceneNpc` | 主线场景交互点（开启消耗/奖励/等级、NPC 交付与奖励及所属区域） |
-| `H采集表_Harvest` | 采集物产出与刷新时间 |
-| `C场景宝箱配置表_MainlineTreasureBox` | Boss 宝箱（type 1，参数为怪物 ID）与地图宝箱（type 2，参数为区域 ID）的随机掉落组（首列为 `idx`，`LoadTable` 兼容） |
-| `D掉落表_ItemRandomPack` | 掉落组：权重行 + `rate#item#num|...`（万分之一概率） |
-| `G怪物表_Monster` | 怪物属性/等级/类型/刷新/固定产出/随机掉落组/技能 |
-| `L离线收益表_OfflineBenefits` | 离线挂机每分钟收益（按挂机 Boss 分组） |
-| `L经验上限表_ExpLimit` | 每日杀怪数区间对应的经验倍率 |
-| `C场景区域表_SceneZone` | 场景区域（`mapData` 地图文件、`safeZone` 复活重置） |
-| `J角色等级表_PlayerLevel` | 角色升级经验（`expStorer` 使用） |
-| `configs/map-server/*.json` | 地图刷怪点 `monster_point` / 采集点 `resource_point`（`internal/design/mapdata.go`，`LoadMapCache` 启动加载；`map.file.path` 配置） |
-
-主线任务/奖励等事件由 `internal/game/task.go` 统一分发（`taskChange{Type, Conditions, TargetNum}`，对应 Java `TaskChange`/`EventBus` 的任务事件；后续玩法模块迁入时直接调用 `emitTaskChanges`）。主线战斗/交互实现集中在 `internal/game/battle.go`、`internal/game/mainline_handler.go`、`internal/game/drop.go`。
+| `C场景区域表_SceneZone` | 场景区域（`mapData` 对应 map-server JSON） |
+| `Z主线野外迷雾表_SceneFog` / `Z主线野外传送点表_SceneTeleport` / `Z主线野外NPC表_SceneNpc` | 主线迷雾/传送点/NPC 解锁消耗与奖励 |
+| `S收割资源类型表_Harvest` | 主线收割物刷新与产出 |
+| `C场景宝箱配置表_MainlineTreasureBox` | 宝箱（type 1 BOSS / 2 地图时间宝箱）随机组 |
+| `D掉落表_ItemRandomPack` | 随机掉落组（`randomPackRow` + `randomPackItem` 1..10000 概率） |
+| `G怪物表_Monster` | 怪物属性/刷新/掉落/固定产出 |
+| `L离线收益表_OfflineBenefits` / `J角色经验获取限制_ExpLimit` | 离线挂机收益与经验衰减 |
+| `J角色等级表_PlayerLevel` | 角色升级经验 |
+| `Z装备表_Equip` / `Z装备品质概率表_EquipRate` | 装备配置（基础属性/附加属性库/分解/套装）与鉴定品质区间权重 |
+| `Z装备附加属性库_EquipattrStash` / `Z装备套装属性表_EquipSuitAttr` | 装备随机词条候选（按 stashId 分组）与套装件数属性 |
+| `K快捷购买表_QuickBuying` | 快捷购买（道具 id → 每份数量 + 消耗） |
+| `map-server/*.json` | 区域刷怪/资源点（`MapCache`） |
 
 复合单元格用 `#` 分隔字段、`|` 分隔对象（对应 Java `X1SeparatorDesignParser`：`reward`/`cost`/`keyv`/`attr` 为 `item#num|item#num`，`int[]` 为 `1#1#1`）。
 
@@ -132,19 +132,18 @@ client ──binary frame──▶ gorilla/websocket
 3. 登录推送：在 `NewService` → `registerModulePushes()` 中 `RegisterPush(PriorityBase|PriorityDetail, order, name, fn)`，fn 返回该模块的消息；`handleLogin` 在响应后依次推 BASE 消息 + `PlayerPushEndMessage`，`PlayerMoreInfoRequest(200010)` 推 DETAIL 消息 + `PlayerMoreInfoEndMessage(200011)`。单个模块出错只记日志跳过（对齐 Java 每 handler try/catch）。
 4. 模块行数据（`formation`/`home`/`open_function`/`mainline_player`/`mainline_scene`）按 Java `createWhenNull` 语义懒建行；JSON 列（`positions`、`producers`、`building_opening`、`function_ids`、`guides`、`task`、`parallel_tasks`、opening 等）字段名与 Java 实体一致，未修改的列原样写回。
 5. 创号事件：`createPlayer` 成功后调用 `onPlayerCreate`（Java `PlayerCreateEvent`：先 `ThingAdd(hero_on_create)` 赠送默认英雄 1020001，再创建主线编队 + 主线首场景 + `mainline_player.curr_scene=1000`，顺序与 Java 一致）。
-6. 道具/货币统一走 `ThingAdd`/`ThingCost`（`internal/game/thing.go`，对应 Java `ThingService`）：按 `Item.kind` 分组到 `thingStorer`，不足时返回对应 TipsCode（金币/钻石/木/肉/矿/背包道具/英雄碎片缺失）；改动后推 `ThingChangeMessage(500002)` 到在线会话（`cmd/gameserver` 启动时通过 `svc.SetPusher` 注入）。
-7. 英雄属性：`heroFightingSystem` 对应 Java 各 `AbstractHeroFightingSystem`（当前仅 `HeroFightingService` 完整，训练营/图鉴/装备/邪物为占位），`settleAttr` + `calculateFighting` 用 float32 运算对齐 Java，`hero.panel_attr` 存 `PbBattleAttr` 的 JSON（键为 proto 字段名）。
+6. 道具/货币统一走 `ThingAdd`/`ThingCost`（`internal/game/thing.go`，对应 Java `ThingService`）：按 `Item.kind` 分组到 `thingStorer`，不足时返回对应 TipsCode（金币/钻石/木/肉/矿/背包道具/英雄碎片缺失）；改动后推 `ThingChangeMessage(500002)` 到在线会话（`cmd/gameserver` 启动时通过 `svc.SetPusher` 注入）。`ThingAddCause` 可额外传 `GameCause`/remark（装备 Storer 用于写 `equip_log`）。
+7. 英雄属性：`heroFightingSystem` 对应 Java 各 `AbstractHeroFightingSystem`（`HeroFightingService` 与 `EquipAttrService` 已实现，训练营/图鉴/邪物为占位），`settleAttr` + `calculateFighting` 用 float32 运算对齐 Java，`hero.panel_attr` 存 `PbBattleAttr` 的 JSON（键为 proto 字段名）。
 8. 定时/事件：后续提供 `internal/schedule`、`internal/eventbus`。
+9. 装备模块（`internal/game/equip.go`）：`EquipStorer`(kind 300) 每件装备生成 `equip` 实例行（上限 200，add/delete 写 `x1_4_log.equip_log_YYYYMM`，`ThingChangeMessage` 的 `PbThing.data` 为 `PbEquip`）；`EquipAttrService` 汇总穿戴装备随机词条 + 配置基础属性 + 套装件数属性（`settleBaseAttr`）；`EquipChange/Verify/Lock/OneClick/Salvage/BatchSalvage` 对齐 `EquipHandler`；`WEAR_EQUIP`/`SALVAGE_EQUIP` 走主线任务事件总线；`EquipWearInfoResponse(1200002)` 为 DETAIL 推送，`BagInfoResponse.equips` 已填充。装备日志使用 `cfg.LogMySQLDSN`（`database.db` 的 `log` 别名），表不存在时自动建 `equip_log_YYYYMM`。
 
 ## 6. 已知差异 / TODO
 
 - 同一账号的并发消息目前按“会话”串行，尚未按 `playerID` 归并 actor（Java 为每玩家一个 actor）；同号两个连接同时操作时靠 `lockPlayer` 兜底。
-- 尚未实现：渠道登录校验、维护白名单、训练营/图鉴/装备/邪物属性系统、`equip`、`player_detail`、`LanguageTips`、其余玩法模块（副本/招募/商店/爬塔/训练营等）handler，以及创号时其余关联表建行。
-- 主线战斗/交互（M3-C3）已实现：战斗上下文保存在 `Service.battleCtxs`（进程内存，`battleMu` 保护），仅 MAINLINE 战斗类型迁移，其他 `battleType` 返回 `RequestFailed("战斗类型N暂未迁移")`；`cleanBattle`（离线 30 分钟回收上下文）、主线每日重置（在线玩家）待补。
-- 地图宝箱（`boxType=2`）随机掉落组 `501501~501505` 含装备（`Item.kind=300`），装备 Storer 迁移前命中装备组会失败；Boss 宝箱（`boxType=1` 的 400501~ 组）仅含资源/道具/英雄/金币可正常领取。
-- 怪物掉落/任务奖励中的角色经验走 `expStorer`（`PlayerLevel` 升级、`OpenFunction` 检查、`ROLE_LEVEL` 任务事件），经验不能作为消耗项。
-- 英雄升级/觉醒已实现；`calculateAttr` 在团队属性变化时会重算全部英雄并推 `HeroFightingChangeMessage`，编队战力同步更新并推 `FormationChangeMessage`；`HeroLogger` 战力日志（x1_4_log）与 `GetNewHeroEvent`/`HeroAwakenEvent` 等事件订阅者待对应模块迁入。
-- `BagInfoResponse.equips` 暂为空（待装备模块）；资源类 `ItemType` 中招募/村庄/炼狱/日常/周常/成就积分通过 `ResourceRepo` 读取对应模块表。
-- `OpenFunction` 的副本条件（type 5）待副本模块迁入；`onFunctionOpen` 已接 `OFFLINE_BENEFITS(10055)`（置 `mainline_player.hang_opened`），其余模块钩子待迁入。
+- 尚未实现：渠道登录校验、维护白名单、训练营/图鉴/邪物属性系统、`bag` 使用道具/快捷购买、`player_detail`、`LanguageTips`、`Mail`、各玩法 handler，以及创号时其余关联表建行（目前 `bag`/`equip_wear`/`hero_troop` 等按需懒建）。
+- 英雄升级/觉醒已实现；`calculateAttr` 在团队属性变化时会重算全部英雄并推 `HeroFightingChangeMessage`，编队战力同步更新并推 `FormationChangeMessage`；`calculateAllHeroAttr` 用于装备变更；`HeroLogger` 战力日志（x1_4_log）与 `HeroUpLevelEvent` 等事件订阅者待对应模块迁入。
+- 装备模块：`BagInfoResponse.equips` 已填充（按 `equip.id` 排序）；装备超 200 上限时 Java 发邮件 `EQUIP_LIMIT`，邮件模块未迁前记 ERROR 并丢弃溢出奖励；`PrivilegeNormal.isEquipSalvageDouble` 分解翻倍恒为 false；`EquipHandler.godFinger`/GM 删除未迁；`WEAR_EQUIP`/`SALVAGE_EQUIP` 主线任务没有对应配置（处理器已按 Java 实现）；资源类 `ItemType` 中招募/村庄/炼狱/日常/周常/成就积分通过 `ResourceRepo` 读取对应模块表。
+- 主线战斗上下文保存在内存（`mainline` battleType）；`cleanBattle`（离线 >30 分钟）与每日重置（露营次数/宝箱数/击杀数）尚未接入；`ThingAdd`/`ThingCost` 已带 GameCause 参数（`ThingAddCause`），其余调用点按需补 cause。
+- `OpenFunction` 的副本条件（type 5）待副本模块迁入；`onFunctionOpen` 目前仅处理 10055 离线收益开启。
 - 改名：敏感词待接入；非首次消耗已接入（`ThingCost` 改名卡）。
 - `gaming-agent` 热更能力不复刻。

@@ -209,4 +209,36 @@ func RegisterModules(r *Registry, svc *game.Service) {
 	r.Register(&pb.MainlineTimeBoxFarawayRequest{}, true, func(ctx *Context) (proto.Message, error) {
 		return svc.MainlineTimeBoxFaraway(context.Background(), ctx.Sess.PlayerID())
 	})
+
+	// ---------- EquipHandler ----------
+
+	// change (1200003)
+	r.Register(&pb.EquipChangeRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.EquipChangeRequest)
+		return svc.EquipChange(context.Background(), ctx.Sess.PlayerID(), req.GetEquipId())
+	})
+	// verify (1200004)
+	r.Register(&pb.EquipVerifyRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.EquipVerifyRequest)
+		return svc.EquipVerify(context.Background(), ctx.Sess.PlayerID(), req.GetEquipId())
+	})
+	// lock (1200005)
+	r.Register(&pb.EquipLockRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.EquipLockRequest)
+		return svc.EquipLock(context.Background(), ctx.Sess.PlayerID(), req.GetEquipId())
+	})
+	// oneClick (1200006)
+	r.Register(&pb.EquipOneClickRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.EquipOneClick(context.Background(), ctx.Sess.PlayerID())
+	})
+	// salvage (1200007)
+	r.Register(&pb.EquipSalvageRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.EquipSalvageRequest)
+		return svc.EquipSalvage(context.Background(), ctx.Sess.PlayerID(), req.GetEquipId())
+	})
+	// batchSalvage (1200008)
+	r.Register(&pb.EquipBatchSalvageRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.EquipBatchSalvageRequest)
+		return svc.EquipBatchSalvage(context.Background(), ctx.Sess.PlayerID(), req.GetEquipId())
+	})
 }

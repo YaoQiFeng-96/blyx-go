@@ -56,7 +56,7 @@
 - 创号事件 `PlayerCreateEvent` / 登录事件 `PlayerLoginEvent`（涉及首充、新手背包、主线等模块）
 - 登录后各模块 BASE 数据推送（目前只推 `PlayerPushEndMessage`）
 - 改名：敏感词校验（`SensitiveUtil` / 渠道 `checkName`）；非首次改名的消耗（改名卡）已在 M3-B 接入
-- `PlayerOneToOneService` 的关联表建行（`player_detail`、`bag` 等）
+- `PlayerOneToOneService` 的关联表建行（`player_detail`、`bag`、`equip_wear` 等在 `createPlayer` 时统一建行；目前按需懒建）
 - 玩家 actor 按 playerID 维度归并（目前是“每会话一个 worker”，同号并发登录瞬间由 `lockPlayer` 兜底；后续模块共享玩家内存态时再引入按 playerID 的 actor/mailbox）
 
 ### M2 后台 HTTP 兼容层 ✅
@@ -84,7 +84,7 @@
 - `internal/game/thing.go`：`ThingService` 语义（`ThingAdd`/`ThingCost`，合并道具、按 `Item.kind` 分组到 Storer，不足抛对应 TipsCode）：
   - 资源 Storer：金币/钻石（`player.gold/diamond`，含后台上报）、木/肉/矿（`home` 字段 + `HomeStoreHouse` 容量上限 + 露营高级仓库加成）、英雄碎片（新建英雄行/已有英雄加碎片，附带首获 `PbHero`）、背包道具（`bag.id_grid_map`）
   - `ThingChangeMessage(500002)` 推送（接入网关在线会话 `SetPusher`）
-  - `PushBag`：`BagInfoResponse(500001)`（DETAIL 推送；背包格子 + 按 `ItemType` 顺序的 12 种货币，装备列表待 equip 模块）
+  - `PushBag`：`BagInfoResponse(500001)`（DETAIL 推送；背包格子 + 按 `ItemType` 顺序的 12 种货币 + 装备列表，装备在 M3-C 补齐）
   - 改名非首次消耗 `player_renick_cost`（改名卡，`ThingCost`）
 - `internal/game/hero.go` + `battleattr.go`：
   - 属性 ID → `PbBattleAttr` 映射、`settleBaseAttr`/`settleAttr` 结算、`calculateFighting`（`fighting_factor`，float32 运算对齐 Java）、技能战力、`buildAttrCalculator`
@@ -98,17 +98,18 @@
 - ✅ 英雄觉醒 `HeroAwakenRequest/Response(700004)`：本体碎片 / 素材英雄品质与碎片校验（700005/700007/700008/700009）、消耗走 `ThingCost`、觉醒等级 +1 重算属性
 - ✅ `HeroService.calculateAttr`：团队属性变化时重算全部英雄，否则只重算当前英雄；`HeroFightingChangeMessage(700003)` 推送；`FormationService.listen(SomeHeroFightingChangeEvent)` 同步编队战力并推 `FormationChangeMessage(1000002)`
 - ✅ 家园交互 handler：`HomeBuildingActivateRequest(1500002)`（建筑解锁交付 `checkSceneOpening` 累计支付，产出池/仓库解锁）、`HomeProducerLevelUpRequest(1500003)`、`HomeTakeProduceRewardRequest(1500004)`（仓库上限截断、`ThingAdd` 领取）；新增 `NpcBuilding` 建筑表、`ThingEnough`/`ThingCount`
-- ✅ 主线战斗 + 主线交互 handler + 任务系统（M3-C3）：
-  - 新设计表（`internal/design/battletables.go`）：`SceneFog`、`SceneTeleport`、`SceneNpc`、`Harvest`、`MainlineTreasureBox`（首列为 `idx`，`LoadTable` 兼容）、`ItemRandomPack`、`Monster`、`OfflineBenefits`、`ExpLimit`、`SceneZone`、`PlayerLevel`；地图刷怪数据 `internal/design/mapdata.go`（`LoadMapCache` 读取 `map.file.path` 下 `*.json`，`mainline` 区域按 `monster_point`/`resource_point` × `max_num` 生成精灵/收割物）
-  - 掉落/随机奖励 `internal/game/drop.go`：`randomRewards`（按掉落组加权抽行再按 rate/10000 抽道具）、`multiplyRewardFloat`（`(int)(long*float)` float32 语义）
-  - 战斗上下文 `internal/game/battle.go`：`battleContext`/`battleTeam`/`battleSprite`，`EnterBattle(300001)`（仅 MAINLINE，其他战斗类型返回“暂未迁移”）、`EnterZone(300002)`、`ZoneInfo(300003)`（安全区重置复活次数并复活英雄、按 `kill_monsters` 移除已击杀 Boss）、`SwitchBattleHero(300101)`、`BattleRevive(300006)`（扣 `mainline_revive_cost`）、`BattleGiveUp(300007)`（主线不允许放弃）、`BattleKillSprite(300008)`（英雄死亡/怪物击杀/掉落/经验/任务事件/Boss 宝箱/开启下一场景推送 `MainlineOpenNextMessage`）、`BattleSettle(300012)`、`BattleRebornSprite(300011)`、`BattleSyncKillMonster(300009)`；`checkBattleEnd`（BATTLING/WAIT_REVIVE/FAIL/ATK_ALL_DEAD_CAMPING）
-  - 主线交互 `internal/game/mainline_handler.go`：`FogOpen(400004)`、`TeleportOpen(400005)`、`NpcOpen(400006)`（奖励与英雄自动上阵）、`SetPortal(400007)`、`UsePortal(400008)`、`Harvest(400010)`、`TaskReward(400011)`、`BoxInfo(400013)`、`TakeBox(400014)`（看广告双倍）、`RefreshBox(400015)`、`StartCamp(400016)`、`EndCamp(400017)`、`ChallengeBoss(400018)`、`OpenCampAdv(400019)`、`KillNum(400020)`、`TakeHangReward(400022)`（离线挂机收益 + 经验上限）、`TimeBoxFaraway(400023)`；登出结算露营时长并准备离线挂机（`onMainlineLogout`）
-  - 任务系统 `internal/game/task.go`：主线任务容器（当前任务 + 并行任务 + 已完成），各 TaskType 处理器（击杀/交互/迷雾/传送/建筑/收集/资源持有/等级/上阵人数等）、`PlayerTaskChangeMessage(1300001)` 推送、`MainlineTaskReward` 切任务与 `OpenFunction` 检查；各事件源已接入（击杀怪物、迷雾、传送、NPC、家园资源变化、升级、领取宝箱、露营、看广告、编队人数、英雄升级/进阶等）
-  - 资源 Storer 补齐：`expStorer`（角色经验 + `PlayerLevel` 自动升级 + `OpenFunction` 检查 + 推送 `PbPlayerExp` + `ROLE_LEVEL` 任务事件）；`OpenFunction` 的 `onFunctionOpen` 钩子接入 `OFFLINE_BENEFITS(10055)` → `mainline_player.hang_opened=true`
-  - 验收：`e2e_mainline.sh`（152 项断言）覆盖建号 → 主线任务 10001~10009 全链路（击杀/领奖/NPC/迷雾/采集/资源持有）→ 下一场景开启 → 场景 1001 迷雾/传送/部分交付/传送门 → 露营击杀 58 怪 + 高级修行 → Boss 宝箱（广告双倍）→ 切换英雄/阵亡/复活/超时复活 → 离线挂机奖励 → FAIL 结算 → 挂机时间上限 → 地图宝箱刷新/超时/远离清除等
-  - 已知限制：`MainlineTreasureBox` 地图宝箱（type 2）的随机组含装备（kind 300），装备模块迁移前 `TakeBox` 命中装备组会失败（e2e 仅覆盖刷新/信息/超时/清除）；`cleanBattle`（离线 30 分钟回收战斗上下文）与主线每日重置（在线玩家）待补
-- 下一步：`equip`（装备 Storer/背包/穿戴/强化，解除地图宝箱装备奖励限制）；`TrainingCampAttrService`/`HandbookFightingService`/`EquipAttrService`/`EvilAttrService` 四个属性系统；`HeroLogger` 战力日志（x1_4_log）；`GetNewHeroEvent`/`HeroAwakenEvent` 订阅者；`cleanBattle` 定时回收与每日重置
+- ✅ 主线战斗/交互 + 任务系统（`6df5a54`）：主线 EnterBattle/EnterZone/ZoneInfo/Kill/Switch/Revive/Settle/GiveUp/Reborn、Fog/Teleport/NPC/Portal/Harvest/TaskReward/BoxInfo/TakeBox/RefreshBox/StartCamp/EndCamp/ChallengeBoss/OpenCampAdv/KillNum/TakeHangReward/TimeBoxFaraway；主线任务容器与处理器、掉落/经验/怪物刷新、地图宝箱、离线挂机（e2e_mainline 152 项）
+- ✅ 装备模块 `M3-C4`：
+  - 设计表：`Equip`（首列 `equipId`，`LoadTable` 兼容）、`EquipRate`、`EquipattrStash`、`EquipSuitAttr`、`QuickBuying`
+  - `internal/store`：`equip`、`equip_wear` 表读写；`EquipLogRepo` 写入 `x1_4_log.equip_log_YYYYMM`（`cfg.LogMySQLDSN`，按月建表）；新增 `IsNoSuchTable`
+  - `internal/game/equip.go`：`EquipService.create`（`appraise=0` 获取时自动鉴定 + 随机词条/评分，`verifyEquip` 对齐 `DropUtil.randomDrop` 权重与 float32 评分）、`EquipAttrService`（穿戴中装备词条/基础属性/套装加成 + `settleBaseAttr`，已接入 `heroFightingSystems` 替换占位）、`EquipWearService`（懒建 `equip_wear`）、`EquipStorer`（kind 300；每件生成实例 + `ThingChangeMessage` 附带 `PbEquip`，200 上限校验，add/delete 写装备日志）
+  - Handler：`EquipChangeRequest(1200003)`（换装/替换/校验 1200009/1200002/1200005/1200010）、`EquipVerifyRequest(1200004)`、`EquipLockRequest(1200005)`、`EquipOneClickRequest(1200006)`（逐部位最高分、无变化返回空）、`EquipSalvageRequest(1200007)`、`EquipBatchSalvageRequest(1200008)`（跳过穿戴/锁定/未鉴定），分解奖励 `NoticeTips`，触发 `WEAR_EQUIP`/`SALVAGE_EQUIP` 任务事件，`calculateAllHeroAttr` 重算全英雄并同步编队战力/装备战力
+  - 推送：`EquipWearInfoResponse(1200002)` DETAIL 推送；`BagInfoResponse.equips` 补齐；`ThingAddCause` 传递 GameCause/remark 写日志（主线各奖励已接入对应 cause）
+  - 验收：e2e_equip.sh 111 项通过（地图宝箱掉落装备、鉴定词条校验、锁/换装/替换/一键/单件与批量分解、套装 2 件属性精确增量、装备日志、DETAIL 推送）
+  - TODO：装备超 200 上限时 Java 走邮件 `MailTemplate.EQUIP_LIMIT`（邮件模块未迁，目前记 ERROR 后丢弃）；`PrivilegeNormal.isEquipSalvageDouble` 分解翻倍未接入（恒 false）；`EquipHandler.godFinger`/GM 删除未迁
+- 下一步：`TrainingCampAttrService`/`HandbookFightingService`/`EvilAttrService` 三个属性系统；`HeroLogger` 战力日志（x1_4_log）；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
 - 后续：`bag` 使用道具/快捷购买、`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
+- 后续：`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
 - 后续：创号补齐各 `PlayerOneToOneService` 关联表行（`training_camp`、`equip_wear` 等）
 
 ### M4 玩法模块逐个迁移

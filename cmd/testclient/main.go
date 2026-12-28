@@ -68,6 +68,19 @@ func main() {
 				sp.GetCx(), sp.GetCy(), sp.GetFogArea(), sp.GetRebornTime(), sp.GetBattleAttr().GetMaxHp(), sp.GetBattleAttr().GetAtk())
 		}
 	}
+	printPbEquip := func(tag string, e *pb.PbEquip) {
+		if e == nil {
+			fmt.Printf("   %s: pbEquip=nil\n", tag)
+			return
+		}
+		subs := make([]string, 0, len(e.GetSubAttrs()))
+		for _, a := range e.GetSubAttrs() {
+			subs = append(subs, fmt.Sprintf("{id=%d attrId=%d value=%d}", a.GetId(), a.GetAttrId(), a.GetValue()))
+		}
+		fmt.Printf("   %s: pbEquip={id=%d identity=%d lock=%v wear=%v appraise=%v score=%d subAttrs=%d [%s]}\n",
+			tag, e.GetId(), e.GetIdentity(), e.GetLock(), e.GetWear(), e.GetAppraise(), e.GetScore(),
+			len(e.GetSubAttrs()), strings.Join(subs, ","))
+	}
 	send := func(m proto.Message) {
 		pid, ok := pbmap.ProtoID(m)
 		if !ok {
@@ -273,15 +286,28 @@ func main() {
 				for _, g := range r.GetResources() {
 					res = append(res, fmt.Sprintf("%d=%d", g.GetItem(), g.GetNum()))
 				}
-				fmt.Printf("   BagInfoResponse: grids=[%s] resources=[%s] equips=%d\n",
-					strings.Join(grids, ","), strings.Join(res, ","), len(r.GetEquips()))
+				eqs := make([]string, 0, len(r.GetEquips()))
+				for _, e := range r.GetEquips() {
+					eqs = append(eqs, fmt.Sprintf("{id=%d identity=%d lock=%v wear=%v appraise=%v score=%d sub=%d}",
+						e.GetId(), e.GetIdentity(), e.GetLock(), e.GetWear(), e.GetAppraise(), e.GetScore(), len(e.GetSubAttrs())))
+				}
+				fmt.Printf("   BagInfoResponse: grids=[%s] resources=[%s] equips=%d equipList=[%s]\n",
+					strings.Join(grids, ","), strings.Join(res, ","), len(r.GetEquips()), strings.Join(eqs, ","))
 			}
 		case 500002:
 			r := &pb.ThingChangeMessage{}
 			if proto.Unmarshal(w.Data, r) == nil {
 				things := make([]string, 0, len(r.GetThings()))
 				for _, t := range r.GetThings() {
-					things = append(things, fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum()))
+					item := fmt.Sprintf("%d x%d", t.GetIdentity(), t.GetNum())
+					// 装备奖励的 data 是 PbEquip（equip id 区间 3000000..3099999）
+					if t.GetIdentity() >= 3000000 && t.GetIdentity() < 3100000 && len(t.GetData()) > 0 {
+						pe := &pb.PbEquip{}
+						if proto.Unmarshal(t.GetData(), pe) == nil && pe.GetIdentity() == t.GetIdentity() {
+							item += fmt.Sprintf("{equipId=%d score=%d appraise=%v}", pe.GetId(), pe.GetScore(), pe.GetAppraise())
+						}
+					}
+					things = append(things, item)
 				}
 				fmt.Printf("   ThingChangeMessage: showType=%d things=[%s]\n", r.GetShowType(), strings.Join(things, ","))
 			}
@@ -472,6 +498,44 @@ func main() {
 			if proto.Unmarshal(w.Data, r) == nil {
 				fmt.Printf("   MainlineOpenNextMessage: currSceneId=%d currOpenNext=%v newScene={id=%d maxStage=%d}\n",
 					r.GetCurrSceneId(), r.GetCurrOpenNext(), r.GetNewScene().GetSceneId(), r.GetNewScene().GetMaxStage())
+			}
+		case 1200002:
+			r := &pb.EquipWearInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   EquipWearInfoResponse: equip_id=%v fighting=%d equipFighting=%d\n",
+					r.GetEquipId(), r.GetFighting(), r.GetEquipFighting())
+			}
+		case 1200003:
+			r := &pb.EquipChangeResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   EquipChangeResponse: equipId=%d fighting=%d equipFighting=%d\n",
+					r.GetEquipId(), r.GetFighting(), r.GetEquipFighting())
+			}
+		case 1200004:
+			r := &pb.EquipVerifyResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				printPbEquip("EquipVerifyResponse", r.GetPbEquip())
+			}
+		case 1200005:
+			r := &pb.EquipLockResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   EquipLockResponse: equipId=%d lock=%v\n", r.GetEquipId(), r.GetLock())
+			}
+		case 1200006:
+			r := &pb.EquipOneClickResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   EquipOneClickResponse: equip_id=%v fighting=%d equipFighting=%d\n",
+					r.GetEquipId(), r.GetFighting(), r.GetEquipFighting())
+			}
+		case 1200007:
+			r := &pb.EquipSalvageResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   EquipSalvageResponse: equipId=%d\n", r.GetEquipId())
+			}
+		case 1200008:
+			r := &pb.EquipBatchSalvageResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   EquipBatchSalvageResponse: equips=%v\n", r.GetEquips())
 			}
 		}
 		return true
@@ -721,6 +785,30 @@ func main() {
 			case "timeboxfaraway":
 				req = &pb.MainlineTimeBoxFarawayRequest{}
 				stop = 400023
+			case "verify": // verify:<equipId>
+				req = &pb.EquipVerifyRequest{EquipId: int64(atoi(1))}
+				stop = 1200004
+			case "equip": // equip:<equipId>
+				req = &pb.EquipChangeRequest{EquipId: int64(atoi(1))}
+				stop = 1200003
+			case "lock": // lock:<equipId>
+				req = &pb.EquipLockRequest{EquipId: int64(atoi(1))}
+				stop = 1200005
+			case "salvage": // salvage:<equipId>
+				req = &pb.EquipSalvageRequest{EquipId: int64(atoi(1))}
+				stop = 1200007
+			case "batchsalvage": // batchsalvage:<id,id,...>
+				var ids []int64
+				for _, s := range strings.Split(arg(1), ",") {
+					if v, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64); err == nil {
+						ids = append(ids, v)
+					}
+				}
+				req = &pb.EquipBatchSalvageRequest{EquipId: ids}
+				stop = 1200008
+			case "oneclick":
+				req = &pb.EquipOneClickRequest{}
+				stop = 1200006
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue

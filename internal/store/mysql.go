@@ -41,6 +41,15 @@ func IsDuplicateKey(err error) bool {
 	return false
 }
 
+// IsNoSuchTable reports whether err is MySQL error 1146 (table doesn't exist).
+func IsNoSuchTable(err error) bool {
+	var me *mysql.MySQLError
+	if errors.As(err, &me) {
+		return me.Number == 1146
+	}
+	return false
+}
+
 func boolStr(b bool) string {
 	if b {
 		return "true"

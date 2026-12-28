@@ -233,7 +233,7 @@ func (s *Service) MainlineNpcOpen(ctx context.Context, pid int64, npcID int32) (
 	if canOpen {
 		delete(openings, npcID)
 		npcs = append(npcs, npcID)
-		receipt, err = s.ThingAdd(ctx, pid, cfg.FinishRewards, NoticeTips)
+		receipt, err = s.ThingAddCause(ctx, pid, cfg.FinishRewards, NoticeTips, GameCauseMainlineNpcOpen, "")
 		if err != nil {
 			return nil, err
 		}
@@ -419,7 +419,7 @@ func (s *Service) MainlineHarvest(ctx context.Context, pid int64, zoneID, harves
 	harvest.RebornTime = now + int64(cfg.RefreshTime)*1000
 	if len(cfg.Produce) > 0 {
 		reward := cfg.Produce[0]
-		if _, err := s.ThingAdd(ctx, pid, []design.Item{reward}, NoticeSilent); err != nil {
+		if _, err := s.ThingAddCause(ctx, pid, []design.Item{reward}, NoticeSilent, GameCauseMainlineHarvest, ""); err != nil {
 			return nil, err
 		}
 		// HomeCollectionResourceEvent
@@ -475,7 +475,7 @@ func (s *Service) MainlineTaskReward(ctx context.Context, pid int64) (*pb.Mainli
 	if err := s.mainlinePlayers.Update(ctx, mp.row); err != nil {
 		return nil, err
 	}
-	if _, err := s.ThingAdd(ctx, pid, cfg.Rewards, NoticeTips); err != nil {
+	if _, err := s.ThingAddCause(ctx, pid, cfg.Rewards, NoticeTips, GameCauseMainlineFinTask, ""); err != nil {
 		return nil, err
 	}
 	s.checkAndPushNewFunctions(ctx, pid)
@@ -554,7 +554,11 @@ func (s *Service) MainlineTakeBox(ctx context.Context, pid int64, boxType int32,
 	if err := s.mainlinePlayers.Update(ctx, mp.row); err != nil {
 		return nil, err
 	}
-	if _, err := s.ThingAdd(ctx, pid, rewards, NoticeTips); err != nil {
+	watchAdRemark := "WatchAd:false"
+	if watchAd {
+		watchAdRemark = "WatchAd:true"
+	}
+	if _, err := s.ThingAddCause(ctx, pid, rewards, NoticeTips, GameCauseMainlineBox, watchAdRemark); err != nil {
 		return nil, err
 	}
 	// MainlineOpenBoxEvent
@@ -724,7 +728,7 @@ func (s *Service) MainlineTakeHangReward(ctx context.Context, pid int64) (*pb.Ma
 	if err := s.mainlinePlayers.Update(ctx, mp.row); err != nil {
 		return nil, err
 	}
-	receipt, err := s.ThingAdd(ctx, pid, rewardList, NoticeNormal)
+	receipt, err := s.ThingAddCause(ctx, pid, rewardList, NoticeNormal, GameCauseMainlineHang, "")
 	if err != nil {
 		return nil, err
 	}

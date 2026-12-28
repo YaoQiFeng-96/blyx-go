@@ -741,7 +741,7 @@ func (s *Service) onKillSprite(ctx context.Context, c *battleContext, spriteIDs 
 					break
 				}
 			}
-			if _, err := s.ThingAdd(ctx, c.playerID, allRewards, NoticeSilent); err != nil {
+			if _, err := s.ThingAddCause(ctx, c.playerID, allRewards, NoticeSilent, GameCauseMainlineDrop, ""); err != nil {
 				return nil, err
 			}
 			// ThingAdd 可能经 home storer 触发了 HAVE_* 任务事件（独立读取并保存了 mainline_player），

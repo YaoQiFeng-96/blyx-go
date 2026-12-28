@@ -217,10 +217,19 @@ func (s *Service) taskProcessorHandle(ctx context.Context, pid int64, task *task
 		}
 		return false
 	case TaskWearEquip:
-		// WearEquipProcessor: the equip module is not migrated yet, so the
-		// player owns no worn equips (count 0).
-		if 0 > task.Process {
-			task.Process = 0
+		// WearEquipProcessor: number of worn equips (wearing values > 0)
+		wear, err := s.getEquipWearEntity(ctx, pid)
+		if err != nil {
+			return false
+		}
+		var count int64
+		for _, equipID := range parseEquipWearing(wear.WearingJSON) {
+			if equipID > 0 {
+				count++
+			}
+		}
+		if count > task.Process {
+			task.Process = count
 			taskCheckFinish(task, cfg.TaskTargetNum)
 			return true
 		}

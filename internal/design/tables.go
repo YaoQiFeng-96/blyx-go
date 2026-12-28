@@ -37,6 +37,11 @@ type Tables struct {
 	ExpLimit            *ExpLimitTable
 	SceneZone           *SceneZoneTable
 	PlayerLevel         *PlayerLevelTable
+	Equip               *EquipTable
+	EquipRate           *EquipRateTable
+	EquipattrStash      *EquipattrStashTable
+	EquipSuitAttr       *EquipSuitAttrTable
+	QuickBuying         *QuickBuyingTable
 	Maps                *MapCache
 }
 
@@ -81,6 +86,11 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"ExpLimit", func(t *Tables, raw *Table) { t.ExpLimit = newExpLimitTable(raw) }},
 		{"SceneZone", func(t *Tables, raw *Table) { t.SceneZone = newSceneZoneTable(raw) }},
 		{"PlayerLevel", func(t *Tables, raw *Table) { t.PlayerLevel = newPlayerLevelTable(raw) }},
+		{"Equip", func(t *Tables, raw *Table) { t.Equip = newEquipTable(raw) }},
+		{"EquipRate", func(t *Tables, raw *Table) { t.EquipRate = newEquipRateTable(raw) }},
+		{"EquipattrStash", func(t *Tables, raw *Table) { t.EquipattrStash = newEquipattrStashTable(raw) }},
+		{"EquipSuitAttr", func(t *Tables, raw *Table) { t.EquipSuitAttr = newEquipSuitAttrTable(raw) }},
+		{"QuickBuying", func(t *Tables, raw *Table) { t.QuickBuying = newQuickBuyingTable(raw) }},
 	}
 	for _, l := range loaders {
 		path, err := FindTableFile(csvPath, l.name)

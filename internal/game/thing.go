@@ -41,7 +41,7 @@ type thingStorer interface {
 	kind() int32
 	lackCode() int32
 	getCount(ctx context.Context, s *Service, pid int64, thingID int32) (int64, error)
-	doAdd(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error)
+	doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, cause int32, remark string) ([]thingDetail, error)
 	doCost(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error)
 }
 
@@ -58,6 +58,7 @@ func (s *Service) registerStorers() {
 		homeResourceStorer{itemKind: design.ItemKindMine, lack: bizerr.MineLack, thingID: 6, field: homeMine, limit: func(c *design.HomeStoreHouseRow) int64 { return c.Mine }},
 		heroStorer{},
 		itemStorer{},
+		equipStorer{},
 	} {
 		s.storers[st.kind()] = st
 	}
@@ -126,6 +127,12 @@ func (s *Service) groupThings(items []design.Item) ([]*thingGroup, error) {
 // ThingAdd ports ThingService.add: grants items/resources to a player and
 // pushes ThingChangeMessage when noticeType != NO.
 func (s *Service) ThingAdd(ctx context.Context, pid int64, items []design.Item, notice int32) (*thingReceipt, error) {
+	return s.ThingAddCause(ctx, pid, items, notice, 0, "")
+}
+
+// ThingAddCause ports ThingService.add with an explicit GameCause/remark (used
+// by storers that write audit logs, e.g. EquipStorer → equip_log).
+func (s *Service) ThingAddCause(ctx context.Context, pid int64, items []design.Item, notice int32, cause int32, remark string) (*thingReceipt, error) {
 	if len(items) == 0 {
 		return &thingReceipt{}, nil
 	}
@@ -141,7 +148,7 @@ func (s *Service) ThingAdd(ctx context.Context, pid int64, items []design.Item, 
 	}
 	receipt := &thingReceipt{}
 	for _, g := range groups {
-		details, err := g.st.doAdd(ctx, s, pid, g.items)
+		details, err := g.st.doAdd(ctx, s, pid, g.items, cause, remark)
 		if err != nil {
 			return nil, err
 		}
@@ -272,7 +279,7 @@ func (goldStorer) getCount(ctx context.Context, s *Service, pid int64, _ int32) 
 	}
 	return p.Gold, nil
 }
-func (goldStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error) {
+func (goldStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, _ int32, _ string) ([]thingDetail, error) {
 	var total int64
 	for _, it := range items {
 		total += it.Num
@@ -323,7 +330,7 @@ func (diamondStorer) getCount(ctx context.Context, s *Service, pid int64, _ int3
 	}
 	return p.Diamond, nil
 }
-func (diamondStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error) {
+func (diamondStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, _ int32, _ string) ([]thingDetail, error) {
 	var total int64
 	for _, it := range items {
 		total += it.Num
@@ -381,7 +388,7 @@ func (expStorer) doCost(ctx context.Context, s *Service, pid int64, items []desi
 	// Java: throw new UnsupportedOperationException("不应该被调用的函数")
 	return nil, fmt.Errorf("exp cannot be cost")
 }
-func (expStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error) {
+func (expStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, _ int32, _ string) ([]thingDetail, error) {
 	var total int64
 	for _, it := range items {
 		total += it.Num
@@ -446,7 +453,7 @@ func (st homeResourceStorer) getCount(ctx context.Context, s *Service, pid int64
 	}
 	return *st.field(h), nil
 }
-func (st homeResourceStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error) {
+func (st homeResourceStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, cause int32, _ string) ([]thingDetail, error) {
 	h, err := s.getHomeEntity(ctx, pid)
 	if err != nil {
 		return nil, err
@@ -526,7 +533,7 @@ func (heroStorer) getCount(ctx context.Context, s *Service, pid int64, thingID i
 	}
 	return h.Fragment, nil
 }
-func (heroStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error) {
+func (heroStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, _ int32, _ string) ([]thingDetail, error) {
 	heroes, err := s.heroes.ListByPid(ctx, pid)
 	if err != nil {
 		return nil, err
@@ -640,7 +647,7 @@ func (itemStorer) getCount(ctx context.Context, s *Service, pid int64, thingID i
 	}
 	return 0, nil
 }
-func (itemStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error) {
+func (itemStorer) doAdd(ctx context.Context, s *Service, pid int64, items []design.Item, _ int32, _ string) ([]thingDetail, error) {
 	b, err := s.getBagEntity(ctx, pid)
 	if err != nil {
 		return nil, err
@@ -751,7 +758,7 @@ func (s *Service) resourceCount(ctx context.Context, pid int64, kind int32) int6
 }
 
 // PushBag ports BagHandler.pushInfo: BagInfoResponse with bag grids, numeric
-// resources and equips. TODO: equips once the equip module is migrated.
+// resources and equips.
 func (s *Service) PushBag(ctx context.Context, playerID int64) (proto.Message, error) {
 	b, err := s.getBagEntity(ctx, playerID)
 	if err != nil {
@@ -772,6 +779,13 @@ func (s *Service) PushBag(ctx context.Context, playerID int64) (proto.Message, e
 	}
 	for _, rt := range bagResourceTypes {
 		resp.Resources = append(resp.Resources, &pb.PbItem{Item: rt.thingID, Num: s.resourceCount(ctx, playerID, rt.kind)})
+	}
+	equips, err := s.listEquips(ctx, playerID)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range equips {
+		resp.Equips = append(resp.Equips, buildPbEquip(e))
 	}
 	return resp, nil
 }

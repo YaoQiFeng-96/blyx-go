@@ -631,3 +631,229 @@ func (r *TrainingCampRepo) ExpertLevel(ctx context.Context, pid int64) (int32, e
 	}
 	return v, err
 }
+
+// ---------- equip ----------
+
+// Equip mirrors the `equip` table (Java module.equip.model.Equip). SubAttrsJSON
+// is the JSON list of EquipAttr{id, attrId, value}.
+type Equip struct {
+	ID           int64
+	Pid          int64
+	Identity     int32
+	Name         string
+	Wear         bool
+	Lock         bool
+	Appraise     bool
+	Score        int64
+	SubAttrsJSON string
+}
+
+// EquipRepo provides CRUD for the equip table (OneToManyService).
+type EquipRepo struct{ db *sql.DB }
+
+func NewEquipRepo(db *sql.DB) *EquipRepo { return &EquipRepo{db: db} }
+
+const equipColumns = "id, pid, identity, COALESCE(name,''), COALESCE(wear,'false'), COALESCE(`lock`,'false'), COALESCE(appraise,'false'), COALESCE(score,0), COALESCE(sub_attrs,'[]')"
+
+func scanEquip(sc rowScanner) (*Equip, error) {
+	e := &Equip{}
+	var wear, lock, appraise string
+	if err := sc.Scan(&e.ID, &e.Pid, &e.Identity, &e.Name, &wear, &lock, &appraise, &e.Score, &e.SubAttrsJSON); err != nil {
+		return nil, err
+	}
+	e.Wear = parseBool(wear)
+	e.Lock = parseBool(lock)
+	e.Appraise = parseBool(appraise)
+	return e, nil
+}
+
+// GetByPidAndID returns the equip of (pid, id) or (nil, nil) (Java
+// repository().getByKeys(pid, id)).
+func (r *EquipRepo) GetByPidAndID(ctx context.Context, pid, id int64) (*Equip, error) {
+	e, err := scanEquip(r.db.QueryRowContext(ctx, "SELECT "+equipColumns+" FROM equip WHERE pid = ? AND id = ? LIMIT 1", pid, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+// ListByPid returns all equips of a player ordered by id.
+func (r *EquipRepo) ListByPid(ctx context.Context, pid int64) ([]*Equip, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+equipColumns+" FROM equip WHERE pid = ? ORDER BY id", pid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Equip
+	for rows.Next() {
+		e, err := scanEquip(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// Insert inserts an equip row and fills e.ID.
+func (r *EquipRepo) Insert(ctx context.Context, e *Equip) error {
+	now := time.Now()
+	res, err := r.db.ExecContext(ctx, `INSERT INTO equip
+		(insert_time, update_time, pid, identity, name, wear, `+"`lock`"+`, appraise, score, sub_attrs)
+		VALUES (?,?,?,?,?,?,?,?,?,?)`,
+		nullTime(now), nullTime(now), e.Pid, e.Identity, e.Name, boolStr(e.Wear), boolStr(e.Lock), boolStr(e.Appraise), e.Score, e.SubAttrsJSON)
+	if err != nil {
+		return err
+	}
+	if id, err := res.LastInsertId(); err == nil {
+		e.ID = id
+	}
+	return nil
+}
+
+// Update persists the mutable fields of an equip row.
+func (r *EquipRepo) Update(ctx context.Context, e *Equip) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE equip SET
+		update_time=?, wear=?, `+"`lock`"+`=?, appraise=?, score=?, sub_attrs=? WHERE id=?`,
+		nullTime(time.Now()), boolStr(e.Wear), boolStr(e.Lock), boolStr(e.Appraise), e.Score, e.SubAttrsJSON, e.ID)
+	return err
+}
+
+// Delete deletes one equip row by id.
+func (r *EquipRepo) Delete(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, "DELETE FROM equip WHERE id = ?", id)
+	return err
+}
+
+// ---------- equip_wear ----------
+
+// EquipWear mirrors the `equip_wear` table (Java module.equip.model.EquipWear):
+// WearingJSON is the JSON map slot -> equip id.
+type EquipWear struct {
+	Pid         int64
+	WearingJSON string
+}
+
+// EquipWearRepo provides CRUD for the equip_wear table.
+type EquipWearRepo struct{ db *sql.DB }
+
+func NewEquipWearRepo(db *sql.DB) *EquipWearRepo { return &EquipWearRepo{db: db} }
+
+// Get returns the row of a player or (nil, nil).
+func (r *EquipWearRepo) Get(ctx context.Context, pid int64) (*EquipWear, error) {
+	w := &EquipWear{}
+	err := r.db.QueryRowContext(ctx, "SELECT pid, COALESCE(wearing,'{}') FROM equip_wear WHERE pid = ? LIMIT 1", pid).
+		Scan(&w.Pid, &w.WearingJSON)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+// Insert inserts an equip_wear row.
+func (r *EquipWearRepo) Insert(ctx context.Context, w *EquipWear) error {
+	now := time.Now()
+	_, err := r.db.ExecContext(ctx, "INSERT INTO equip_wear (insert_time, update_time, pid, wearing) VALUES (?,?,?,?)",
+		nullTime(now), nullTime(now), w.Pid, w.WearingJSON)
+	return err
+}
+
+// Update persists wearing of an equip_wear row.
+func (r *EquipWearRepo) Update(ctx context.Context, w *EquipWear) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE equip_wear SET update_time=?, wearing=? WHERE pid=?",
+		nullTime(time.Now()), w.WearingJSON, w.Pid)
+	return err
+}
+
+// ---------- equip_log (x1_4_log.equip_log_YYYYMM) ----------
+
+// EquipLog mirrors pojo.xiugou.x1.pojo.log.equip.EquipLog.
+type EquipLog struct {
+	InstanceID    int64
+	InstanceData  string
+	OwnerID       int64
+	OwnerName     string
+	ThingID       int32
+	ThingName     string
+	Delta         int64
+	Curr          int64
+	GameCause     int32
+	GameCauseText string
+	Time          time.Time
+	Remark        string
+}
+
+// EquipLogRepo inserts equip_log_YYYYMM rows into the log database.
+type EquipLogRepo struct {
+	db *sql.DB
+}
+
+func NewEquipLogRepo(db *sql.DB) *EquipLogRepo {
+	if db == nil {
+		return nil
+	}
+	return &EquipLogRepo{db: db}
+}
+
+// Insert writes logs into the monthly table of log.Time (created on demand).
+func (r *EquipLogRepo) Insert(ctx context.Context, logs []EquipLog) error {
+	if r == nil || r.db == nil || len(logs) == 0 {
+		return nil
+	}
+	table := "equip_log_" + logs[0].Time.Format("200601")
+	if err := r.insertRows(ctx, table, logs); err != nil {
+		if !IsNoSuchTable(err) {
+			return err
+		}
+		if cerr := r.createTable(ctx, table); cerr != nil {
+			return cerr
+		}
+		return r.insertRows(ctx, table, logs)
+	}
+	return nil
+}
+
+func (r *EquipLogRepo) insertRows(ctx context.Context, table string, logs []EquipLog) error {
+	now := time.Now()
+	for i := range logs {
+		l := &logs[i]
+		_, err := r.db.ExecContext(ctx, `INSERT INTO `+table+`
+			(insert_time, update_time, instance_id, instance_data, owner_id, owner_name, thing_id, thing_name,
+			 delta, curr, game_cause, game_cause_text, time, remark)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			nullTime(now), nullTime(now), l.InstanceID, l.InstanceData, l.OwnerID, l.OwnerName, l.ThingID, l.ThingName,
+			l.Delta, l.Curr, l.GameCause, l.GameCauseText, nullTime(l.Time), l.Remark)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *EquipLogRepo) createTable(ctx context.Context, table string) error {
+	_, err := r.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS `+table+` (
+		insert_time datetime DEFAULT NULL COMMENT '插入时间',
+		update_time datetime DEFAULT NULL COMMENT '更新时间',
+		instance_id bigint DEFAULT '0' COMMENT '实物的ID',
+		instance_data text COMMENT '实物的数据',
+		id bigint NOT NULL AUTO_INCREMENT COMMENT '日志ID',
+		owner_id bigint DEFAULT '0' COMMENT '持有者ID',
+		owner_name varchar(255) DEFAULT '' COMMENT '持有者名字',
+		thing_id int DEFAULT '0' COMMENT '物品标识',
+		thing_name varchar(255) DEFAULT '' COMMENT '物品名称',
+		delta bigint DEFAULT '0' COMMENT '变化量',
+		curr bigint DEFAULT '0' COMMENT '变化后的当前量',
+		game_cause int DEFAULT '0' COMMENT '游戏事件',
+		game_cause_text varchar(255) DEFAULT '' COMMENT '游戏事件',
+		time datetime DEFAULT NULL COMMENT '发生时间',
+		remark varchar(255) DEFAULT '' COMMENT '备注信息',
+		PRIMARY KEY (id)
+	) ENGINE=InnoDB AUTO_INCREMENT=400000001 DEFAULT CHARSET=utf8mb4 COMMENT='装备日志表'`)
+	return err
+}

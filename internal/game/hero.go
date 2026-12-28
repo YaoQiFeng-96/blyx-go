@@ -102,7 +102,7 @@ func (s *Service) initFightingSystems() {
 		baseFightingSystem{},
 		stubFightingSystem{scopeTrainingCamp}, // TODO: TrainingCampAttrService（训练营普通/高级属性）
 		stubFightingSystem{scopeHandbook},     // TODO: HandbookFightingService
-		stubFightingSystem{scopeEquip},        // TODO: EquipAttrService
+		equipAttrSystem{},                     // EquipAttrService
 		stubFightingSystem{scopeEvilCatalog},  // TODO: EvilAttrService
 	}
 }
@@ -344,6 +344,46 @@ func (s *Service) fillEquipRelicFighting(ctx context.Context, hero *store.Hero, 
 	hero.EquipFighting = calc.newFighting - noEquip.newFighting
 	noRelic := s.buildAttrCalculator(ctx, hero, noRelicTroop, scopeRelic, true)
 	hero.RelicFighting = calc.newFighting - noRelic.newFighting
+}
+
+// calculateAllHeroAttr ports HeroService.calculateAllHeroAttr(playerId,
+// gameCause): always refreshes hero_troop.troop_attr then recalculates every
+// owned hero whose fighting changed (used by equip changes).
+func (s *Service) calculateAllHeroAttr(ctx context.Context, pid int64) error {
+	troopAttr := s.calculateTroopAttr(ctx, pid, 0, false)
+	troop, err := s.getHeroTroopEntity(ctx, pid)
+	if err != nil {
+		return err
+	}
+	troop.TroopAttrJSON = battleAttrToJSON(troopAttr)
+	if err := s.heroTroops.Update(ctx, troop); err != nil {
+		return err
+	}
+	noEquipTroop := s.calculateTroopAttr(ctx, pid, scopeEquip, true)
+	noRelicTroop := s.calculateTroopAttr(ctx, pid, scopeRelic, true)
+
+	heroes, err := s.heroes.ListByPid(ctx, pid)
+	if err != nil {
+		return err
+	}
+	var changed []*store.Hero
+	oldFighting := map[int32]int64{}
+	for _, h := range heroes {
+		calc := s.buildAttrCalculator(ctx, h, troopAttr, 0, false)
+		if calc.oldFighting == calc.newFighting {
+			continue
+		}
+		old := h.Fighting
+		h.Fighting = calc.newFighting
+		h.PanelAttrJSON = battleAttrToJSON(calc.battleAttr)
+		noEquip := s.buildAttrCalculator(ctx, h, noEquipTroop, scopeEquip, true)
+		h.EquipFighting = calc.newFighting - noEquip.newFighting
+		noRelic := s.buildAttrCalculator(ctx, h, noRelicTroop, scopeRelic, true)
+		h.RelicFighting = calc.newFighting - noRelic.newFighting
+		changed = append(changed, h)
+		oldFighting[h.Identity] = old
+	}
+	return s.afterHerosFightingChange(ctx, pid, changed, oldFighting)
 }
 
 // calculateAttr ports HeroService.calculateAttr(hero, gameCause, remark): when

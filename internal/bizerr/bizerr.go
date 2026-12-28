@@ -43,6 +43,18 @@ const (
 	BattleZoneNotInit      int32 = 300015
 	BattleParamMiss        int32 = 300016
 
+	EquipLack                 int32 = 1200001
+	EquipUnidentified         int32 = 1200002
+	EquipIdentified           int32 = 1200003
+	EquipNoRequiredIdentified int32 = 1200004
+	EquipPlayerLevelLack      int32 = 1200005
+	EquipTakeOff              int32 = 1200006
+	EquipLock                 int32 = 1200007
+	EquipSalvageFail          int32 = 1200008
+	EquipDataError            int32 = 1200009
+	EquipWearing              int32 = 1200010
+	EquipLimit                int32 = 1200011
+
 	Camping                 int32 = 400001
 	NotCamping              int32 = 400002
 	MainlineNoTheScene      int32 = 400003
@@ -120,6 +132,17 @@ var texts = map[int32]string{
 	BattlePosCantRepeat:            "出战站位不能重复",
 	BattleZoneNotInit:              "区域%s数据还没有请求初始化",
 	BattleParamMiss:                "缺少战斗参数",
+	EquipLack:                      "没有该装备",
+	EquipUnidentified:              "该装备未鉴定",
+	EquipIdentified:                "该装备已鉴定",
+	EquipNoRequiredIdentified:      "该装备不需要鉴定",
+	EquipPlayerLevelLack:           "玩家等级不足",
+	EquipTakeOff:                   "装备需要先脱下",
+	EquipLock:                      "装备已锁定，无法分解",
+	EquipSalvageFail:               "分解装备失败",
+	EquipDataError:                 "装备数据错误，未找到ID为%s的装备",
+	EquipWearing:                   "已经穿戴该装备",
+	EquipLimit:                     "装备背包无法容纳奖励中的所有装备，请清理装备背包",
 	Camping:                        "当前已经在露营中",
 	NotCamping:                     "当前不在露营中",
 	MainlineNoTheScene:             "主线场景未定义该地图%s",
