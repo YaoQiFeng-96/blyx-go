@@ -746,6 +746,35 @@ func main() {
 			if proto.Unmarshal(w.Data, r) == nil {
 				printMails("MailPushMessage", r.GetMails())
 			}
+		case 1400001:
+			r := &pb.DailyWeeklyInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				dt := make([]string, 0, len(r.GetDailyTasks()))
+				for _, t := range r.GetDailyTasks() {
+					dt = append(dt, fmt.Sprintf("{id=%d progress=%d status=%d}", t.GetId(), t.GetProgress(), t.GetStatus()))
+				}
+				wt := make([]string, 0, len(r.GetWeeklyTasks()))
+				for _, t := range r.GetWeeklyTasks() {
+					wt = append(wt, fmt.Sprintf("{id=%d progress=%d status=%d}", t.GetId(), t.GetProgress(), t.GetStatus()))
+				}
+				fmt.Printf("   DailyWeeklyInfoResponse: dayPoints=%d weekPoints=%d dayReward=%v weekReward=%v dailyReset=%d weeklyReset=%d dailyTasks=[%s] weeklyTasks=[%s]\n",
+					r.GetDayPoints(), r.GetWeekPoints(), r.GetDayPointReward(), r.GetWeekPointReward(),
+					r.GetDailyResetTime(), r.GetWeeklyResetTime(), strings.Join(dt, ","), strings.Join(wt, ","))
+			}
+		case 1400002:
+			r := &pb.DailyWeeklyRewardResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				ts := make([]string, 0, len(r.GetTasks()))
+				for _, t := range r.GetTasks() {
+					ts = append(ts, fmt.Sprintf("{id=%d progress=%d status=%d}", t.GetId(), t.GetProgress(), t.GetStatus()))
+				}
+				fmt.Printf("   DailyWeeklyRewardResponse: type=%d points=%d tasks=[%s]\n", r.GetType(), r.GetPoints(), strings.Join(ts, ","))
+			}
+		case 1400003:
+			r := &pb.DailyWeeklyBoxResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   DailyWeeklyBoxResponse: type=%d boxNums=%v\n", r.GetType(), r.GetBoxNums())
+			}
 		}
 		return true
 	}
@@ -1081,6 +1110,12 @@ func main() {
 			case "mailread": // mailread:<mailId>
 				req = &pb.MailReadRequest{Id: int64(atoi(1))}
 				stop = 600006
+			case "dwreward": // dwreward:<type> 1日常 2周常
+				req = &pb.DailyWeeklyRewardRequest{Type: int32(atoi(1))}
+				stop = 1400002
+			case "dwbox": // dwbox:<type> 1日常 2周常
+				req = &pb.DailyWeeklyBoxRequest{Type: int32(atoi(1))}
+				stop = 1400003
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue

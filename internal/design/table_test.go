@@ -431,6 +431,24 @@ func TestLoadTables(t *testing.T) {
 			"\"1\",\"系统邮件\",\"1\",\"SHOW\",\"SHOW\",\"{0}\",\"{0}\"\n"+
 			"\"999\",\"测试邮件\",\"10\",\"PLAYER\",\"PLAYER#SHOW\",\"玩家{0}的测试邮件\",\"尊敬的{0}，{1}\"\n"+
 			"\"1200001\",\"装备背包超限\",\"2\",\"\",\"\",\"装备背包容量超限\",\"以下是无法添加到背包的装备\"\n")
+	writeCSV(t, dir, "R日常周常任务表_DailyWeeklyTask.csv",
+		"\"#name DailyWeeklyTask\",\"#unique id\",\"#collector type\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"type\",\"taskType\",\"taskParams\",\"taskTargetNum\",\"rewardPoints\"\n"+
+			"\"int\",\"int\",\"string\",\"int[]\",\"long\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"任务ID\",\"日常周常\",\"任务类型\",\"任务参数\",\"任务完成目标数量\",\"奖励\"\n"+
+			"\"10001\",\"1\",\"LOGIN\",\"\",\"1\",\"101#10|1#50\"\n"+
+			"\"10006\",\"1\",\"KILL_TYPE_MONSTER\",\"1\",\"200\",\"101#10|5#20\"\n"+
+			"\"20001\",\"2\",\"LOGIN_FIRST_EVERYDAY\",\"\",\"5\",\"102#200|1#200\"\n")
+	writeCSV(t, dir, "R日常周常活跃宝箱_DailyWeeklyGiftBox.csv",
+		"\"#name DailyWeeklyGiftBox\",\"#unique id\",\"#index type rewardNum\",\"#collector type\",\"\"\n"+
+			"\"id\",\"type\",\"rewardNum\",\"points\",\"rewards\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"编号\",\"任务类型\",\"奖励序号\",\"活跃度\",\"任务奖励\"\n"+
+			"\"1\",\"1\",\"1\",\"20\",\"1#50|2001003#3\"\n"+
+			"\"2\",\"1\",\"2\",\"40\",\"2#10|5#50\"\n"+
+			"\"6\",\"2\",\"1\",\"200\",\"1#100|5#200\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -848,6 +866,48 @@ func TestLoadTables(t *testing.T) {
 	}
 	if tb.Mail.Get(2) != nil || len(tb.Mail.All()) != 3 {
 		t.Fatalf("mail table = %+v", tb.Mail.All())
+	}
+	dw1 := tb.DailyWeeklyTask.Get(10001)
+	if dw1 == nil || dw1.Type != 1 || dw1.TaskType != "LOGIN" || len(dw1.TaskParams) != 0 || dw1.TaskTargetNum != 1 ||
+		len(dw1.RewardPoints) != 2 || dw1.RewardPoints[0].Item != 101 || dw1.RewardPoints[0].Num != 10 ||
+		dw1.RewardPoints[1].Item != 1 || dw1.RewardPoints[1].Num != 50 {
+		t.Fatalf("daily weekly task 10001 = %+v", dw1)
+	}
+	dw6 := tb.DailyWeeklyTask.Get(10006)
+	if dw6 == nil || len(dw6.TaskParams) != 1 || dw6.TaskParams[0] != 1 || dw6.TaskTargetNum != 200 {
+		t.Fatalf("daily weekly task 10006 = %+v", dw6)
+	}
+	if tb.DailyWeeklyTask.Get(10002) != nil || len(tb.DailyWeeklyTask.All()) != 3 {
+		t.Fatalf("daily weekly task table = %+v", tb.DailyWeeklyTask.All())
+	}
+	if cols := tb.DailyWeeklyTask.Collector(1); len(cols) != 2 || cols[0].ID != 10001 || cols[1].ID != 10006 {
+		t.Fatalf("daily weekly task collector 1 = %+v", cols)
+	}
+	if cols := tb.DailyWeeklyTask.Collector(2); len(cols) != 1 || cols[0].ID != 20001 {
+		t.Fatalf("daily weekly task collector 2 = %+v", cols)
+	}
+	if cols := tb.DailyWeeklyTask.Collector(3); cols != nil {
+		t.Fatalf("daily weekly task collector 3 = %+v", cols)
+	}
+	gb1 := tb.DailyWeeklyGiftBox.Get(1)
+	if gb1 == nil || gb1.Type != 1 || gb1.RewardNum != 1 || gb1.Points != 20 || len(gb1.Rewards) != 2 ||
+		gb1.Rewards[0].Item != 1 || gb1.Rewards[0].Num != 50 || gb1.Rewards[1].Item != 2001003 || gb1.Rewards[1].Num != 3 {
+		t.Fatalf("gift box 1 = %+v", gb1)
+	}
+	if cols := tb.DailyWeeklyGiftBox.Collector(1); len(cols) != 2 || cols[0].ID != 1 || cols[1].ID != 2 {
+		t.Fatalf("gift box collector 1 = %+v", cols)
+	}
+	if cols := tb.DailyWeeklyGiftBox.Collector(2); len(cols) != 1 || cols[0].ID != 6 {
+		t.Fatalf("gift box collector 2 = %+v", cols)
+	}
+	if cols := tb.DailyWeeklyGiftBox.Collector(3); cols != nil {
+		t.Fatalf("gift box collector 3 = %+v", cols)
+	}
+	if gb := tb.DailyWeeklyGiftBox.FindByTypeRewardNum(2, 1); gb == nil || gb.ID != 6 {
+		t.Fatalf("gift box find (2,1) = %+v", gb)
+	}
+	if gb := tb.DailyWeeklyGiftBox.FindByTypeRewardNum(2, 2); gb != nil {
+		t.Fatalf("gift box find (2,2) = %+v", gb)
 	}
 }
 

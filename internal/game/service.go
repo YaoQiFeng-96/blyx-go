@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 	"github.com/YaoQiFeng-96/blyx-go/internal/backstage"
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
@@ -73,6 +75,8 @@ type Service struct {
 	mailSystems     *store.MailSystemRepo
 	mailSystemRslts *store.MailSystemResultRepo
 	mailLogs        *store.MailLogRepo
+	dailyTasks      *store.DailyTaskRepo
+	weeklyTasks     *store.WeeklyTaskRepo
 
 	events *eventbus.Bus
 
@@ -148,6 +152,8 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		mailSystems:     store.NewMailSystemRepo(db),
 		mailSystemRslts: store.NewMailSystemResultRepo(db),
 		mailLogs:        store.NewMailLogRepo(logDB),
+		dailyTasks:      store.NewDailyTaskRepo(db),
+		weeklyTasks:     store.NewWeeklyTaskRepo(db),
 		events:          eventbus.New(),
 		battleCtxs:      map[int64]*battleContext{},
 		currBattle:      map[int64]*battleContext{},
@@ -240,6 +246,11 @@ type LoginResult struct {
 	IsCreate      bool
 	OpenDay       int32
 	ForbidEndTime int64
+	// Pushes are the PlayerTaskChangeMessage pushes produced by the
+	// PlayerCreateEvent/PlayerLoginEvent ITaskEvent changes (Java login()
+	// posts the events after addToOnline, before the BASE pushes). The handler
+	// queues them right after BindPlayer.
+	Pushes []proto.Message
 }
 
 // Login ports PlayerHandler.login(PlayerContext, LoginRequest).
@@ -276,6 +287,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 	}
 	now := time.Now()
 	isCreate := false
+	var pushes []proto.Message
 	if p == nil {
 		np, err := s.createPlayer(ctx, openID, in, now)
 		if err != nil {
@@ -283,6 +295,12 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 		}
 		p = np
 		isCreate = true
+		// Java PlayerHandler.login: post(PlayerCreateEvent)
+		// -> TaskChange LOGIN_FIRST_EVERYDAY + LOGIN.
+		pushes = s.collectTaskChangeMessages(ctx, p.ID, []taskChange{
+			taskChangeOfDefault(TaskLoginFirstEveryday),
+			taskChangeOfDefault(TaskLogin),
+		})
 	} else {
 		unlock := s.lockPlayer(p.ID)
 		defer unlock()
@@ -290,6 +308,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 		if !p.ForbidEndTime.IsZero() && now.Before(p.ForbidEndTime) {
 			return &LoginResult{Status: pb.LoginStatus_FORBID, ForbidEndTime: p.ForbidEndTime.UnixMilli()}, nil
 		}
+		lastLogin := p.LastLoginTime
 		p.Online = true
 		p.LastLoginTime = now
 		p.LoginIP = in.RemoteIP
@@ -298,6 +317,13 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 		if err := s.players.Update(ctx, p); err != nil {
 			return nil, err
 		}
+		// Java PlayerHandler.login: post(PlayerLoginEvent.of(player, !sameDay)):
+		// first login of the day -> LOGIN_FIRST_EVERYDAY, otherwise LOGIN.
+		if sameGameDay(lastLogin, now) {
+			pushes = s.collectTaskChangeMessages(ctx, p.ID, []taskChange{taskChangeOfDefault(TaskLogin)})
+		} else {
+			pushes = s.collectTaskChangeMessages(ctx, p.ID, []taskChange{taskChangeOfDefault(TaskLoginFirstEveryday)})
+		}
 	}
 	s.reportPlayer(p)
 	return &LoginResult{
@@ -305,6 +331,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*LoginResult, error
 		Player:   p,
 		IsCreate: isCreate,
 		OpenDay:  s.openedDay(si, now),
+		Pushes:   pushes,
 	}, nil
 }
 
@@ -331,6 +358,7 @@ func (s *Service) EasyLogin(ctx context.Context, serverID int32, openID, deviceT
 	unlock := s.lockPlayer(p.ID)
 	defer unlock()
 	now := time.Now()
+	lastLogin := p.LastLoginTime
 	p.Online = true
 	p.LastLoginTime = now
 	p.LoginIP = remoteIP
@@ -339,12 +367,20 @@ func (s *Service) EasyLogin(ctx context.Context, serverID int32, openID, deviceT
 	if err := s.players.Update(ctx, p); err != nil {
 		return nil, err
 	}
+	// Java easyLogin -> PlayerLoginMessage(isCreate=false) -> PlayerLoginEvent.
+	var pushes []proto.Message
+	if sameGameDay(lastLogin, now) {
+		pushes = s.collectTaskChangeMessages(ctx, p.ID, []taskChange{taskChangeOfDefault(TaskLogin)})
+	} else {
+		pushes = s.collectTaskChangeMessages(ctx, p.ID, []taskChange{taskChangeOfDefault(TaskLoginFirstEveryday)})
+	}
 	s.reportPlayer(p)
 	return &LoginResult{
 		Status:   pb.LoginStatus_NORMAL,
 		Player:   p,
 		IsCreate: false,
 		OpenDay:  s.openedDay(si, now),
+		Pushes:   pushes,
 	}, nil
 }
 

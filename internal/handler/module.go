@@ -367,4 +367,17 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.MailReadRequest)
 		return svc.MailRead(context.Background(), ctx.Sess.PlayerID(), req.GetId())
 	})
+
+	// ---------- DailyWeeklyHandler ----------
+
+	// dailyWeeklyReward (1400002)
+	r.Register(&pb.DailyWeeklyRewardRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.DailyWeeklyRewardRequest)
+		return svc.DailyWeeklyReward(context.Background(), ctx.Sess.PlayerID(), req.GetType())
+	})
+	// dailyWeeklyBox (1400003)
+	r.Register(&pb.DailyWeeklyBoxRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.DailyWeeklyBoxRequest)
+		return svc.DailyWeeklyBox(context.Background(), ctx.Sess.PlayerID(), req.GetType())
+	})
 }

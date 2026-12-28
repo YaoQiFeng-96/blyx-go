@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"sort"
 
+	"google.golang.org/protobuf/proto"
+
 	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
 )
@@ -16,8 +18,12 @@ const (
 	taskEmpty int32 = 2
 )
 
-// TaskSystemMainline is PbTaskSystemType.MAINLINE (PlayerTaskChangeMessage).
-const taskSystemMainline int32 = 1
+// Task system types (PbTaskSystemType / module.task.TaskSystem).
+const (
+	taskSystemMainline int32 = 1
+	taskSystemDaily    int32 = 2
+	taskSystemWeekly   int32 = 3
+)
 
 // Task type identities (module.task.TaskType).
 const (
@@ -97,16 +103,34 @@ func taskCheckFinish(task *taskData, goal int64) {
 	}
 }
 
-func taskConfigParam(cfg *design.MainlineTaskRow, idx int) int64 {
-	if cfg == nil || idx < 0 || idx >= len(cfg.TaskParams) {
+// taskConfigView is the ITaskConfig subset used by the task processors
+// (identity=taskType, needConditions=taskParams, targetNum=taskTargetNum).
+// Both the mainline and the daily/weekly task config rows map onto it.
+type taskConfigView struct {
+	TaskType      string
+	TaskParams    []int64
+	TaskTargetNum int64
+}
+
+func mainlineTaskView(cfg *design.MainlineTaskRow) taskConfigView {
+	return taskConfigView{TaskType: cfg.TaskType, TaskParams: cfg.TaskParams, TaskTargetNum: cfg.TaskTargetNum}
+}
+
+func dailyWeeklyTaskView(cfg *design.DailyWeeklyTaskRow) taskConfigView {
+	return taskConfigView{TaskType: cfg.TaskType, TaskParams: cfg.TaskParams, TaskTargetNum: cfg.TaskTargetNum}
+}
+
+func taskConfigParam(cfg taskConfigView, idx int) int64 {
+	if idx < 0 || idx >= len(cfg.TaskParams) {
 		return -1 << 62
 	}
 	return cfg.TaskParams[idx]
 }
 
 // taskProcessorHandle ports the AbstractTaskEventProcessor subclasses of all
-// task types used by MainlineTask.csv. It reports whether the task changed.
-func (s *Service) taskProcessorHandle(ctx context.Context, pid int64, task *taskData, ch taskChange, cfg *design.MainlineTaskRow) bool {
+// task types used by MainlineTask.csv and DailyWeeklyTask.csv. It reports
+// whether the task changed.
+func (s *Service) taskProcessorHandle(ctx context.Context, pid int64, task *taskData, ch taskChange, cfg taskConfigView) bool {
 	if task.Status == taskDone || task.Status == taskEmpty {
 		return false
 	}
@@ -247,7 +271,7 @@ func (s *Service) applyTaskChanges(ctx context.Context, pid int64, mp *mainlineP
 	}
 	type wrapper struct {
 		task *taskData
-		cfg  *design.MainlineTaskRow
+		cfg  taskConfigView
 	}
 	byType := map[string][]*wrapper{}
 	var tasks []*taskData
@@ -274,7 +298,7 @@ func (s *Service) applyTaskChanges(ctx context.Context, pid int64, mp *mainlineP
 		}
 		for _, ch := range changes {
 			if cfg.TaskType == ch.Type {
-				byType[ch.Type] = append(byType[ch.Type], &wrapper{task: t, cfg: cfg})
+				byType[ch.Type] = append(byType[ch.Type], &wrapper{task: t, cfg: mainlineTaskView(cfg)})
 				break
 			}
 		}
@@ -304,42 +328,77 @@ func saveTaskFields(mp *mainlinePlayerData) {
 // persistTaskChanges ports PlayerTaskSystem.onChangeTask: save the entity, push
 // PlayerTaskChangeMessage(1300001).
 func (s *Service) persistTaskChanges(ctx context.Context, pid int64, mp *mainlinePlayerData, changed []*taskData) {
+	if msg := s.persistTaskChangesMsg(ctx, pid, mp, changed); msg != nil {
+		s.pushToPlayer(pid, msg)
+	}
+}
+
+// persistTaskChangesMsg saves the mainline task changes and returns the
+// PlayerTaskChangeMessage to push (nil when nothing changed or the save failed).
+func (s *Service) persistTaskChangesMsg(ctx context.Context, pid int64, mp *mainlinePlayerData, changed []*taskData) *pb.PlayerTaskChangeMessage {
 	if len(changed) == 0 {
-		return
+		return nil
 	}
 	saveTaskFields(mp)
 	if err := s.mainlinePlayers.Update(ctx, mp.row); err != nil {
 		slog.Error("save mainline player task changes failed", "playerID", pid, "err", err)
-		return
+		return nil
 	}
 	msg := &pb.PlayerTaskChangeMessage{}
 	msg.TaskSystemType = taskSystemMainline
 	for _, t := range changed {
 		msg.Tasks = append(msg.Tasks, buildPbTask(*t))
 	}
-	s.pushToPlayer(pid, msg)
+	return msg
 }
 
-// emitTaskChanges loads the MAINLINE task container and applies an event's
-// task changes (Java EventBus.post(ITaskEvent)).
+// emitTaskChanges loads every task container (MAINLINE, DAILY_TASK,
+// WEEKLY_TASK — Java AbstractTaskSystem.listen subscribes to ITaskEvent for
+// each task system) and applies an event's task changes. The pushes are sent
+// to the online session.
 func (s *Service) emitTaskChanges(ctx context.Context, pid int64, changes []taskChange) {
 	if len(changes) == 0 {
 		return
 	}
-	mp, err := s.loadMainlinePlayer(ctx, pid)
-	if err != nil {
-		slog.Error("load mainline player for task event failed", "playerID", pid, "err", err)
-		return
+	for _, msg := range s.collectTaskChangeMessages(ctx, pid, changes) {
+		s.pushToPlayer(pid, msg)
 	}
-	changed := s.applyTaskChanges(ctx, pid, mp, changes)
-	s.persistTaskChanges(ctx, pid, mp, changed)
 }
 
 // emitTaskChangesOnPlayer applies an event's task changes to an already-loaded
-// mainline player (so the caller's other in-memory changes are saved together).
+// mainline player (so the caller's other in-memory changes are saved together),
+// then applies them to the daily/weekly containers.
 func (s *Service) emitTaskChangesOnPlayer(ctx context.Context, pid int64, mp *mainlinePlayerData, changes []taskChange) {
 	changed := s.applyTaskChanges(ctx, pid, mp, changes)
 	s.persistTaskChanges(ctx, pid, mp, changed)
+	if msg := s.applyDailyTaskChanges(ctx, pid, changes); msg != nil {
+		s.pushToPlayer(pid, msg)
+	}
+	if msg := s.applyWeeklyTaskChanges(ctx, pid, changes); msg != nil {
+		s.pushToPlayer(pid, msg)
+	}
+}
+
+// collectTaskChangeMessages applies changes to the MAINLINE, DAILY_TASK and
+// WEEKLY_TASK containers (in that order) and returns the PlayerTaskChangeMessage
+// pushes without sending them.
+func (s *Service) collectTaskChangeMessages(ctx context.Context, pid int64, changes []taskChange) []proto.Message {
+	var out []proto.Message
+	if mp, err := s.loadMainlinePlayer(ctx, pid); err != nil {
+		slog.Error("load mainline player for task event failed", "playerID", pid, "err", err)
+	} else {
+		changed := s.applyTaskChanges(ctx, pid, mp, changes)
+		if msg := s.persistTaskChangesMsg(ctx, pid, mp, changed); msg != nil {
+			out = append(out, msg)
+		}
+	}
+	if msg := s.applyDailyTaskChanges(ctx, pid, changes); msg != nil {
+		out = append(out, msg)
+	}
+	if msg := s.applyWeeklyTaskChanges(ctx, pid, changes); msg != nil {
+		out = append(out, msg)
+	}
+	return out
 }
 
 // reloadTaskFields refreshes mp's task data from the DB (Go holds copies where
@@ -373,5 +432,5 @@ func (s *Service) checkMainlineTask(ctx context.Context, pid int64, task *taskDa
 	if cfg.TaskType != TaskHaveMine && cfg.TaskType != TaskHaveMeat && cfg.TaskType != TaskHaveWood {
 		return
 	}
-	s.taskProcessorHandle(ctx, pid, task, taskChangeZero(cfg.TaskType), cfg)
+	s.taskProcessorHandle(ctx, pid, task, taskChangeZero(cfg.TaskType), mainlineTaskView(cfg))
 }

@@ -302,11 +302,13 @@ func (s *Service) onPlayerCreate(ctx context.Context, playerID int64) error {
 // (login_sign/p1005_xslb_player) are created through their getEntity which
 // immediately runs the daily reset, matching Java's first getEntity after
 // createPlayerDatas; mail_player mirrors createWhenNull + insert (read_time
-// now, last_read_time 0 until the first onGet). Rows of unmigrated modules
-// (achievement, arena_player, daily_task, weekly_task, day_recharge, dungeon,
-// first_recharge, golden_pig, privilege_normal, p7_qi_ri_mu_biao, purgatory,
-// rank_player, recharge_player, recruit, shop_player, tower, village, ...)
-// are created when those modules are migrated.
+// now, last_read_time 0 until the first onGet); daily_task/weekly_task go
+// through their getEntity which inserts createWhenNull (daily_time/weekly_time
+// now) and immediately runs the reset. Rows of unmigrated modules
+// (achievement, arena_player, day_recharge, dungeon, first_recharge,
+// golden_pig, privilege_normal, p7_qi_ri_mu_biao, purgatory, rank_player,
+// recharge_player, recruit, shop_player, tower, village, ...) are created when
+// those modules are migrated.
 func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) error {
 	if _, err := s.getPlayerDetailEntity(ctx, playerID); err != nil {
 		return err
@@ -342,6 +344,12 @@ func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) 
 		return err
 	}
 	if err := s.createMailPlayerRow(ctx, playerID); err != nil {
+		return err
+	}
+	if _, _, err := s.getDailyTaskEntity(ctx, playerID); err != nil {
+		return err
+	}
+	if _, _, err := s.getWeeklyTaskEntity(ctx, playerID); err != nil {
 		return err
 	}
 	return nil

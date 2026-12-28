@@ -62,8 +62,12 @@ func handleLogin(ctx *Context, svc *game.Service) (proto.Message, error) {
 	p := res.Player
 	ctx.RT.BindPlayer(ctx.Sess, p.ID, p.OpenID)
 
-	// Java PlayerHandler.login(PlayerLoginMessage): push BASE info of every
-	// module, then PlayerPushEndMessage.
+	// Java PlayerHandler.login(PlayerLoginMessage): the PlayerCreateEvent /
+	// PlayerLoginEvent task-system pushes (PlayerTaskChangeMessage) come first,
+	// then the BASE info of every module, then PlayerPushEndMessage.
+	if len(res.Pushes) > 0 {
+		ctx.AfterResponse(res.Pushes...)
+	}
 	ctx.AfterResponse(svc.PushMessages(context.Background(), game.PriorityBase, p.ID)...)
 	ctx.AfterResponse(&pb.PlayerPushEndMessage{})
 	return buildLoginResponse(svc, p, res.IsCreate, res.OpenDay), nil
@@ -80,6 +84,9 @@ func handleEasyLogin(ctx *Context, svc *game.Service) (proto.Message, error) {
 	}
 	p := res.Player
 	ctx.RT.BindPlayer(ctx.Sess, p.ID, p.OpenID)
+	if len(res.Pushes) > 0 {
+		ctx.AfterResponse(res.Pushes...)
+	}
 	ctx.AfterResponse(svc.PushMessages(context.Background(), game.PriorityBase, p.ID)...)
 	ctx.AfterResponse(&pb.PlayerPushEndMessage{})
 	return buildLoginResponse(svc, p, false, res.OpenDay), nil

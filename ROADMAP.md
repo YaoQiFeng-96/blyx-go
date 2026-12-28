@@ -183,11 +183,11 @@
   - 未迁：`player_exp_log` 日志；`boostTimes` 调用方（黄金猪 GOLD_PIG_TIME=103 待黄金猪模块迁入）；家园产出加成（110/111/112）等其余 VipFuncType 随对应模块接入；`privilege_boost.privilege_list` 的开通来源（特权系统模块未迁）
 - ✅ 创号关联表建行（`PlayerOneToOneService.createPlayerDatas` 对齐）`M3-C14`：
   - `internal/game/mainline.go` `onPlayerCreate` 新增 `createPlayerOneToOneRows`：在 `PlayerCreateEvent`（hero_on_create / 首编队 / 首场景）之前创建已迁移模块的一对一行：`player_detail`（`chat_cds={}`）、`login_sign`（每日重置推进 05:00）、`privilege_boost`（`[]`/`[]`）、`bag`（`id_grid_map={}`）、`equip_wear`（`wearing={}`）、`evil_furnace`（`refine_detail=[]`）、`hero_troop`（空 `troop_attr` JSON）、`home`（`store_lv=0`、资源 0、`producers={}`、`building_opening={}`）、`open_function`（`function_ids=[]`、`guides={}`，登录后按原逻辑开启初始功能）、`training_camp`（`level/expert_level/max_peoples=0`、`daily_time=now`）、`p1005_xslb_player`（`daily_limits={}`/`life_limits={}`、`daily_time` 推进 05:00）；`mainline_player`/首场景/首编队/默认英雄仍由后续步骤创建
-  - 未迁移模块的一对一行（achievement、arena_player、daily_task、weekly_task、day_recharge、dungeon、first_recharge、golden_pig、privilege_normal、p1007_qi_ri_mu_biao、purgatory、rank_player、recharge_player、recruit、shop_player、tower、village 等；`mail_player` 已于 M4-A 接入）在各模块迁移时按其 `createWhenNull` 补齐并在 `createPlayerOneToOneRows` 接入
-  - 测试脚本：所有 e2e 清理循环与孤儿清理统一为已迁移 pid 表全集（formation/home/open_function/mainline_player/mainline_scene/hero/hero_troop/training_camp/hand_book/bag/equip/equip_wear/evil/evil_furnace/p1005_xslb_player/p1005_xian_shi_li_bao/player_detail/login_sign/privilege_boost/mail_player）；`cleanup_logs.sh` 清理并统计全部孤立行（含 `mail` 按 receiver 清理与 `mail_log_`/`equip_log_` 日志孤儿）；e2e_m2 清理链同步补全
-  - 验收：e2e_create.sh 30 项通过（创号后 11 张一对一行存在且默认值正确、mainline_player/mainline_scene/hero/formation 就绪；DETAIL 推送 Bag/EquipWear/TrainingCamp/Home/OpenFunction/LoginSign/Vip 正常；重登行数不重复；删除 bag/equip_wear 后懒重建 `{}`；日志无 ERROR/panic；清理后已迁移 pid 表孤儿行 0）
+  - 未迁移模块的一对一行（achievement、arena_player、day_recharge、dungeon、first_recharge、golden_pig、privilege_normal、p1007_qi_ri_mu_biao、purgatory、rank_player、recharge_player、recruit、shop_player、tower、village 等；`mail_player` 已于 M4-A 接入，`daily_task`/`weekly_task` 已于 M4-B 接入）在各模块迁移时按其 `createWhenNull` 补齐并在 `createPlayerOneToOneRows` 接入
+  - 测试脚本：所有 e2e 清理循环与孤儿清理统一为已迁移 pid 表全集（formation/home/open_function/mainline_player/mainline_scene/hero/hero_troop/training_camp/hand_book/bag/equip/equip_wear/evil/evil_furnace/p1005_xslb_player/p1005_xian_shi_li_bao/player_detail/login_sign/privilege_boost/mail_player/daily_task/weekly_task）；`cleanup_logs.sh` 清理并统计全部孤立行（含 `mail` 按 receiver 清理与 `mail_log_`/`equip_log_` 日志孤儿）；e2e_m2 清理链同步补全
+  - 验收：e2e_create.sh 42 项通过（创号后各一对一行存在且默认值正确、mainline_player/mainline_scene/hero/formation 就绪；登录任务推送与 DETAIL 推送 Bag/EquipWear/TrainingCamp/Home/OpenFunction/LoginSign/Vip/DailyWeekly 正常；重登行数不重复；删除 bag/equip_wear 后懒重建 `{}`；日志无 ERROR/panic；清理后已迁移 pid 表孤儿行 0）
   - 未迁：上述未迁移模块的创号行；`player_exp_log` 等日志表
-- 下一步：继续 M4 玩法模块（`task` 日常/周常、`shop`、`recharge`、`goldenpig` 等；迁移各模块时一并接入其 `createWhenNull` 创号行）
+- 下一步：继续 M4 玩法模块（`shop`、`recharge`、`goldenpig` 等；迁移各模块时一并接入其 `createWhenNull` 创号行）
 
 ### M4 玩法模块逐个迁移
 按客户端功能面板逐模块移植（achievement/arena/chat/dailyWeekly/dayRecharge/dungeon/evil/firstRecharge/friend/goldenpig/handbook/home/loginsign/mail/mainline/openFunction/privilege/promotion/purgatory/rank/recharge/recruit/shop/task/tower/trainingCamp/treasure/village/vip 等）。
@@ -213,6 +213,23 @@
 - 创号：`createPlayerOneToOneRows` 增加 `mail_player` 行；e2e 清理表全集加入 `mail_player`（`mail` 按 receiver 单独清理；`cleanup_logs.sh` 增加 `mail` 与 `mail_log_`/`equip_log_` 孤儿清理；e2e_m2 清理链同步）
 - 验收：e2e_mail.sh 103 项通过（临时 CSV 把 `equip_capacity_limit` 调为 300：启动 `post_time=0` 池回填；创号 `mail_player` 行 `read_time=now`/`last_read_time=0`，首次 moreinfo 后 `last_read_time=epoch(read_time)`；系统邮件池拉取 EVERYONE/SOMEONE/他人/等级不足/过期/旧 post_time 过滤与水位推进、重复 moreinfo 不重复拉取、ExpirDay 过期时间、MailInfoResponse 字段与 sendTime；read/deleteOne 600001/600005/600004/600003 校验与状态落库；receiveOne TIPS 推送、金币到账、重复 600002、mail_log 行字段；receiveBatch 混合领取/无附件跳过/SLIENT 逐封推送/回执合并与空批量；装备附件 tryAdd 1+300>300 拒绝 600006、批量 hasFull 跳过、装备 200 上限溢出 21 件发 `EQUIP_LIMIT` 邮件并推送 MailPushMessage、EQUIP_LIMIT 邮件过期 2 天与字段、200+300 仍拒绝；deleteBatch 仅删已读已领并写 6 条日志共 9 条；剩余邮件列表；日志无 ERROR/panic；清理孤儿 0）
 - 未迁：后台 `/mailApi/*` HTTP 接口与 backstage 邮件管理（M5，`mail_system_result` 去重仓库已实现）；系统邮件 `createMailPoolSystem`/`saveMailSystem` 的在线推送与 `PLAYER` 参数转换端到端用例随 M5 接口接入；`MailGmHandler` GM 命令未迁
+
+#### M4-B 日常/周常任务模块 ✅
+- 设计表：新增 `DailyWeeklyTask`（`R日常周常任务表_DailyWeeklyTask`：id/type/taskType/taskParams int[]/taskTargetNum/rewardPoints `item#num|..`）与 `DailyWeeklyGiftBox`（`R日常周常活跃宝箱_DailyWeeklyGiftBox`：id/type/rewardNum/points/rewards）；`Collector(typ)` 缺失返回 nil 对齐 Java `getInTypeCollector` 的 `DesignNotFound`；`FindByTypeRewardNum`
+- `internal/store/dailyweekly.go`：`daily_task`（`day_points`/`day_point_reward`/`daily_tasks`/`daily_time`）与 `weekly_task`（`week_points`/`week_point_reward`/`weekly_tasks`/`weekly_time`）的 `DailyTaskRepo`/`WeeklyTaskRepo`（Get/Insert/Update）
+- `internal/game/task.go`：任务框架泛化为三套系统（`taskSystemMainline=1`/`taskSystemDaily=2`/`taskSystemWeekly=3`）：`taskConfigView` 抽象类型/参数/目标数；`collectTaskChangeMessages` 把同一 `ITaskEvent` 变更依次应用到主线、日常、周常并返回各 `PlayerTaskChangeMessage`（systemType 1/2/3）；`persistTaskChangesMsg`/`emitTaskChanges`/`emitTaskChangesOnPlayer` 对应改造；`applyContainerTaskChanges` 复用主线任务处理器逻辑（`HaveWoodNumProcessor` 等）更新日常/周常任务进度与状态
+- `internal/game/dailyweekly.go`：
+  - `getDailyTaskEntity`/`getWeeklyTaskEntity` 对齐 `PlayerOneToOneResetableService.getEntity`（缺行建行、重复键回读；`now > *_time` 时积分清零、宝箱清空、按设计表重建任务列表（`newTaskList` 全 0）、时间推进 `nextDayOTime`/`nextWeekMondayOTime`）
+  - `nextWeekMondayOTime` 复刻 Java 8 `Calendar`（firstDayOfWeek=Sunday、minimalDaysInFirstWeek=1、跨年周 `YEAR` 不变）导致 2026-12-27..31 返回 2026-01-05 05:00 的边界行为；`theDayOTime`/`sameGameDay` 对齐 5 点切日
+  - `Login`/`EasyLogin` 事件语义对齐 Java：创号 `PlayerCreateEvent`（`LOGIN_FIRST_EVERYDAY`+`LOGIN`）；老玩家 `PlayerLoginEvent.of(player, !sameDay)`（`sameDay` 比较上次登录的 5 点日与当前日期，5 点前登录视为非同日）；推送经 `LoginResult.Pushes` 在 `LoginResponse` 之后、BASE 推送之前 `AfterResponse` 发出
+  - `dayPointStorer`(kind 11)/`weekPointStorer`(kind 12)：`getCount` 取实体积分，`doAdd` 累加并落库，`doCost` 报不可消耗；`zhanLingExpService.addExp` 与 `day_point_log`/`week_point_log` 未写
+  - `DailyWeeklyReward(ctx, pid, typ)`：`typ==1` 日常，否则周常；status=1（可领）任务置 2 并累加 `rewardPoints`、落库、`ThingAddCause(NORMAL, DAILY_WEEKLY_TASK=1400002)`，响应回读最新积分与任务列表
+  - `DailyWeeklyBox(ctx, pid, typ)`：遍历 `Collector(typ)`，`points > 当前积分` 停止；已领 `rewardNum` 跳过；追加 `rewards`/`rewardNum`、更新 `*_point_reward` JSON、`ThingAddCause(NORMAL, DAILY_WEEKLY_ACTIVE_BOX_REWARD=1400001)`，响应 `boxNums`
+  - `PushDailyWeekly`（DETAIL，order 100）：`DailyWeeklyInfoResponse(1400001)` 含日/周积分、已领宝箱、`dailyResetTime`/`weeklyResetTime`（UnixMilli）、任务列表
+- Handler：`DailyWeeklyRewardRequest/Response(1400002)`、`DailyWeeklyBoxRequest/Response(1400003)`；`testclient` 新增 `dwreward:<type>`/`dwbox:<type>` 与 1400001/1400002/1400003 打印
+- 创号：`createPlayerOneToOneRows` 增加 `daily_task`/`weekly_task` 行（`getDailyTaskEntity`/`getWeeklyTaskEntity`）；e2e 清理表全集加入 `daily_task`/`weekly_task`（`e2e_create.sh`/`e2e_mail.sh` 的 `TABLES` 与 `e2e_m2.sh` 删除链同步；`cleanup_logs.sh` 已含）；`e2e_dw.sh` 加入 `run_regress2.sh`
+- 验收：e2e_dw.sh 85 项通过（创号建两张任务行与登录推送、DETAIL 推送字段/重置时间/任务列表；同日重登无推送；每日重置后 `LOGIN` 重新计入；家园激活/收取触发 `HAVE_WOOD` 使日常 10011 完成 + 周常 20007 进度；`dwreward:1` 领取两任务奖励推送 `[101 x20,1 x50,4 x30]` 与积分/状态落库、重复领取空；`dwbox:1` 宝箱 1 奖励推送与背包落库、积分不足宝箱 2 不领；`dwbox:2` 周常宝箱；跨日首次登录周常 `LOGIN_FIRST_EVERYDAY` 推送；`dwreward:2` 周常 20001 完成领取；`dwbox:2` 第二个宝箱；周常重置（`weekly_time` 过期 → 清零/重建/时间推进且日常不变、周常边界 quirk 单独验证）；`type=3` 按周常处理；删行后懒重建；日志无 panic/ERROR；清理孤儿 0）；e2e_create.sh 42 项通过；19 个 e2e 套件全量回归通过
+- 未迁：`zhanLingExpService.addExp`、`day_point_log`/`week_point_log`；`dailyWeekly` 中 `taskProcessor` 专属处理器（如 `KILL_TYPE_MONSTER`/`LOGIN_FIRST_EVERYDAY` 等均已走通用 `taskConfigView` 处理器）；日常/周常任务奖励中的战令经验等扩展奖励随战令模块接入
 
 ### M5 管理后台（backstage）
 - Go 重写 `x1-backstage`（RuoYi 风格）+ `gaming-backstage`（鉴权 `.auth/.do/.gate`、权限、操作日志）
