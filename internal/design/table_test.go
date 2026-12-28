@@ -344,6 +344,15 @@ func TestLoadTables(t *testing.T) {
 			"\"妖魂ID\",\"名称\",\"品质\",\"炼化时长/时\",\"固定奖励\",\"权重奖励\",\"随机奖励\"\n"+
 			"\"2001101\",\"绿色妖魂\",\"1\",\"2\",\"1#100\",\"10000#2002001#1\",\"2000#1#1\"\n"+
 			"\"2001103\",\"紫色妖魂\",\"3\",\"10\",\"1#500\",\"5000#2002002#1|5000#2002003#1\",\"7500#1#1\"\n")
+	writeCSV(t, dir, "L礼品组_GiftGroup.csv",
+		"\"#name GiftGroup\",\"#unique id\",\"#collector type groupId\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"type\",\"groupId\",\"level\",\"fixationReward\",\"randomReward\",\"optionReward\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"reward[]\",\"randItem[]\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"id\",\"类型\",\"礼品组\",\"等级\",\"固定奖励\",\"随机奖励\",\"自选奖励\"\n"+
+			"\"1\",\"1\",\"10001\",\"1\",\"1#100\",\"\",\"\"\n"+
+			"\"2\",\"1\",\"10001\",\"10\",\"1#200\",\"1000#2#50\",\"\"\n"+
+			"\"3\",\"2\",\"10002\",\"1\",\"\",\"\",\"1#400|2#120\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -634,6 +643,17 @@ func TestLoadTables(t *testing.T) {
 	}
 	if sorted := tb.EvilSoul.AllSorted(); len(sorted) != 2 || sorted[0].ID != 2001103 || sorted[1].ID != 2001101 {
 		t.Fatalf("evil soul sorted = %+v", sorted)
+	}
+	gg, ok := tb.GiftGroup.InTypeGroupID(1, 10001)
+	if !ok || len(gg) != 2 || gg[0].Level != 1 || gg[0].FixationReward[0].Item != 1 || gg[0].FixationReward[0].Num != 100 ||
+		gg[1].Level != 10 || len(gg[1].RandomReward) != 1 || gg[1].RandomReward[0].Rate != 1000 {
+		t.Fatalf("gift group 1/10001 = %+v", gg)
+	}
+	if gg2, ok := tb.GiftGroup.InTypeGroupID(2, 10002); !ok || len(gg2) != 1 || len(gg2[0].OptionReward) != 2 || gg2[0].OptionReward[1].Item != 2 || gg2[0].OptionReward[1].Num != 120 {
+		t.Fatalf("gift group 2/10002 = %+v", gg2)
+	}
+	if _, ok := tb.GiftGroup.InTypeGroupID(9, 10001); ok {
+		t.Fatal("unexpected gift group 9/10001")
 	}
 }
 

@@ -24,8 +24,13 @@ const (
 	WoodLack int32 = 400009
 	MineLack int32 = 400010
 
-	BagItemLack      int32 = 500001
-	HeroFragmentLack int32 = 700001
+	BagItemLack        int32 = 500001
+	ItemTypeNotUse     int32 = 500003
+	BagOptionItem      int32 = 500004
+	BagItemCantUse     int32 = 500005
+	BagGiftConfigError int32 = 500006
+	BagFull            int32 = 500007
+	HeroFragmentLack   int32 = 700001
 
 	BattleTypeWrong        int32 = 300001
 	BattleCantEnter        int32 = 300002
@@ -140,6 +145,11 @@ var texts = map[int32]string{
 	WoodLack:                       "木材不足",
 	MineLack:                       "矿不足",
 	BagItemLack:                    "道具不足",
+	ItemTypeNotUse:                 "道具不可使用",
+	BagOptionItem:                  "自选礼包",
+	BagItemCantUse:                 "该道具无法使用",
+	BagGiftConfigError:             "礼品组配置错误",
+	BagFull:                        "背包已满",
 	HeroFragmentLack:               "英雄碎片不足",
 	BattleTypeWrong:                "战斗类型参数错误",
 	BattleCantEnter:                "当前无法进入该战斗",

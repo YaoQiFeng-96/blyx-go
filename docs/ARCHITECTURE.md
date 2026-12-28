@@ -48,6 +48,7 @@ message MessageWrapper {
 | `Z装备表_Equip` / `Z装备品质概率表_EquipRate` | 装备配置（基础属性/附加属性库/分解/套装）与鉴定品质区间权重 |
 | `Z装备附加属性库_EquipattrStash` / `Z装备套装属性表_EquipSuitAttr` | 装备随机词条候选（按 stashId 分组）与套装件数属性 |
 | `K快捷购买表_QuickBuying` | 快捷购买（道具 id → 每份数量 + 消耗） |
+| `L礼品组_GiftGroup` | 礼品组（type+groupId 按文件顺序，等级档位、固定/随机/自选奖励；随机礼包与自动使用礼包） |
 | `X训练营普通属性加成表_TrainingGeneralCamp` / `X训练营高级属性加成表_TrainingExpertCamp` | 训练营等级属性（按 id 累加 `levelAttr`；高级仅 type 1 行有属性，buff 为 `BattleAttr` id） |
 | `T图鉴层级表_HandbookCatalog` / `T图鉴列表配置表_HandbookIdentity` | 图鉴类型/层级与元素（catalog、suit 索引、品质、升级方式） |
 | `T图鉴等级表_HandbookLevel` / `T图鉴套装属性表_HandbookSuit` / `T图鉴收集进度奖励表_HandbookProcessor` | 图鉴等级属性/积分/消耗（首列 `level`）、套装属性、总览进度奖励 |
@@ -146,11 +147,13 @@ client ──binary frame──▶ gorilla/websocket
 12. 妖录/炼妖模块（`internal/game/evil.go`）：`evil_furnace` 懒建行（`refine_detail` JSON 数组 `{identity,startTime,endTime}`，`speed_up_time` 分钟数）；`EvilAttrService` 把每个妖傀当前阶级属性 + 按 `EvilType.series` 统计拥有妖傀数量取满足的最高一档 `EvilSuit` 属性并入团队属性；`ThingService` 新增 `EvilStorer`(kind 400：首次获得插入 `level=1, fragment=num-1` 并重算全英雄属性，已有则累加碎片) 与 `EvilSpeedUpStorer`(kind 600：`speed_up_time` 按 `kindParam * num` 增减)；`RefineEvilSoul/Onclick/Reward/UpLevel/SpeedUp` 对齐 `RefineEvilHandler`（奖励 = 固定 + `DropUtil.randomDrop` 权重 + `randomIn10000Ratio` 随机；加速消耗 = 加速卡分钟数 + `buy_time` 时 `evil_speed_cost` 钻石 × `ceil(剩余分钟/60)`，float32 除法）；`RefineEvilInfoResponse(2500001)` DETAIL 推送。
 13. 战力日志（`internal/game/hero.go` + `store.HeroFightingLogRepo`）：`calculateAttr(hero, cause)` / `calculateAllHeroAttr(pid, cause)` 透传 `GameCause` 与 `remark`（单体 `"by"+identity`，全体 `""`）；`afterHerosFightingChange` 在推送 `HeroFightingChangeMessage` 后按变化英雄写 `x1_4_log.hero_fighting_log_YYYYMM`（表不存在自动建表，`owner_name` 对齐 Java 不赋值写 NULL），随后再触发表单/编队重算（`FormationService.listen` 等价逻辑）。
 14. 主线每日重置与战斗清理：`loadMainlinePlayer` 对齐 `PlayerOneToOneResetableService.getEntity`，`now > daily_time` 时将 `daily_time` 设为下一个 05:00（`nextDayOTime`）并清零 `camp_time`/`camp_adv_num`/`kill_num`/`treasure_num`；`Service.CleanBattle` 对齐 `MainlineBattleProcessor.cleanBattle`，移除离线超过 30 分钟玩家的主线战斗上下文（`battleCtxs`/`currBattle`），在线玩家跳过。
+15. 背包道具使用 / 快捷购买（`internal/game/bag.go`）：`GiftGroup` 按 type+groupId 分组，等级取最后一行满足 `level <= player.level`（遇更高 break），随机奖励走 `randomIn10000Ratio`；`BagUseItem` 分派 useType 1 随机礼包 / 2 自选礼包（其余 500005），随机礼包按数量循环取组并 `ThingCost`+`ThingAddCause`，自选礼包匹配 `optionReward.thingId == option` 并按 int 倍数放大；`BagQuickBuying` 用 float32 除法 `ceil(num/cfg.num)` 计算份数，消耗 `cost * multiple`、奖励 `cfg.num * multiple`；`AutoUseItemStorer`(kind 500) 展开 `GiftGroup(type 1, kindParam)` 后以 `NoticeNo` 嵌套 `ThingAddCause` 并把实际奖励回执返回外层推送。
 
 ## 6. 已知差异 / TODO
 
 - 同一账号的并发消息目前按“会话”串行，尚未按 `playerID` 归并 actor（Java 为每玩家一个 actor）；同号两个连接同时操作时靠 `lockPlayer` 兜底。
-- 尚未实现：渠道登录校验、维护白名单、`bag` 使用道具/快捷购买、`player_detail`、`LanguageTips`、`Mail`、各玩法 handler，以及创号时其余关联表建行（目前 `bag`/`equip_wear`/`hero_troop`/`training_camp`/`hand_book`/`evil_furnace` 等按需懒建）。
+- 尚未实现：渠道登录校验、维护白名单、`player_detail`、`LanguageTips`、`Mail`、各玩法 handler，以及创号时其余关联表建行（目前 `bag`/`equip_wear`/`hero_troop`/`training_camp`/`hand_book`/`evil_furnace` 等按需懒建）。
+- 道具流水日志（`item_log`/`hero_log` 等 `x1_4_log` 表）尚未迁移；`AutoUseItemStorer` 的 `ItemLog` 与 `HeroStorer` 的 `HeroLog` 暂不写日志，不影响业务数据。
 - 妖录/炼妖：原版 `1道具表_Item.csv` 缺少妖魂道具 2001101..2001103、妖魂权重奖励 2002001、加速道具 2006005 的道具行；Go 与 Java 行为一致（缺配置返回 `DesignNotFound`），完整炼妖流程在 `e2e_evil.sh` 中用临时 CSV 副本补齐验证；`EVI_POSITION_FURNACE_EMPTY` 与 `EVI_SPEEDUP_TIME_UNSPENT` 在 Java 中都为 2500008（未使用，Go 未收录）。
 - 英雄升级/觉醒已实现；`calculateAttr` 在团队属性变化时会重算全部英雄并推 `HeroFightingChangeMessage`，编队战力同步更新并推 `FormationChangeMessage`；`calculateAllHeroAttr` 用于装备/训练营/图鉴/妖傀变更并带 cause；`HeroFightingLog` 战力日志已接入；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 等事件订阅者待对应模块迁入。
 - 装备模块：`BagInfoResponse.equips` 已填充（按 `equip.id` 排序）；装备超 200 上限时 Java 发邮件 `EQUIP_LIMIT`，邮件模块未迁前记 ERROR 并丢弃溢出奖励；`PrivilegeNormal.isEquipSalvageDouble` 分解翻倍恒为 false；`EquipHandler.godFinger`/GM 删除未迁；`WEAR_EQUIP`/`SALVAGE_EQUIP` 主线任务没有对应配置（处理器已按 Java 实现）；资源类 `ItemType` 中招募/村庄/炼狱/日常/周常/成就积分通过 `ResourceRepo` 读取对应模块表。

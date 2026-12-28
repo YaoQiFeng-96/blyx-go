@@ -298,4 +298,17 @@ func RegisterModules(r *Registry, svc *game.Service) {
 		req := ctx.Msg().(*pb.RefineEvilSpeedUpRequest)
 		return svc.EvilSpeedUp(context.Background(), ctx.Sess.PlayerID(), req.GetType(), req.GetBuyTime())
 	})
+
+	// ---------- BagHandler ----------
+
+	// useItem (500003)
+	r.Register(&pb.BagUseItemRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.BagUseItemRequest)
+		return svc.BagUseItem(context.Background(), ctx.Sess.PlayerID(), req.GetItemId(), req.GetNum(), req.GetOption())
+	})
+	// quickBuying (500004)
+	r.Register(&pb.QuickBuyingRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.QuickBuyingRequest)
+		return svc.BagQuickBuying(context.Background(), ctx.Sess.PlayerID(), req.GetItem(), req.GetNum())
+	})
 }

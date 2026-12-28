@@ -331,6 +331,10 @@ func main() {
 				}
 				fmt.Printf("   ThingChangeMessage: showType=%d things=[%s]\n", r.GetShowType(), strings.Join(things, ","))
 			}
+		case 500003:
+			fmt.Println("   BagUseItemResponse")
+		case 500004:
+			fmt.Println("   QuickBuyingResponse")
 		case 300001:
 			r := &pb.EnterBattleResponse{}
 			if proto.Unmarshal(w.Data, r) == nil {
@@ -941,6 +945,12 @@ func main() {
 			case "evilspeed": // evilspeed:<type>:<buyTime 0/1>
 				req = &pb.RefineEvilSpeedUpRequest{Type: int32(atoi(1)), BuyTime: atoi(2) != 0}
 				stop = 2500006
+			case "useitem": // useitem:<itemId>:<num>:<option>
+				req = &pb.BagUseItemRequest{ItemId: int32(atoi(1)), Num: int64(atoi(2)), Option: int32(atoi(3))}
+				stop = 500003
+			case "quickbuy": // quickbuy:<item>:<num>
+				req = &pb.QuickBuyingRequest{Item: int32(atoi(1)), Num: int64(atoi(2))}
+				stop = 500004
 			case "sleep":
 				time.Sleep(time.Duration(atoi(1)) * time.Millisecond)
 				continue

@@ -138,8 +138,14 @@
   - `internal/schedule`：新增轻量 `Manager.AddLoop`（初始延迟 + 固定间隔，panic recover），`cmd/gameserver` 启动 `MainlineTimer-清理主线战斗`（初始立即执行，间隔 10 分钟，可用 `-clean-interval` 覆盖用于测试）；`Service.CleanBattle` 对齐 `MainlineBattleProcessor.cleanBattle`：跳过在线玩家，离线 `last_logout_time + 30min < now` 时移除主线战斗上下文并清 curr 上下文，日志 `玩家离线后回收战斗上下文`
   - `cmd/gameserver`：`SetOnlineChecker` 注入网关 `OnlineSession` 判断在线
   - 验收：e2e_m3d.sh 30 项通过（战力日志升级/训练营/装备三行字段与 cause/remark/owner_name NULL、每日重置跨天清零与同日不变、cleanBattle 在线跳过/离线回收后 400011/近期登出保留、服务端日志干净）
-- 下一步：`bag` 使用道具（随机礼包/自选礼包、`GiftGroup` 表、`AutoUseItemStorer` kind 500）与快捷购买；`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）
-- 后续：`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
+- ✅ 背包道具使用 / 快捷购买 `M3-C9`：
+  - 设计表：新增 `L礼品组_GiftGroup`（type+groupId 分组按文件顺序，`fixationReward`/`randomReward`/`optionReward`）
+  - `internal/game/bag.go`：`giftGroupRewardByGiftID`（type 必须为 1；按等级取最后一行 `level <= 玩家等级`，遇更高等级 break；奖励 = 固定奖励 + `randomIn10000Ratio` 随机）；`BagUseItem`（按 `Item.useType` 分派：1 随机礼包 / 2 自选礼包，其余 `BAG_ITEM_CANT_USE 500005`；随机礼包 `useData` 为 giftId，按数量循环取礼品组并 `ThingCost` + `ThingAdd`；自选礼包 `useData` 为 groupId，匹配 `optionReward` 中 `thingId == option`，`multiplyReward` int 乘法后 `ThingCost` + `ThingAdd`；缺失配置/选项/等级不满足分别 `DesignNotFound 10001` / `BAG_GIFT_CONFIG_ERROR 500006`）；`BagQuickBuying`（`num<=0 -> ERROR_PARAM 200013`，`multiple = ceil(float32(num)/cfg.num)`，消耗 `cfg.cost * multiple`，奖励 `cfg.num * multiple`）
+  - `AutoUseItemStorer`（ItemKind 500）：获得自动使用礼包时按玩家等级与 `kindParam` 展开 `GiftGroup(type 1)` 每份奖励，再以 `NoticeNo` + remark `来自道具：<id>#<num>|...` 调 `ThingAddCause`，外层回执返回实际奖励并入外层推送（`ItemLog` 日志未迁，暂不写）
+  - Handler：`BagUseItemRequest(500003)`、`QuickBuyingRequest(500004)`
+  - `GameCause` 新增 `BAG_AUTO_USE_ITEM(500001)`/`BAG_RANDOM_USE_ITEM(500002)`/`BAG_OPTION_ITEM(500003)`；`TipsCode` 新增 `ITEM_TYPE_NOT_USE(500003)`/`BAG_OPTION_ITEM(500004)`/`BAG_ITEM_CANT_USE(500005)`/`BAG_GIFT_CONFIG_ERROR(500006)`/`BAG_FULL(500007)`
+  - 验收：e2e_bag.sh 50 项通过（随机/自选礼包、固定+随机奖励、自动使用礼包嵌套展开、等级档位选择、快捷购买 ceil 份数与消耗奖励、参数/配置/道具不足/钻石不足错误码、背包推送）
+- 下一步：`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）；`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
 - 后续：`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
 - 后续：创号补齐各 `PlayerOneToOneService` 关联表行（`training_camp`、`equip_wear` 等）
 

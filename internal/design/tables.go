@@ -42,6 +42,7 @@ type Tables struct {
 	EquipattrStash      *EquipattrStashTable
 	EquipSuitAttr       *EquipSuitAttrTable
 	QuickBuying         *QuickBuyingTable
+	GiftGroup           *GiftGroupTable
 	TrainingGeneralCamp *TrainingGeneralCampTable
 	TrainingExpertCamp  *TrainingExpertCampTable
 	HandbookCatalog     *HandbookCatalogTable
@@ -102,6 +103,7 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"EquipattrStash", func(t *Tables, raw *Table) { t.EquipattrStash = newEquipattrStashTable(raw) }},
 		{"EquipSuitAttr", func(t *Tables, raw *Table) { t.EquipSuitAttr = newEquipSuitAttrTable(raw) }},
 		{"QuickBuying", func(t *Tables, raw *Table) { t.QuickBuying = newQuickBuyingTable(raw) }},
+		{"GiftGroup", func(t *Tables, raw *Table) { t.GiftGroup = newGiftGroupTable(raw) }},
 		{"TrainingGeneralCamp", func(t *Tables, raw *Table) { t.TrainingGeneralCamp = newTrainingGeneralCampTable(raw) }},
 		{"TrainingExpertCamp", func(t *Tables, raw *Table) { t.TrainingExpertCamp = newTrainingExpertCampTable(raw) }},
 		{"HandbookCatalog", func(t *Tables, raw *Table) { t.HandbookCatalog = newHandbookCatalogTable(raw) }},

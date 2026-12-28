@@ -11,7 +11,10 @@ const (
 	GameCauseMainlineRevive  int32 = 400008
 	GameCauseMainlineHang    int32 = 400009
 
-	GameCauseBagQuickBuy int32 = 500004
+	GameCauseBagAutoUse   int32 = 500001
+	GameCauseBagRandomUse int32 = 500002
+	GameCauseBagOption    int32 = 500003
+	GameCauseBagQuickBuy  int32 = 500004
 
 	GameCauseHeroOnCreate int32 = 700001
 	GameCauseHeroUpLevel  int32 = 700002
@@ -43,6 +46,9 @@ var gameCauseTexts = map[int32]string{
 	GameCauseMainlineBox:          "领取主线宝箱",
 	GameCauseMainlineRevive:       "主线战斗复活",
 	GameCauseMainlineHang:         "主线离线挂机",
+	GameCauseBagAutoUse:           "自动使用礼包",
+	GameCauseBagRandomUse:         "随机礼包",
+	GameCauseBagOption:            "自选礼包",
 	GameCauseBagQuickBuy:          "快捷购买",
 	GameCauseHeroOnCreate:         "创号初始化",
 	GameCauseHeroUpLevel:          "英雄升级",
