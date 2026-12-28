@@ -101,6 +101,13 @@ func main() {
 		}
 		fmt.Printf("   %s: details=%d [%s]\n", tag, len(list), strings.Join(parts, ","))
 	}
+	printXslbGifts := func(tag string, list []*pb.PbXianShiLiBao) {
+		parts := make([]string, 0, len(list))
+		for _, g := range list {
+			parts = append(parts, fmt.Sprintf("%d:%v:%d", g.GetGiftId(), g.GetBuy(), g.GetEndTime()))
+		}
+		fmt.Printf("   %s: gifts=%d [%s]\n", tag, len(list), strings.Join(parts, ","))
+	}
 	send := func(m proto.Message) {
 		pid, ok := pbmap.ProtoID(m)
 		if !ok {
@@ -335,6 +342,16 @@ func main() {
 			fmt.Println("   BagUseItemResponse")
 		case 500004:
 			fmt.Println("   QuickBuyingResponse")
+		case 2100501:
+			r := &pb.XianShiLiBaoInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				printXslbGifts("XianShiLiBaoInfoResponse", r.GetGiftDetail())
+			}
+		case 2100502:
+			r := &pb.XianShiLiPushDetailMessage{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				printXslbGifts("XianShiLiPushDetailMessage", r.GetGiftDetail())
+			}
 		case 300001:
 			r := &pb.EnterBattleResponse{}
 			if proto.Unmarshal(w.Data, r) == nil {

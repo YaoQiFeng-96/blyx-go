@@ -29,6 +29,7 @@ type Config struct {
 	Language        string
 	OpenType        int
 	DebugMode       bool
+	GameArraignType bool
 	NettyIdleSec    int
 	CSVPath         string
 	MapPath         string
@@ -65,6 +66,7 @@ func Load(path string) (*Config, error) {
 	c.Language = getStr(props, "game.language", "cn")
 	c.OpenType = getInt(props, "game.open.type", 1)
 	c.DebugMode = getBool(props, "game.debug.mode", false)
+	c.GameArraignType = getBool(props, "game.arraign.type", false)
 	c.NettyIdleSec = getInt(props, "game.netty.idle", 60)
 	c.CSVPath = resolveDir(dir, getStr(props, "csv.file.path", ""))
 	c.MapPath = resolveDir(dir, getStr(props, "map.file.path", ""))

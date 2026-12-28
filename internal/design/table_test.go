@@ -353,6 +353,17 @@ func TestLoadTables(t *testing.T) {
 			"\"1\",\"1\",\"10001\",\"1\",\"1#100\",\"\",\"\"\n"+
 			"\"2\",\"1\",\"10001\",\"10\",\"1#200\",\"1000#2#50\",\"\"\n"+
 			"\"3\",\"2\",\"10002\",\"1\",\"\",\"\",\"1#400|2#120\"\n")
+	writeCSV(t, dir, "P1005限时礼包_XianShiLiBao.csv",
+		"\"#name XianShiLiBao\",\"#unique id\",\"#collector type\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"type\",\"chargeProductId\",\"vipLevel\",\"condition\",\"diffReward\",\"countdown\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int[]\",\"reward[]\",\"int\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"礼包ID\",\"礼包类型\",\"充值表ID\",\"Vip等级\",\"触发条件\",\"个性化奖励\",\"有效期/分钟\"\n"+
+			"\"10000\",\"1\",\"8100\",\"0\",\"10\",\"\",\"240\"\n"+
+			"\"20001\",\"2\",\"8211\",\"3\",\"1040001#1\",\"1040001#60\",\"60\"\n"+
+			"\"30001\",\"3\",\"8001\",\"0\",\"1001#10027\",\"\",\"240\"\n"+
+			"\"80001\",\"8\",\"8601\",\"0\",\"100\",\"\",\"240\"\n"+
+			"\"90001\",\"9\",\"8701\",\"0\",\"\",\"\",\"240\"\n")
 
 	tb, err := LoadTables(dir)
 	if err != nil {
@@ -654,6 +665,28 @@ func TestLoadTables(t *testing.T) {
 	}
 	if _, ok := tb.GiftGroup.InTypeGroupID(9, 10001); ok {
 		t.Fatal("unexpected gift group 9/10001")
+	}
+	xb := tb.XianShiLiBao.Get(10000)
+	if xb == nil || xb.Type != 1 || xb.ChargeProductID != 8100 || xb.VipLevel != 0 || len(xb.Condition) != 1 || xb.Condition[0] != 10 ||
+		len(xb.DiffReward) != 0 || xb.Countdown != 240 {
+		t.Fatalf("xian shi li bao 10000 = %+v", xb)
+	}
+	xb2 := tb.XianShiLiBao.Get(20001)
+	if xb2 == nil || xb2.Type != 2 || xb2.VipLevel != 3 || len(xb2.Condition) != 2 || xb2.Condition[0] != 1040001 || xb2.Condition[1] != 1 ||
+		len(xb2.DiffReward) != 1 || xb2.DiffReward[0].Item != 1040001 || xb2.DiffReward[0].Num != 60 || xb2.Countdown != 60 {
+		t.Fatalf("xian shi li bao 20001 = %+v", xb2)
+	}
+	if xb3 := tb.XianShiLiBao.Get(30001); xb3 == nil || len(xb3.Condition) != 2 || xb3.Condition[1] != 10027 {
+		t.Fatalf("xian shi li bao 30001 = %+v", xb3)
+	}
+	if list, ok := tb.XianShiLiBao.FindInTypeCollector(2); !ok || len(list) != 1 || list[0].ID != 20001 {
+		t.Fatalf("xian shi li bao type 2 = %+v ok=%v", list, ok)
+	}
+	if _, ok := tb.XianShiLiBao.FindInTypeCollector(5); ok {
+		t.Fatal("unexpected xian shi li bao type 5")
+	}
+	if len(tb.XianShiLiBao.All()) != 5 {
+		t.Fatalf("xian shi li bao rows = %d", len(tb.XianShiLiBao.All()))
 	}
 }
 

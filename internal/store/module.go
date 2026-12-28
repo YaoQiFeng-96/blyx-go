@@ -1214,3 +1214,135 @@ func (r *HeroFightingLogRepo) createTable(ctx context.Context, table string) err
 	) ENGINE=InnoDB AUTO_INCREMENT=400000001 DEFAULT CHARSET=utf8mb4 COMMENT='英雄战力变化日志表'`)
 	return err
 }
+
+// ---------- p1005_xian_shi_li_bao / p1005_xslb_player ----------
+
+// XianShiLiBao mirrors the `p1005_xian_shi_li_bao` table (Java
+// module.promotions.p1005xianshilibao.model.XianShiLiBao).
+type XianShiLiBao struct {
+	ID      int64
+	Pid     int64
+	GiftID  int32
+	Buy     bool
+	EndTime time.Time
+}
+
+// XianShiLiBaoRepo provides CRUD for the p1005_xian_shi_li_bao table.
+type XianShiLiBaoRepo struct{ db *sql.DB }
+
+func NewXianShiLiBaoRepo(db *sql.DB) *XianShiLiBaoRepo { return &XianShiLiBaoRepo{db: db} }
+
+// ListByPid returns all gift rows of a player ordered by id (insert order).
+func (r *XianShiLiBaoRepo) ListByPid(ctx context.Context, pid int64) ([]*XianShiLiBao, error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT id, pid, gift_id, COALESCE(buy,'false'), end_time FROM p1005_xian_shi_li_bao WHERE pid = ? ORDER BY id", pid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*XianShiLiBao
+	for rows.Next() {
+		g := &XianShiLiBao{}
+		var buy string
+		var end sql.NullTime
+		if err := rows.Scan(&g.ID, &g.Pid, &g.GiftID, &buy, &end); err != nil {
+			return nil, err
+		}
+		g.Buy = parseBool(buy)
+		g.EndTime = timeVal(end)
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
+// Insert inserts gift rows, filling each row's ID.
+func (r *XianShiLiBaoRepo) Insert(ctx context.Context, list []*XianShiLiBao) error {
+	now := time.Now()
+	for _, g := range list {
+		res, err := r.db.ExecContext(ctx,
+			"INSERT INTO p1005_xian_shi_li_bao (insert_time, update_time, pid, gift_id, buy, end_time) VALUES (?,?,?,?,?,?)",
+			nullTime(now), nullTime(now), g.Pid, g.GiftID, boolStr(g.Buy), nullTime(g.EndTime))
+		if err != nil {
+			return err
+		}
+		if id, err := res.LastInsertId(); err == nil {
+			g.ID = id
+		}
+	}
+	return nil
+}
+
+// DeleteIDs deletes gift rows by id.
+func (r *XianShiLiBaoRepo) DeleteIDs(ctx context.Context, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	placeholders := "?"
+	for i := 1; i < len(ids); i++ {
+		placeholders += ",?"
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	_, err := r.db.ExecContext(ctx, "DELETE FROM p1005_xian_shi_li_bao WHERE id IN ("+placeholders+")", args...)
+	return err
+}
+
+// Update persists the mutable fields (buy) of a gift row.
+func (r *XianShiLiBaoRepo) Update(ctx context.Context, g *XianShiLiBao) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE p1005_xian_shi_li_bao SET update_time=?, buy=? WHERE id=?",
+		nullTime(time.Now()), boolStr(g.Buy), g.ID)
+	return err
+}
+
+// XianShiLiBaoPlayer mirrors the `p1005_xslb_player` table (Java
+// XianShiLiBaoPlayer). The two limits columns are JSON maps of int -> int.
+type XianShiLiBaoPlayer struct {
+	Pid             int64
+	DailyLimitsJSON string
+	DailyTime       time.Time
+	LifeLimitsJSON  string
+}
+
+// XianShiLiBaoPlayerRepo provides CRUD for the p1005_xslb_player table.
+type XianShiLiBaoPlayerRepo struct{ db *sql.DB }
+
+func NewXianShiLiBaoPlayerRepo(db *sql.DB) *XianShiLiBaoPlayerRepo {
+	return &XianShiLiBaoPlayerRepo{db: db}
+}
+
+// Get returns the row of a player or (nil, nil).
+func (r *XianShiLiBaoPlayerRepo) Get(ctx context.Context, pid int64) (*XianShiLiBaoPlayer, error) {
+	p := &XianShiLiBaoPlayer{}
+	var daily sql.NullTime
+	err := r.db.QueryRowContext(ctx,
+		"SELECT pid, COALESCE(daily_limits,''), daily_time, COALESCE(life_limits,'') FROM p1005_xslb_player WHERE pid = ? LIMIT 1", pid).
+		Scan(&p.Pid, &p.DailyLimitsJSON, &daily, &p.LifeLimitsJSON)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	p.DailyTime = timeVal(daily)
+	return p, nil
+}
+
+// Insert inserts a p1005_xslb_player row.
+func (r *XianShiLiBaoPlayerRepo) Insert(ctx context.Context, p *XianShiLiBaoPlayer) error {
+	now := time.Now()
+	_, err := r.db.ExecContext(ctx,
+		"INSERT INTO p1005_xslb_player (insert_time, update_time, pid, daily_limits, daily_time, life_limits) VALUES (?,?,?,?,?,?)",
+		nullTime(now), nullTime(now), p.Pid, p.DailyLimitsJSON, nullTime(p.DailyTime), p.LifeLimitsJSON)
+	return err
+}
+
+// Update persists a p1005_xslb_player row.
+func (r *XianShiLiBaoPlayerRepo) Update(ctx context.Context, p *XianShiLiBaoPlayer) error {
+	_, err := r.db.ExecContext(ctx,
+		"UPDATE p1005_xslb_player SET update_time=?, daily_limits=?, daily_time=?, life_limits=? WHERE pid=?",
+		nullTime(time.Now()), p.DailyLimitsJSON, nullTime(p.DailyTime), p.LifeLimitsJSON, p.Pid)
+	return err
+}

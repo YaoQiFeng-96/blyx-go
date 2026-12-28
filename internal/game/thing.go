@@ -13,6 +13,7 @@ import (
 	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
+	"github.com/YaoQiFeng-96/blyx-go/internal/eventbus"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
 )
 
@@ -318,6 +319,8 @@ func (goldStorer) doCost(ctx context.Context, s *Service, pid int64, items []des
 		return nil, err
 	}
 	s.reportPlayer(p)
+	// CostGoldEvent (XianShiLiBao GOLD listener)
+	eventbus.Post(ctx, s.events, CostGoldEvent{PlayerID: pid})
 	return detailsFromItems(items), nil
 }
 
@@ -428,8 +431,8 @@ func (expStorer) doAdd(ctx context.Context, s *Service, pid int64, items []desig
 		slog.Error("exp levelup load open function failed", "playerID", pid, "err", err)
 	}
 	s.reportPlayer(p)
-	// PlayerUpLevelEvent (task ROLE_LEVEL)
-	s.emitTaskChanges(ctx, pid, []taskChange{taskChangeOf(TaskRoleLevel, nil, int64(p.Level))})
+	// PlayerUpLevelEvent (ITaskEvent ROLE_LEVEL; XianShiLiBao LEVEL listener)
+	eventbus.Post(ctx, s.events, PlayerUpLevelEvent{Player: p})
 	extra, _ := proto.Marshal(pbExp)
 	return []thingDetail{{ThingID: 3, Num: total, Extra: extra}}, nil
 }
@@ -580,7 +583,10 @@ func (heroStorer) doAdd(ctx context.Context, s *Service, pid int64, items []desi
 			return nil, err
 		}
 	}
-	// TODO: EventBus.post(GetNewHeroEvent) 订阅者（限时礼包等）
+	// GetNewHeroEvent (XianShiLiBao HERO_LEVEL listener)
+	if len(inserts) > 0 {
+		eventbus.Post(ctx, s.events, GetNewHeroEvent{PlayerID: pid, Heroes: inserts})
+	}
 	return receipt, nil
 }
 func (heroStorer) doCost(ctx context.Context, s *Service, pid int64, items []design.Item) ([]thingDetail, error) {

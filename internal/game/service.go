@@ -17,6 +17,7 @@ import (
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
 	"github.com/YaoQiFeng-96/blyx-go/internal/config"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
+	"github.com/YaoQiFeng-96/blyx-go/internal/eventbus"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
 )
 
@@ -62,6 +63,10 @@ type Service struct {
 	equipWears      *store.EquipWearRepo
 	equipLogs       *store.EquipLogRepo
 	heroLogs        *store.HeroFightingLogRepo
+	xslb            *store.XianShiLiBaoRepo
+	xslbPlayers     *store.XianShiLiBaoPlayerRepo
+
+	events *eventbus.Bus
 
 	onlineCheck func(int64) bool // Java PlayerContextManager.isOnline
 
@@ -124,12 +129,16 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		equipWears:      store.NewEquipWearRepo(db),
 		equipLogs:       store.NewEquipLogRepo(logDB),
 		heroLogs:        store.NewHeroFightingLogRepo(logDB),
+		xslb:            store.NewXianShiLiBaoRepo(db),
+		xslbPlayers:     store.NewXianShiLiBaoPlayerRepo(db),
+		events:          eventbus.New(),
 		battleCtxs:      map[int64]*battleContext{},
 		currBattle:      map[int64]*battleContext{},
 	}
 	s.initFightingSystems()
 	s.registerStorers()
 	s.initDefaultHeroes()
+	s.registerEvents()
 	s.registerModulePushes()
 	return s
 }

@@ -145,14 +145,23 @@
   - Handler：`BagUseItemRequest(500003)`、`QuickBuyingRequest(500004)`
   - `GameCause` 新增 `BAG_AUTO_USE_ITEM(500001)`/`BAG_RANDOM_USE_ITEM(500002)`/`BAG_OPTION_ITEM(500003)`；`TipsCode` 新增 `ITEM_TYPE_NOT_USE(500003)`/`BAG_OPTION_ITEM(500004)`/`BAG_ITEM_CANT_USE(500005)`/`BAG_GIFT_CONFIG_ERROR(500006)`/`BAG_FULL(500007)`
   - 验收：e2e_bag.sh 50 项通过（随机/自选礼包、固定+随机奖励、自动使用礼包嵌套展开、等级档位选择、快捷购买 ceil 份数与消耗奖励、参数/配置/道具不足/钻石不足错误码、背包推送）
-- 下一步：`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 订阅者（主线任务计数、限时礼包）；`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
+- ✅ 事件总线 / 限时礼包 `M3-C10`：
+  - `internal/eventbus`：泛型同步 `Bus`（`Subscribe[T]` 按注册顺序调用、`Post[T]` 同步分发，handler panic 记日志不中断，对齐 Java `EventBus` + `EventDispatcher.executeIn`）；`internal/game/events.go` 定义 `PlayerUpLevelEvent`/`CostGoldEvent`/`HeroUpLevelEvent`/`HeroAwakenEvent`/`GetNewHeroEvent` 并注册 ITaskEvent 监听（`PlayerUpLevelEvent -> ROLE_LEVEL`、`HeroUpLevelEvent -> HERO_UP_LEVEL + HERO_REACH_LEVEL`）
+  - 触发点：玩家升级（`expStorer`）发 `PlayerUpLevelEvent`、英雄升级/觉醒发 `HeroUpLevelEvent`/`HeroAwakenEvent`、`heroStorer` 首次获得英雄发 `GetNewHeroEvent`、金币消耗（`goldStorer.doCost`）发 `CostGoldEvent`；`MainlineTaskRewardEvent` 在 Java 中只有监听者从未 `post`，保持一致不发送
+  - 设计表：新增 `P1005限时礼包_XianShiLiBao`（id/type/chargeProductId/vipLevel/condition/diffReward/countdown，按 type 分组按文件顺序）
+  - `internal/store`：`p1005_xian_shi_li_bao`（`XianShiLiBaoRepo` 列表/插入/按 id 删除/更新 buy）与 `p1005_xslb_player`（`XianShiLiBaoPlayerRepo`，`daily_limits`/`life_limits` JSON map）
+  - `internal/game/xianshilibao.go`：`getXslbPlayerEntity`（懒建行 + 每日重置：`now > daily_time` 时推进到下一个 05:00 并清空 `daily_limits`，新建行同样立即推进）；`xslbActiveGifts`（删除 `end_time <= now` 的过期礼包并按 giftId 索引）；`checkXianShiLiBaoGiftConditions` 对齐 `XianShiLiBaoService.checkGiftConditions`（vipLevel 门槛；type1 等级/type2 指定英雄等级/type3 主线已完成任务/type5 金币低于阈值/type6 通天塔(TODO 未迁移)/type7 主线全死次数/type8 仙玉低于阈值/type9-12，lifeLimits 为终生各一次、type5/7/8 dailyLimits 每日上限 3/1/3 按 type 计数）；`addXianShiLiBao` 入库并推送 `XianShiLiPushDetailMessage(2100502)`；`PushXianShiLiBao` 为 DETAIL 推送 `XianShiLiBaoInfoResponse(2100501)`（过滤过期/已购买，`game.arraign.type=true` 且 IOS 设备返回空）
+  - 订阅：`PlayerUpLevelEvent -> LEVEL`、`HeroUpLevelEvent`/`GetNewHeroEvent -> HERO_LEVEL`、`CostGoldEvent -> GOLD`；`config.GameArraignType` 读取 `game.arraign.type`
+  - 验收：e2e_xslb.sh 62 项通过（创号 GetNewHeroEvent 建 xslb_player 且 daily_time 推进 05:00；主线任务发英雄触发 HERO_LEVEL 礼包 99020、推送与 30 分钟有效期；英雄升级触发 99021 与 life_limits；玩家升级触发等级礼包 99010 且 vip 门槛 99012 不触发；过期礼包在下一次事件删除；life 上限阻止过期后再触发；更信息只返回有效礼包并过滤已购买/过期；金币消耗触发 type5、每日上限 3 与过期重建；xslb_player 每日重置清空 daily_limits；服务端日志干净）
+  - 未迁：`XianShiLiBaoRechargeService`（依赖充值模块）、塔/副本/黄金猪/招募/主线死亡/VIP 升级等事件的礼包监听、type 6 通天塔层数判断
+- 下一步：`player_detail`、`PlayerSpace`、`LanguageTips`（Tips 文案多语言）
 - 后续：`Mainline` 交互 handler（迷雾/传送点/NPC/宝箱/露营等，依赖 `ThingService`）
 - 后续：创号补齐各 `PlayerOneToOneService` 关联表行（`training_camp`、`equip_wear` 等）
 
 ### M4 玩法模块逐个迁移
 按客户端功能面板逐模块移植（achievement/arena/chat/dailyWeekly/dayRecharge/dungeon/evil/firstRecharge/friend/goldenpig/handbook/home/loginsign/mail/mainline/openFunction/privilege/promotion/purgatory/rank/recharge/recruit/shop/task/tower/trainingCamp/treasure/village/vip 等）。
 - 每迁一个模块：handler + service + model + 事件监听 + 定时任务 + 测试。
-- 事件总线：Go 实现轻量 `EventBus`（`internal/eventbus`），对齐 `@Subscribe` 语义。
+- 事件总线：`internal/eventbus` 已实现泛型同步总线（`Subscribe[T]`/`Post[T]`，对齐 `@Subscribe` 语义），后续模块继续接入订阅者。
 - 定时任务：复用已有 `internal/schedule`（cron/每日 5 点重置、每周重置等，对齐 `ScheduleManager` 与 `TimeSetting`）。
 
 ### M5 管理后台（backstage）

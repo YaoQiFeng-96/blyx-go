@@ -12,6 +12,7 @@ import (
 	pb "github.com/YaoQiFeng-96/blyx-go/gen/pb"
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
+	"github.com/YaoQiFeng-96/blyx-go/internal/eventbus"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
 )
 
@@ -589,11 +590,9 @@ func (s *Service) LevelUpHero(ctx context.Context, pid int64, identity int32) (*
 	if err := s.calculateAttr(ctx, hero, GameCauseHeroUpLevel); err != nil {
 		return nil, err
 	}
-	// HeroUpLevelEvent: HERO_UP_LEVEL + HERO_REACH_LEVEL
-	s.emitTaskChanges(ctx, pid, []taskChange{
-		taskChangeOfDefault(TaskHeroUpLevel),
-		taskChangeOfDefault(TaskHeroReachLevel),
-	})
+	// HeroUpLevelEvent (ITaskEvent: HERO_UP_LEVEL + HERO_REACH_LEVEL;
+	// XianShiLiBaoService HERO_LEVEL listener)
+	eventbus.Post(ctx, s.events, HeroUpLevelEvent{Pid: pid, Identity: hero.Identity})
 	return buildPbHero(hero, false), nil
 }
 
@@ -677,6 +676,7 @@ func (s *Service) AwakenHero(ctx context.Context, pid int64, identity int32, ite
 	if err := s.calculateAttr(ctx, hero, GameCauseHeroAwaken); err != nil {
 		return nil, err
 	}
-	// TODO: HeroAwakenEvent 订阅者
+	// HeroAwakenEvent (no subscribers in Java)
+	eventbus.Post(ctx, s.events, HeroAwakenEvent{Pid: pid, Identity: hero.Identity})
 	return buildPbHero(hero, false), nil
 }
