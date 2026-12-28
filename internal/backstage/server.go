@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -112,14 +113,39 @@ func toGameServerVo(g *GameServer) GameServerVo {
 type Server struct {
 	port       int
 	store      *Store
+	backlog    *sql.DB
 	mux        *http.ServeMux
 	httpSrv    *http.Server
 	listenAddr string
+
+	adminMu         sync.RWMutex
+	adminTokens     map[string]*adminSession
+	adminUserTokens map[int64]string
+	adminAuth       map[string]string
 }
 
-// New creates a backstage HTTP server.
-func New(port int, db *sql.DB) *Server {
-	s := &Server{port: port, store: NewStore(db), mux: http.NewServeMux()}
+// New creates a backstage HTTP server. backlogDB is optional (x1_backlog for
+// user_log_YYYYMM operation logs).
+func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
+	s := &Server{
+		port:            port,
+		store:           NewStore(db),
+		mux:             http.NewServeMux(),
+		adminTokens:     make(map[string]*adminSession),
+		adminUserTokens: make(map[int64]string),
+		adminAuth:       make(map[string]string),
+	}
+	if len(backlogDB) > 0 {
+		s.backlog = backlogDB[0]
+	}
+	registerAdminFramework(s)
+	{
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if err := s.SyncMenus(ctx); err != nil {
+			slog.Warn("sync menus failed", "err", err)
+		}
+		cancel()
+	}
 	s.mux.HandleFunc("/api/versionInfo", s.guard(s.handleVersionInfo))
 	s.mux.HandleFunc("/api/serversList", s.guard(s.handleServersList))
 	s.mux.HandleFunc("/api/serverInRegion", s.guard(s.handleServerInRegion))

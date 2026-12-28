@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"flag"
 	"log/slog"
 	"os"
@@ -39,7 +40,17 @@ func main() {
 	}
 	defer db.Close()
 
-	srv := backstage.New(cfg.HTTPPort, db)
+	var backlogDB *sql.DB
+	if cfg.BacklogDSN != "" {
+		backlogDB, err = store.Open(cfg.BacklogDSN)
+		if err != nil {
+			slog.Error("open backlog mysql failed", "err", err)
+			os.Exit(1)
+		}
+		defer backlogDB.Close()
+	}
+
+	srv := backstage.New(cfg.HTTPPort, db, backlogDB)
 	if err := srv.Start(); err != nil {
 		slog.Error("start backstage failed", "port", cfg.HTTPPort, "err", err)
 		os.Exit(1)

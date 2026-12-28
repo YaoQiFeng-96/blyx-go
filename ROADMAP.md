@@ -557,6 +557,14 @@
 - 未迁：`x1_4_log.achievement_point_log_YYYYMM` 日志；原版 `1道具表_Item.csv` 缺道具 103（与 Java 一致，发放 103 在缺配置时 `DesignNotFound`）
 
 ### M5 管理后台（backstage）
+#### M5-A 后台框架 / 登录鉴权 / 用户权限 / 菜单 / 操作日志 / 接口说明 ✅
+- `internal/backstage/admin.go`、`admin_models.go`、`admin_menu_seed.go`（`cmd/backstage` 增加 `x1_backlog` 连接，用于 `user_log_YYYYMM` 操作日志）
+- 框架对齐 `gaming-backstage`：`WebCode` 错误码 1001..1012、2001..2003（消息 `String.format` 风格，`data:""`）；`ResponseResult{code,message,data}` 包装（成功 data 可为 null / list / pageData）；token 存内存（按用户旧 token 失效，`token` 请求头）；`.gate` 直接放行、`.do` 需登录、`.auth` 需功能读权限、`.authw` 需功能写权限；未登录/无权限时返回空 200（对齐 `AuthorityInterceptor.preHandle` 返回 false）；`RoleContext` 不跨请求（Go 直接传 session）；请求参数合并 query + `application/x-www-form-urlencoded` + `multipart/form-data`（Vue admin 用 FormData，`List<String>` 按逗号拆分）
+- 启动 `SyncMenus` 对齐 `MenuService.menuGenerate`：按 system/module/function 定义（`BaseMenuController` 7 项 + x1 `MenuController` 57 项，共 64 个功能菜单）补齐/同步 `menu1_system`/`menu2_module`/`menu3_function`；`/menu.do` 输出 `UserMenuVo{username,systemMenus}`（system 按 sort、module 按 sort、function 按 sort；`alwaysShow=true`；function component=`<systemRoute>/<moduleRoute>/<functionRoute>`）；超级管理员全部菜单，普通用户按 `user_function` 过滤
+- 端点：`/login.gate`（MD5 密码校验、停用 1008、登录写操作日志、旧 token 失效）；`/changePasssword.do`（原密码错 1010 / 新密码空 1011 / 确认不一致 1012）；`/user/data.auth`（只查 `level >= 当前`，密码 `******`，VO 的 insertTime/updateTime 为 null）、`/user/save.authw`（新增 level=当前+1/upUserId=当前/仅超管可设 superUser；更新校验当前 level < 目标 level 否则 1004）、`/user/delete.authw`（级联删 user_function）；`/userfunction/data.auth`（page 默认 1，limit 默认 200，userName like）、`/userfunction/options.auth`（FunctionGranting 按 id 升序，超管看全部功能，否则仅自己拥有的功能）、`/userfunction/save.authw`（非超管不能授出自己没有的功能/写权限，跳过无权限项，增删改 user_function，目标超管 1009）；`/userlog/data.auth`（按 `startTime` 秒选 `user_log_YYYYMM`，缺省当前月；Java quirk：省略 startTime 时不做 time 过滤；userName like、start/end time、id desc、QuerySet.limit 默认 page1/limit50）；`/systemmenu|modulemenu|functionmenu/data.auth`（按 id 升序 + `PageUtil.pageN`，page/limit=0 返回空）与 `update.authw`（仅 icon/sort；id=0 或不存在 2001/2002/2003）；`/apidoc/data.auth`（`api_doc` 表按 hrefUrl 排序 + pageN）
+- 操作日志：`.do/.auth/.authw` 在鉴权前写 `x1_backlog.user_log_YYYYMM`（表不存在自动建表，`param` 为参数 map JSON），`login.gate` 登录成功亦写；`/userlog/data.auth` 读
+- 验收：`e2e_backstage.sh` 88 项通过（独立起 `bin/backstage` 9002：登录错误码/token 轮换/旧 token 空响应；菜单树；用户 CRUD/停用/改密；权限授予/只读写拒绝/越权跳过/层级检查/超管 1009/删除级联；操作日志读取与 Java 缺省行为；菜单分页与更新/恢复；api_doc；日志无 ERROR；清理测试用户/权限/日志并恢复菜单）；`e2e_backstage.sh` 不改动游戏服，独立运行
+- 未迁：M5 其余业务模块（服务器/渠道/大区/平台/开服/维护 CRUD、玩家管理/封禁/白名单/金手指、统计与打点、邮件/公告、兑换码、充值查询/虚拟充值、热更、GM 命令、`/api/canUseCode` 等）与 `api_doc` 启动自动同步（当前仅读表）；GM 命令未迁
 - Go 重写 `x1-backstage`（RuoYi 风格）+ `gaming-backstage`（鉴权 `.auth/.do/.gate`、权限、操作日志）
 - 现有 Vue 前端（`/prod-api`）接口保持兼容
 - 渠道登录校验接口按 `issueplatform` 现有模式扩展（37wan/yile/wabo/fushun + 后续 QQ 登录）
