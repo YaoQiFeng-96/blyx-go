@@ -87,6 +87,20 @@ make test       # 单元测试
 ./bin/testclient -open go_test_001 -saveformation "1:1020001:1020001@1" -guide 1:1 -moreinfo -rename 测试昵称
 ```
 
+## 一键部署（干净 Go 环境）
+
+使用仓库根目录的 `deploy.sh` 一键部署到独立目录 `/home/yaoqifeng/blyx-go-deploy`，不依赖旧 Java 服务/目录（仅首次从旧部署复制 CSV/地图/静态页面等资源，之后完全独立）：
+
+```bash
+bash deploy.sh            # 构建并启动（保留已有 Go 数据库）
+bash deploy.sh --reset    # 清空并重建全新的 Go 数据库 + Redis DB2（干净环境）
+bash deploy.sh --restart  # 重新构建并重启（保留数据）
+bash deploy.sh --stop     # 停止 Go 服务
+bash deploy.sh --status   # 查看进程/端口/数据库状态
+```
+
+部署使用独立的 MySQL 库：`x1_go_game`、`x1_go_log`、`x1_go_backstage`、`x1_go_backlog`、`x1_go_cross`，Redis 使用 DB2；不会读写原 Java 的 `x1_4_game` 等库。默认地址：游戏 `http://localhost/`，后台 `http://localhost/admin/`（admin / 123456）。
+
 配置说明（`configs/gameserver.properties`，字段名与 Java `application.properties` 一致）：
 `game.server.id`、`game.server.platformid`、`game.server.port`、`game.debug.mode`、`game.netty.idle`、`csv.file.path`、`database.config.file`。
 测试时可用环境变量 `BLYX_DSN` 覆盖数据库连接串。
