@@ -190,6 +190,9 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 		if err := s.SyncMenus(ctx); err != nil {
 			slog.Warn("sync menus failed", "err", err)
 		}
+		if err := s.SyncAPIDocs(ctx); err != nil {
+			slog.Warn("sync api docs failed", "err", err)
+		}
 		cancel()
 	}
 	s.mux.HandleFunc("/api/versionInfo", s.guard(s.handleVersionInfo))

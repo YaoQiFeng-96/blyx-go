@@ -654,6 +654,12 @@
 - 验收：`e2e_backstage_m5j.sh` 84 项通过（独立起 `bin/backstage` 9002 + mock 21104 同时充当外部登录平台与游戏服：删除 setting 行验证启动默认值并改为测试 key/url；fushun 登录 GET/POST 成功失败与 mock 表单、充值成功/重复/验签失败/扩展验签失败/金额不一致/非法 ext 异常、DB 回调行全字段含 X-Forwarded-For 与 recharge_today/product_count/one_date；yile 充值成功/重复/失败/扩展签名前缀匹配/金额不一致/异常、checkLogin 成功失败与签名原文校验；wabo 充值成功/重复/验签失败 400006 原始状态行/金额不一致/异常、checkLogin 成功失败与 GET 签名校验；累计 recharge_today 4 行 1806；日志 ERROR 仅 3 条预期异常；清理并恢复 recharge_* 与 setting/game_server）；既有套件 `e2e_backstage` 88、`m5b` 164、`m5c` 71、`m5d` 63、`m5e` 52、`m5f` 46、`m5g` 73、`m5h` 42、`m5i` 63、`e2e_gameapi_m5f` 15、`e2e_gameapi_m5i` 16、`e2e_m3c11` 31、`e2e_gameapi_m5b` 16、`m5c` 36、`m5d` 50、`m5e` 22 项全部通过
 - 未迁：`api_doc` 启动自动扫描注解同步文档；M6 跨服；M4 充值类型 2/6（Java 无服务实现，Go 保持 `RECHARGE_SERVICE_MISS`）
 
+#### M5-K api_doc 启动自动同步（ApiDocService.start 移植） ✅
+- `internal/backstage/admin_apidoc.go`、`admin_apidoc_seed.go`（143 条由 Java `@ApiDocument` + `@RequestMapping` 方法生成的静态接口元数据，含 href/comment/param_form/return_form；x1-backstage 与 gaming-backstage 全集，其中 7 个 `@RequestMapping(value = 常量)` 公共接口也在内）、`server.go`（`Start` 在 `SyncMenus` 后调用 `SyncAPIDocs`，失败记 Warn `sync api docs failed`）
+- 同步语义对齐 Java `ApiDocService.start()`：按 `href_url` 匹配现有 `api_doc` 行；缺失的插入（`insert_time`/`update_time` 为当前秒），存在的仅当 comment/param_form/return_form 与种子不同时更新并刷新 `update_time`（DB NULL 即使种子为空串也视为变化，与 Java `String.equals(null)` 为 false 一致）；数据库中已有但不在种子内的行（公开接口手工维护行）不删除、不改动；重复启动幂等
+- 说明：Java 通过反射扫描 Spring Controller 并实时生成参数/返回示例；Go 无注解/反射，等价为静态种子表（由 Java 代码/数据库生成，保持与 Java 行为一致），`@PostMapping/@GetMapping` 的 4 个热更上传/重发接口 Java `ApiDocService` 本就不扫描（只识别 `@RequestMapping`），故不在种子中
+- 验收：`e2e_backstage_m5k.sh` 14 项通过（mysqldump 快照并在清理时恢复 api_doc/auto_increment：启动前篡改 `/login.gate` 三字段与旧 update_time、删除 `/fixCode/data.auth`、把 `/menu.do` param_form 置 NULL、插入 `/fake/keep.auth` 假行、未改动行置旧 update_time；启动后校验篡改行还原/删除行重插/`NULL→''`/假行保持/未改行 update_time 不变/总行数 144/apidoc/data 分页与排序/二次启动 update_time 全部不动且无失败日志）
+
 ### M6 跨服 / 可选
 - 重写 `x1-cross-server`（独立进程、独立协议）
 - 若不做跨服，可在配置中关闭相关模块（原 Java 服不启 cross 也能跑）
