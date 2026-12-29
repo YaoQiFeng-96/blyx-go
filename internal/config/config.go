@@ -37,8 +37,13 @@ type Config struct {
 	CrossPort       int
 	BackstageURL    string
 	BackstageKey    string
-	MySQLDSN        string
-	LogMySQLDSN     string
+	// 热更文件夹（游戏服 game.fix.* / 后台服 fix.upload.*）
+	GameFixDesignFolder      string
+	GameFixClazzFolder       string
+	BackstageFixDesignFolder string
+	BackstageFixClazzFolder  string
+	MySQLDSN                 string
+	LogMySQLDSN              string
 	// BackstageMySQLDSN is the "backstage" alias (x1_backstage) used by cmd/backstage.
 	BackstageMySQLDSN string
 	BacklogDSN        string
@@ -74,6 +79,10 @@ func Load(path string) (*Config, error) {
 	c.CrossPort = getInt(props, "cross.server.port", 41001)
 	c.BackstageURL = getStr(props, "backstage.url", "")
 	c.BackstageKey = getStr(props, "backstage.key", "")
+	c.GameFixDesignFolder = getStr(props, "game.fix.design.folder", "/uploadfiles/design/")
+	c.GameFixClazzFolder = getStr(props, "game.fix.clazzs.folder", "/uploadfiles/clazzs/")
+	c.BackstageFixDesignFolder = getStr(props, "fix.upload.design.folder", "/uploadfiles/design/")
+	c.BackstageFixClazzFolder = getStr(props, "fix.upload.clazzs.folder", "/uploadfiles/clazzs/")
 	c.Redis = RedisConfig{
 		Host:     getStr(props, "spring.redis.host", "127.0.0.1"),
 		Port:     getInt(props, "spring.redis.port", 6379),

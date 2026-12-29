@@ -109,6 +109,7 @@ func main() {
 	var apiSrv *gameapi.Server
 	if cfg.HTTPPort > 0 {
 		apiSrv = gameapi.New(svc)
+		apiSrv.SetHotfixFolders(cfg.GameFixClazzFolder, cfg.GameFixDesignFolder)
 		if err := apiSrv.Start(cfg.HTTPPort); err != nil {
 			slog.Error("start game api http server failed", "port", cfg.HTTPPort, "err", err)
 			os.Exit(1)

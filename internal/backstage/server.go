@@ -147,6 +147,16 @@ type Server struct {
 
 	rechargeStopCh   chan struct{}
 	rechargeStopOnce sync.Once
+
+	backstageKey       string
+	hotfixCodeFolder   string
+	hotfixDesignFolder string
+
+	fixMu          sync.Mutex
+	fixCodeQueue   []*fixCodeTask
+	fixDesignQueue []*fixDesignTask
+	fixStopCh      chan struct{}
+	fixStopOnce    sync.Once
 }
 
 // New creates a backstage HTTP server. backlogDB is optional (x1_backlog for
@@ -173,6 +183,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	registerAdminConfig(s)
 	registerAdminRecharge(s)
 	registerAdminGamelog(s)
+	registerAdminHotfix(s)
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := s.SyncMenus(ctx); err != nil {
@@ -235,6 +246,10 @@ func (s *Server) Start() error {
 		s.rechargeStopCh = make(chan struct{})
 		go s.rechargeTimerLoop(s.rechargeStopCh)
 	}
+	if s.fixStopCh == nil {
+		s.fixStopCh = make(chan struct{})
+		go s.fixTimerLoop(s.fixStopCh)
+	}
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := fixGiftCodeConfigNames(ctx, s.store.db); err != nil {
@@ -264,6 +279,9 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	}
 	if s.rechargeStopCh != nil {
 		s.rechargeStopOnce.Do(func() { close(s.rechargeStopCh) })
+	}
+	if s.fixStopCh != nil {
+		s.fixStopOnce.Do(func() { close(s.fixStopCh) })
 	}
 	if s.httpSrv == nil {
 		return nil

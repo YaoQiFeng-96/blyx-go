@@ -54,6 +54,9 @@ type Server struct {
 	mux        *http.ServeMux
 	httpSrv    *http.Server
 	listenAddr string
+
+	fixCodeFolder   string
+	fixDesignFolder string
 }
 
 // New creates the game HTTP API server.
@@ -82,6 +85,10 @@ func New(svc *game.Service) *Server {
 	s.mux.HandleFunc("/playerApi/forcedOffline", s.handlePlayerForcedOffline)
 	s.mux.HandleFunc("/playerApi/forceChangeName", s.handlePlayerForceChangeName)
 	s.mux.HandleFunc("/godFingerApi/sendGift", s.handleGodFingerSendGift)
+	s.mux.HandleFunc("/serverApi/runCommand", s.handleServerRunCommand)
+	s.mux.HandleFunc("/fixCodeApi/upload", s.handleFixCodeApiUpload)
+	s.mux.HandleFunc("/fixDesignApi/upload", s.handleFixDesignApiUpload)
+	s.mux.HandleFunc("/fixCodeApi/patch", s.handleFixCodeApiPatch)
 	return s
 }
 

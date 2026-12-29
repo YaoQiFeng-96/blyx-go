@@ -51,6 +51,11 @@ func main() {
 	}
 
 	srv := backstage.New(cfg.HTTPPort, db, backlogDB)
+	hotfixKey := cfg.BackstageKey
+	if hotfixKey == "" {
+		hotfixKey = "xiugouyouxi2023"
+	}
+	srv.SetHotfixConfig(hotfixKey, cfg.BackstageFixClazzFolder, cfg.BackstageFixDesignFolder)
 	if cfg.LogMySQLDSN != "" {
 		if logDB, err := store.Open(cfg.LogMySQLDSN); err != nil {
 			slog.Warn("open log mysql failed", "err", err)
