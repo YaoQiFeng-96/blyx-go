@@ -184,6 +184,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	registerAdminRecharge(s)
 	registerAdminGamelog(s)
 	registerAdminHotfix(s)
+	registerAdminIssueplatform(s)
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := s.SyncMenus(ctx); err != nil {
@@ -254,6 +255,9 @@ func (s *Server) Start() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := fixGiftCodeConfigNames(ctx, s.store.db); err != nil {
 			slog.Warn("fix gift code config names failed", "err", err)
+		}
+		if err := ensureIssueSettings(ctx, s.store.db); err != nil {
+			slog.Warn("ensure issue platform settings failed", "err", err)
 		}
 		cancel()
 	}
