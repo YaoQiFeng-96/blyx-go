@@ -279,6 +279,15 @@ server {
     access_log /var/log/nginx/blyx_go_access.log;
     error_log /var/log/nginx/blyx_go_error.log;
 
+    location = / {
+        add_header Cache-Control "no-store" always;
+        try_files /index.html =404;
+    }
+
+    location = /index.html {
+        add_header Cache-Control "no-store" always;
+    }
+
     location / {
         try_files \$uri \$uri/ =404;
     }
@@ -296,6 +305,7 @@ server {
     }
 
     location /gm/ {
+        add_header Cache-Control "no-store" always;
         proxy_pass http://127.0.0.1:$BACK_PORT;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
@@ -303,6 +313,7 @@ server {
     }
 
     location /account/ {
+        add_header Cache-Control "no-store" always;
         proxy_pass http://127.0.0.1:$BACK_PORT;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;

@@ -123,11 +123,31 @@
       window.location.replace('/account/');
       return;
     }
-    window.gameParams = window.gameParams || {};
-    window.gameParams.online = true;
-    window.gameParams.openId = openId;
-    window.gameParams.channelId = 2;
-    window.gameParams.apiUrl = '';
+    // 客户端 MainEntry.initGameParams 会用 URL 参数重建并覆盖 window.gameParams，
+    // 这里用 setter 拦截赋值，确保 online/openId/channelId 始终合并保留。
+    var desired = {
+      online: true,
+      openId: openId,
+      channelId: 2,
+      apiUrl: ''
+    };
+    function mergeGameParams(v) {
+      if (!v || typeof v !== 'object') v = {};
+      for (var k in desired) {
+        if (Object.prototype.hasOwnProperty.call(desired, k)) v[k] = desired[k];
+      }
+      return v;
+    }
+    var currentGameParams = mergeGameParams(window.gameParams);
+    try {
+      Object.defineProperty(window, 'gameParams', {
+        configurable: true,
+        get: function () { return currentGameParams; },
+        set: function (v) { currentGameParams = mergeGameParams(v); }
+      });
+    } catch (e) {
+      window.gameParams = currentGameParams;
+    }
     if (params.get('openId')) {
       window.history.replaceState(null, '', window.location.pathname);
     }
