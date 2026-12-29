@@ -85,6 +85,7 @@ func New(svc *game.Service) *Server {
 	s.mux.HandleFunc("/playerApi/forcedOffline", s.handlePlayerForcedOffline)
 	s.mux.HandleFunc("/playerApi/forceChangeName", s.handlePlayerForceChangeName)
 	s.mux.HandleFunc("/godFingerApi/sendGift", s.handleGodFingerSendGift)
+	s.mux.HandleFunc("/gmApi/sendItem", s.handleGMSendItem)
 	s.mux.HandleFunc("/serverApi/runCommand", s.handleServerRunCommand)
 	s.mux.HandleFunc("/fixCodeApi/upload", s.handleFixCodeApiUpload)
 	s.mux.HandleFunc("/fixDesignApi/upload", s.handleFixDesignApiUpload)
@@ -485,6 +486,25 @@ func (s *Server) handleGodFingerSendGift(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err := s.svc.GodFingerSendGift(r.Context(), in.Datas); err != nil {
+		failResponse(w, err)
+		return
+	}
+	writeResponse(w, serverResponse{Code: 0, Message: "SUCCESS"})
+}
+
+// POST /gmApi/sendItem (JSON body GMSendItemsRequest)
+func (s *Server) handleGMSendItem(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: err.Error()})
+		return
+	}
+	var in game.GMSendItemsRequest
+	if err := json.Unmarshal(body, &in); err != nil {
+		writeResponse(w, serverResponse{Code: 1, Message: err.Error()})
+		return
+	}
+	if err := s.svc.GMSendItems(r.Context(), in); err != nil {
 		failResponse(w, err)
 		return
 	}

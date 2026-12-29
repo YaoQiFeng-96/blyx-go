@@ -185,6 +185,7 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	registerAdminGamelog(s)
 	registerAdminHotfix(s)
 	registerAdminIssueplatform(s)
+	registerGM(s)
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		if err := s.SyncMenus(ctx); err != nil {

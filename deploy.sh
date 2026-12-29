@@ -292,6 +292,13 @@ server {
         try_files \$uri \$uri/ /admin/index.html;
     }
 
+    location /gm/ {
+        proxy_pass http://127.0.0.1:$BACK_PORT;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
+
     gzip on;
     gzip_types application/javascript text/css application/json;
     gzip_min_length 1024;
@@ -369,6 +376,7 @@ echo
 echo "[ok] 部署完成"
 echo "  游戏地址: http://localhost/"
 echo "  管理后台: http://localhost/admin/  (默认账号 admin / 123456)"
+echo "  GM后台:   http://localhost/gm/     (默认账号 admin / 123456)"
 echo "  日志目录: $DEPLOY_DIR/logs"
 echo "  数据库:   $DB_GAME / $DB_LOG / $DB_BACKSTAGE / $DB_BACKLOG / $DB_CROSS (MySQL)"
 echo "  Redis:    DB$REDIS_DB"

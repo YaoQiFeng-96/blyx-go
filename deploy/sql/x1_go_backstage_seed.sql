@@ -24,7 +24,7 @@ INSERT INTO `bulletin` (`insert_time`, `update_time`, `id`, `title`, `content`) 
 
 INSERT INTO `client_version` (`insert_time`, `update_time`, `id`, `channel_id`, `channel_name`, `version_code`, `server_type`, `remote_url`, `resource_version`, `remark`, `pc_resource_version`, `quick_url`) VALUES ('2026-12-27 23:01:20','2026-12-27 23:01:20',1,2,'本地渠道',10011,3,'','1.0.0','local','1.0.0','');
 
-INSERT INTO `user` (`insert_time`, `update_time`, `id`, `name`, `password`, `level`, `super_user`, `up_user_id`, `phone`, `mail_address`, `usable`, `can_read_sensitive`) VALUES ('2026-12-27 23:46:47','2026-12-27 23:46:47',100000001,'admin','0192023a7bbd73250516f069df18b500',0,'true',0,'','','true','true');
+INSERT INTO `user` (`insert_time`, `update_time`, `id`, `name`, `password`, `level`, `super_user`, `up_user_id`, `phone`, `mail_address`, `usable`, `can_read_sensitive`) VALUES ('2026-12-27 23:46:47','2026-12-27 23:46:47',100000001,'admin','e10adc3949ba59abbe56e057f20f883e',0,'true',0,'','','true','true');
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
