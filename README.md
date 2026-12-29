@@ -99,7 +99,7 @@ bash deploy.sh --stop     # 停止 Go 服务
 bash deploy.sh --status   # 查看进程/端口/数据库状态
 ```
 
-部署使用独立的 MySQL 库：`x1_go_game`、`x1_go_log`、`x1_go_backstage`、`x1_go_backlog`、`x1_go_cross`，Redis 使用 DB2；不会读写原 Java 的 `x1_4_game` 等库。默认地址：游戏 `http://localhost/`，后台 `http://localhost/admin/`，GM 管理后台 `http://localhost/gm/`（默认 admin / 123456）。
+部署使用独立的 MySQL 库：`x1_go_game`、`x1_go_log`、`x1_go_backstage`、`x1_go_backlog`、`x1_go_cross`，Redis 使用 DB2；不会读写原 Java 的 `x1_4_game` 等库。默认地址：游戏 `http://localhost/`（未登录会自动跳转账号页 `http://localhost/account/` 注册/登录，账号保存在 `x1_go_backstage.account`），后台 `http://localhost/admin/`，GM 管理后台 `http://localhost/gm/`（默认 admin / 123456）。
 
 配置说明（`configs/gameserver.properties`，字段名与 Java `application.properties` 一致）：
 `game.server.id`、`game.server.platformid`、`game.server.port`、`game.debug.mode`、`game.netty.idle`、`csv.file.path`、`database.config.file`。

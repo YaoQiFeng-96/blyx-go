@@ -142,9 +142,29 @@ func (s *Server) handleGMPlayers(w http.ResponseWriter, r *http.Request) {
 	query := "SELECT id, COALESCE(open_id,''), COALESCE(nick,''), COALESCE(`level`,0), COALESCE(online,'false'), COALESCE(server_id,0) FROM `player`"
 	args := make([]any, 0, 3)
 	if keyword != "" {
-		query += " WHERE open_id LIKE ? OR nick LIKE ? OR CAST(id AS CHAR) LIKE ?"
 		like := "%" + keyword + "%"
-		args = append(args, like, like, like)
+		openIDs := make([]string, 0)
+		if rows, aerr := s.store.db.QueryContext(ctx, "SELECT open_id FROM account WHERE username LIKE ? OR open_id LIKE ?", like, like); aerr == nil {
+			for rows.Next() {
+				var oid string
+				if rows.Scan(&oid) == nil {
+					openIDs = append(openIDs, oid)
+				}
+			}
+			rows.Close()
+		}
+		if len(openIDs) > 0 {
+			ph := make([]string, len(openIDs))
+			for i, oid := range openIDs {
+				ph[i] = "?"
+				args = append(args, oid)
+			}
+			query += " WHERE open_id IN (" + strings.Join(ph, ",") + ") OR open_id LIKE ? OR nick LIKE ? OR CAST(id AS CHAR) LIKE ?"
+			args = append(args, like, like, like)
+		} else {
+			query += " WHERE open_id LIKE ? OR nick LIKE ? OR CAST(id AS CHAR) LIKE ?"
+			args = append(args, like, like, like)
+		}
 	}
 	query += " ORDER BY id DESC LIMIT 50"
 	rows, err := s.gameDB.QueryContext(ctx, query, args...)

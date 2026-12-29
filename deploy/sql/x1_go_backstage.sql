@@ -881,3 +881,15 @@ CREATE TABLE `yile_setting` (
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
+
+CREATE TABLE IF NOT EXISTS `account` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `username` varchar(64) NOT NULL,
+  `password_hash` varchar(128) NOT NULL,
+  `open_id` varchar(128) NOT NULL,
+  `created_at` datetime DEFAULT NULL,
+  `last_login_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_account_username` (`username`),
+  UNIQUE KEY `uk_account_open_id` (`open_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

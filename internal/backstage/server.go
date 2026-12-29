@@ -186,8 +186,12 @@ func New(port int, db *sql.DB, backlogDB ...*sql.DB) *Server {
 	registerAdminHotfix(s)
 	registerAdminIssueplatform(s)
 	registerGM(s)
+	registerAccount(s)
 	{
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if err := s.ensureAccountTable(ctx); err != nil {
+			slog.Warn("ensure account table failed", "err", err)
+		}
 		if err := s.SyncMenus(ctx); err != nil {
 			slog.Warn("sync menus failed", "err", err)
 		}

@@ -136,6 +136,9 @@ copy_assets() {
     echo "[..] 复制管理后台静态资源"
     cp -a "$ASSET_SRC/admin/." "$DEPLOY_DIR/admin/"
   fi
+  if [ -f "$REPO_DIR/deploy/web/index.html" ]; then
+    cp "$REPO_DIR/deploy/web/index.html" "$DEPLOY_DIR/web/index.html"
+  fi
 }
 
 write_configs() {
@@ -299,6 +302,13 @@ server {
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
     }
 
+    location /account/ {
+        proxy_pass http://127.0.0.1:$BACK_PORT;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
+
     gzip on;
     gzip_types application/javascript text/css application/json;
     gzip_min_length 1024;
@@ -374,7 +384,8 @@ start_services
 
 echo
 echo "[ok] 部署完成"
-echo "  游戏地址: http://localhost/"
+echo "  游戏地址: http://localhost/  (未登录账号会自动跳转 /account/ 注册/登录)"
+echo "  账号页面: http://localhost/account/"
 echo "  管理后台: http://localhost/admin/  (默认账号 admin / 123456)"
 echo "  GM后台:   http://localhost/gm/     (默认账号 admin / 123456)"
 echo "  日志目录: $DEPLOY_DIR/logs"
