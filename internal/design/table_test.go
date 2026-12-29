@@ -825,6 +825,30 @@ func TestLoadTables(t *testing.T) {
 			"\"3\",\"10007\",\"1\",\"5601\",\"0\",\"2#1|4#2\",\"2\",\"2\",\"\"\n"+
 			"\"4\",\"10009\",\"2\",\"16001\",\"0\",\"2#1\",\"1\",\"2\",\"1#5\"\n")
 
+	writeCSV(t, dir, "J竞技场机器人表_ArenaRobot.csv",
+		"\"#name ArenaRobot\",\"#unique id\",\"#collector season\",\"#export S\",\"\",\"\",\"\",\"\",\"\"\n"+
+			"\"id\",\"season\",\"scoreMin\",\"scoreMax\",\"rankUp\",\"rankDown\",\"level\",\"monsterNum\",\"monsterIds\"\n"+
+			"\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int\",\"int[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"赛季\",\"积分小\",\"积分大\",\"排名上\",\"排名下\",\"等级\",\"怪物数量\",\"怪物ID\"\n"+
+			"\"1\",\"1\",\"1245\",\"1245\",\"1\",\"1\",\"60\",\"10\",\"\"\n")
+
+	writeCSV(t, dir, "J竞技场每日奖励表_ArenaDailyReward.csv",
+		"\"#name ArenaDailyReward\",\"#unique id\",\"\",\"\"\n"+
+			"\"id\",\"rankUp\",\"rankDown\",\"rewards\"\n"+
+			"\"int\",\"int\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"排名上\",\"排名下\",\"奖励\"\n"+
+			"\"1\",\"1\",\"1\",\"101#10|1#50\"\n")
+
+	writeCSV(t, dir, "J竞技场赛季奖励表_ArenaSeasonReward.csv",
+		"\"#name ArenaSeasonReward\",\"#unique id\",\"\",\"\"\n"+
+			"\"id\",\"rankUp\",\"rankDown\",\"rewards\"\n"+
+			"\"int\",\"int\",\"int\",\"reward[]\"\n"+
+			"\"*\",\"*\",\"*\",\"*\"\n"+
+			"\"序号\",\"排名上\",\"排名下\",\"奖励\"\n"+
+			"\"1\",\"1\",\"1\",\"101#10|1#50\"\n")
+
 	tb, err := LoadTables(dir)
 	if err != nil {
 		t.Fatalf("LoadTables: %v", err)

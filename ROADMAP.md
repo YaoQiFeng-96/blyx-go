@@ -18,7 +18,7 @@
 | x1-battle | 97 | 战斗（客户端为主，服端校验） | 按需迁 |
 | x1-pojo | 64 | 前后台 DTO | 由 proto / 手写 struct 替代 |
 | x1-protobuf | 55 | protoc 生成的 Java 类 | 由 `gen/pb`（protoc-gen-go）替代 |
-| x1-cross-server | 51 | 跨服进程 | 阶段 M6 |
+| x1-cross-server | 51 | 跨服进程 | M6 已完成（`cmd/crossserver` + 游戏侧接入） |
 | x1-simulator / x1-excel-export | 19 | 工具 | 不迁 |
 | gaming-ruler | 95 | Netty/Akka/事件总线/定时器/生命周期 | 标准库 + 轻量自研替代 |
 | gaming-db | 76 | ORM、自动建表、缓存 | `internal/store` 显式 SQL 替代 |
@@ -195,8 +195,8 @@
 - `internal/game/chat.go`：
   - `sensitiveMatcher` 对齐 `SensitiveUtil`（`SensitiveService.start` 从 `M敏感词库表统计_SensitiveWords.csv` 加载，首字分组 + 后缀去重 + 长度降序，`has` 去空白后返回首个最长敏感词；`matchAnyPattern` 无正则模式恒 false → `doubt=false`）；`internal/game/chat_test.go` 单测
   - `chatState`：世界频道历史队列（上限 100，启动不读库，对齐 `hisChatDatas`）与 `player_detail.chat_cds` 冷却表（首次从库读入、`markChatCd` 写 `now+30000` 但不回写库，对齐 Java JvmCache 未 update）
-  - `ChatChannelInfo(3600001)`：频道 1 返回历史 + `getChatCd`；频道 2 跨服（M6）无响应；其余 `CHAT_CHANNEL_MISS(3600002, channel)`
-  - `ChatSend(3600002)`：敏感词 `CHAT_HAS_SENSITIVE(3600001)`；频道 1 写 `chat_world`、组装 `PbChatData`（`time=insert_time` ms）、追加历史并 `pushToAll` 推 `ChatToMessage(3600003)`（doubt 仅本人）；频道 2 不推送（M6）；`markChatCd` 返回 `ChatToResponse{channel, chat_cd}`
+  - `ChatChannelInfo(3600001)`：频道 1 返回历史 + `getChatCd`；频道 2 发 `ChatChannelInfoRequest` 跨服（M6，异步回包）；其余 `CHAT_CHANNEL_MISS(3600002, channel)`
+  - `ChatSend(3600002)`：敏感词 `CHAT_HAS_SENSITIVE(3600001)`；频道 1 写 `chat_world`、组装 `PbChatData`（`time=insert_time` ms）、追加历史并 `pushToAll` 推 `ChatToMessage(3600003)`（doubt 仅本人）；频道 2 发 `ChatToRpcRequest` 到跨服（M6）；`markChatCd` 返回 `ChatToResponse{channel, chat_cd}`
   - `SetBroadcaster`/`pushToAll` 对应 `PlayerContextManager.pushAll`；`gateway.Server.BroadcastPush` 向全部在线会话广播，`cmd/gameserver` 注入
 - `internal/bizerr`：`CHAT_HAS_SENSITIVE(3600001)`/`CHAT_CHANNEL_MISS(3600002)`；Handler：`ChatChannelInfoRequest(3600001)`、`ChatToRequest(3600002)`；`testclient` 新增 3600001..3600003 打印与 `chatinfo:<channel>`/`chatto:<channel>:<content>`/`recv:<ms>` 与 `readOneTimeout`
 - 验收：e2e_chat.sh 29 项通过（真实敏感词表；空历史与 cd=0、player_detail `{}`；发送世界消息 ChatToResponse cd≈now+30000、ChatToMessage 推给发送者与第二个在线客户端、chat_world 行字段与 pb time=insert_time ms、player_detail 不被回写；channelInfo 返回历史与缓存 cd；敏感词 `习二狗` 3600001 不入库不改 cd；频道 3 `CHAT_CHANNEL_MISS` params=[3]；第二条消息历史顺序与 cd2>cd1；日志无 panic/ERROR；孤儿 0）；21 个 e2e 套件全量回归通过
@@ -660,9 +660,16 @@
 - 说明：Java 通过反射扫描 Spring Controller 并实时生成参数/返回示例；Go 无注解/反射，等价为静态种子表（由 Java 代码/数据库生成，保持与 Java 行为一致），`@PostMapping/@GetMapping` 的 4 个热更上传/重发接口 Java `ApiDocService` 本就不扫描（只识别 `@RequestMapping`），故不在种子中
 - 验收：`e2e_backstage_m5k.sh` 14 项通过（mysqldump 快照并在清理时恢复 api_doc/auto_increment：启动前篡改 `/login.gate` 三字段与旧 update_time、删除 `/fixCode/data.auth`、把 `/menu.do` param_form 置 NULL、插入 `/fake/keep.auth` 假行、未改动行置旧 update_time；启动后校验篡改行还原/删除行重插/`NULL→''`/假行保持/未改行 update_time 不变/总行数 144/apidoc/data 分页与排序/二次启动 update_time 全部不动且无失败日志）
 
-### M6 跨服 / 可选
-- 重写 `x1-cross-server`（独立进程、独立协议）
-- 若不做跨服，可在配置中关闭相关模块（原 Java 服不启 cross 也能跑）
+### M6 跨服（`x1-cross-server` + 游戏侧接入） ✅
+- 进程/协议：`cmd/crossserver`（`configs/crossserver.properties`、`configs/crossserver.db` 指向 `x1_cross_data`）；TCP 41001，4 字节大端长度 + `MessageWrapper`；握手 `GameConnectConfirmRequest/Response(101001)`；`PlayerCrossWrapper(101002)`（`SyncId` 同步 RPC）、`PlayerToOtherRequestWrapper(101003)` / `PlayerToOtherResponseWrapper(101004)` 路由（目标服未连接回 `TipsMessage{code:10004, params:[toServerId]}`）
+- 跨服实现：`internal/crossserver/{server,wire,arena,chat,time}.go` 单 dispatcher goroutine 串行状态（对齐 Java actor）；`game_server`/`cross_group`/`cross_group_system`/`arena_ranker`/`arena_season`/`arena_system`/`chat_cross` repo 在 `internal/store/cross.go`；Redis 玩家快照读取 `player:<serverId>:players`（`internal/redisx` 自实现 RESP）
+- 跨服竞技场：`ArenaRobot`/`ArenaDailyReward`/`ArenaSeasonReward` 设计表（`internal/design/arenatables.go`）；TopList 排序 score desc/playerId asc，仅 robot 或 hasFight 入榜；`topInfo/resumeInfo/info/refresh/battleEnd/challengeRobot`；`settleDaily`/`settleSeason` 按 serverId 分组发 `ArenaDailySettleRpcMessage(3810002)`/`ArenaSeasonSettleRpcMessage(3810001)`，赛季 +1 并重建机器人；`ArenaTimer` 10s 立即执行；Go `nextWeekMondayOTime` 修正 Java 年末 Calendar 周跨年 bug（避免重复结算爆炸）
+- 跨服聊天/好友：`ChatChannelInfoRequest(3600001)` 跨服频道 2 返回组内队列副本；`ChatToRpcRequest(3610001)` 落 `chat_cross`（秒级 insert_time）、非 doubt 时队列双重 append（Java quirk）、裁剪 100、广播组内 `sortedServers`（遇离线停止），doubt 仅推来源服；`FriendInfoRequest(3500001)` echo，游戏侧 `@PlayerCmd(forwardTo="cross")` Java 未使用，空操作
+- 游戏侧接入：`internal/crossclient/client.go`（握手重连、异步回调、`WritePlayerSync` 2s 超时 Tips→bizerr、JumpRequest/Response）；`internal/game/cross.go` 实现 `CrossHandler`（3810003/3810004/3810005/3810008 `@PlayerCrossCmd`、3810001/3810002 top-level `@CrossCmd`、3810007 `@PlayerToOtherRequestCmd/@PlayerToOtherResponseCmd`，含 response 用 wrapper.protoId 写回与异常用 protoId 当 msgId 的 Java quirk）；`cmd/gameserver/main.go` 注入 raw sender、Redis 快照初始化与 cross 客户端启停
+- 游戏侧竞技场：`internal/game/arena.go`（`arena_player` 随创号建行；`ArenaTopInfo/ResumeInfo/Info/Challenge/Refresh/Record` 6 个 handler；机器人/玩家 jump 挑战；BattleType 10 进战斗/ZoneInfo 刷防守方/onKill/`checkArenaBattleEnd` 失败与胜利分支均 sync `result=2` 并更新 `arena_player`、清除或保留 competitors 的 Java quirk；BattleGiveUp；BattleType 10 无 BattleType 配置时 battleTime 回退 60000ms；11 禁止切英雄/复活）；`internal/xjson` 对齐 Gson 的 `TemplateFighter/BattleAttr/ArenaCompetitor/ArenaTop/PlayerSnapshot`；`internal/game/snapshot.go` 玩家变化同步 Redis 快照
+- 结算邮件：游戏侧 `arenaDailySettle`/`arenaSeasonSettle` 按 `ArenaDailyReward/ArenaSeasonReward` 排名发邮件；部署 Mail CSV 缺 3800001/3800002 模板（Java 会 DesignNotFound），Go 以空参数 10 天邮件 fallback 并记 WARN；`gameCauseText` 补 3800001/3800002 文案
+- 其他修复：`design.parseKeyvs` 对多余 `#`（如怪物 7002001 `202#1419#`）取前两段，与 Java CSV 解析一致；`handler.RegisterModules` 注册竞技场 6 个请求与好友空操作；`cmd/testclient` 增加 arena/friend 命令与 3800001..3800006/3810007 打印
+- 验收：`e2e_m6_cross.sh` 58 项通过（临时 `x1_cross_e2e_m6` + Redis DB15；跨服握手/分组、Redis 快照、首次 arenaInfo 建 10 机器人+3 对手、挑战机器人/进场/刷怪/`killall` 胜利 `score=-10` 与 cross ranker 更新、`resume` 同步 score、`record` 忽略 type、二次 `arenaInfo` 刷新 3 对手、`killhero` 失败 `score=-9`、`refresh` 冷却、双玩家跨服 jump（proto 3810007 quirk 与防守 pos=0）、跨服聊天推送与队列双重 append、每日/赛季结算邮件与赛季推进/新赛季机器人、日志无 ERROR）；既有 36 套 e2e 全量回归通过
 
 ### 明确不做
 - `gaming-agent` 字节码热更：Go 静态编译不支持运行时改代码；热更需求改为“重启滚动更新 / 配置热加载”（设计表 CSV 可热加载，代码不支持热替换）。

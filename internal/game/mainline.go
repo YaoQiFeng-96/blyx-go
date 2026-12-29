@@ -394,6 +394,9 @@ func (s *Service) createPlayerOneToOneRows(ctx context.Context, playerID int64) 
 	if _, err := s.getRankPlayerEntity(ctx, playerID); err != nil {
 		return err
 	}
+	if err := s.createArenaPlayerRow(ctx, playerID); err != nil {
+		return err
+	}
 	return nil
 }
 

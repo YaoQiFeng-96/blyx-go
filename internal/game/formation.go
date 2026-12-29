@@ -25,6 +25,8 @@ const (
 	BattleTypePurgatory       int32 = 7
 	BattleTypeVillageDefense  int32 = 8
 	BattleTypeDungeon         int32 = 9
+	BattleTypeArena           int32 = 10
+	BattleTypeArenaDef        int32 = 11
 	battleTypeCount                 = 11 // MAINLINE(1) .. ARENA_DEF(11)
 )
 

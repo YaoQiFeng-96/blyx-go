@@ -20,8 +20,10 @@ import (
 	"github.com/YaoQiFeng-96/blyx-go/internal/backstage"
 	"github.com/YaoQiFeng-96/blyx-go/internal/bizerr"
 	"github.com/YaoQiFeng-96/blyx-go/internal/config"
+	"github.com/YaoQiFeng-96/blyx-go/internal/crossclient"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
 	"github.com/YaoQiFeng-96/blyx-go/internal/eventbus"
+	"github.com/YaoQiFeng-96/blyx-go/internal/redisx"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
 )
 
@@ -122,6 +124,8 @@ type Service struct {
 	rankRewards          *store.RankRewardRepo
 	rankPlayers          *store.RankPlayerRepo
 	playerFightingLogs   *store.PlayerFightingLogRepo
+	arenaPlayers         *store.ArenaPlayerRepo
+	arenaRecords         *store.ArenaRecordRepo
 
 	rechargeOrderings map[int32]rechargeOrderingService
 	promotionLogics   map[int32]promotionLogicService
@@ -129,6 +133,9 @@ type Service struct {
 	chat        chatState
 	sensitive   *sensitiveMatcher
 	broadcaster func(proto.Message)
+	cross       *crossclient.Client
+	rawSender   func(playerID int64, msgID, protoID int32, payload []byte) bool
+	redis       *redisx.Client
 
 	events *eventbus.Bus
 
@@ -156,6 +163,7 @@ type Service struct {
 	purgatoryCtx map[int64]*battleContext // Java PurgatoryBattleProcessor.playerToContextMap
 	towerCtx     map[int64]*battleContext // Java BaseTowerBattleProcessor.playerToContextMap (one per tower battle type, shared map here)
 	dungeonCtx   map[int64]*battleContext // Java DungeonBattleProcessor.playerToContextMap
+	arenaCtx     map[int64]*battleContext // Java ArenaBattleProcessor.playerToContextMap
 	currBattle   map[int64]*battleContext // Java BaseBattleProcessor.currBattleContexts
 
 	pushMu  sync.RWMutex
@@ -258,6 +266,8 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		rankRewards:          store.NewRankRewardRepo(db),
 		rankPlayers:          store.NewRankPlayerRepo(db),
 		playerFightingLogs:   store.NewPlayerFightingLogRepo(logDB),
+		arenaPlayers:         store.NewArenaPlayerRepo(db),
+		arenaRecords:         store.NewArenaRecordRepo(db),
 		chat:                 chatState{cds: map[int64]map[int32]int64{}},
 		events:               eventbus.New(),
 		battleCtxs:           map[int64]*battleContext{},
@@ -266,6 +276,7 @@ func NewService(cfg *config.Config, db *sql.DB, tables *design.Tables) *Service 
 		purgatoryCtx:         map[int64]*battleContext{},
 		towerCtx:             map[int64]*battleContext{},
 		dungeonCtx:           map[int64]*battleContext{},
+		arenaCtx:             map[int64]*battleContext{},
 		currBattle:           map[int64]*battleContext{},
 	}
 	s.sensitive = loadSensitiveMatcher(tables.CSVPath)
@@ -349,6 +360,24 @@ func (s *Service) reportPlayer(p *store.Player) {
 
 // Config exposes the loaded configuration.
 func (s *Service) Config() *config.Config { return s.cfg }
+
+// SetCrossClient wires the connection to the cross server (nil disables all
+// cross RPCs; used by unit tests).
+func (s *Service) SetCrossClient(c *crossclient.Client) { s.cross = c }
+
+// SetRawSender wires the gateway session writer used to send async cross
+// responses keyed by the original client wrapper message id.
+func (s *Service) SetRawSender(fn func(playerID int64, msgID, protoID int32, payload []byte) bool) {
+	s.rawSender = fn
+}
+
+func (s *Service) sendRawToPlayer(playerID int64, msgID, protoID int32, payload []byte) bool {
+	if s.rawSender == nil {
+		slog.Debug("raw sender not configured", "playerID", playerID, "protoID", protoID)
+		return false
+	}
+	return s.rawSender(playerID, msgID, protoID, payload)
+}
 
 func (s *Service) lockPlayer(id int64) func() {
 	v, _ := s.locks.LoadOrStore(id, &sync.Mutex{})
@@ -664,6 +693,7 @@ func (s *Service) Logout(ctx context.Context, playerID int64, logoutType int32) 
 	s.onPurgatoryLogout(playerID)
 	s.onTowerLogout(playerID)
 	s.onDungeonLogout(playerID)
+	s.onArenaLogout(playerID)
 }
 
 // ChangeName ports PlayerHandler.changeName (first rename is free, later renames are TODO).

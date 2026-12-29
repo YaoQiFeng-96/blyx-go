@@ -7,6 +7,8 @@ const (
 	GameCauseDungeonDrop       int32 = 2200002
 	GameCauseDungeonPass       int32 = 2200003
 	GameCauseDungeonRankFinish int32 = 2200004
+	GameCauseArenaDailyReward  int32 = 3800001
+	GameCauseArenaSeasonReward int32 = 3800002
 
 	GameCauseTTTTQReward     int32 = 2100401
 	GameCauseCZJJReward      int32 = 2100601
@@ -198,6 +200,8 @@ var gameCauseTexts = map[int32]string{
 	GameCauseRecruitActive:              "招募解锁",
 	GameCauseTreasureFreeReward:         "珍宝阁免费奖励",
 	GameCauseRankReward:                 "排行榜奖励",
+	GameCauseArenaDailyReward:           "竞技场每日结算奖励",
+	GameCauseArenaSeasonReward:          "竞技场赛季结算奖励",
 	GameCauseForceChangeName:            "强制修改名字",
 	GameCauseGodFinger:                  "金手指",
 }

@@ -167,6 +167,12 @@ func main() {
 				s += fmt.Sprintf(" dungeonId=%d rewards=[%s]", r.GetDungeonId(), strings.Join(rewards, ","))
 			}
 		}
+		if (e.GetStatus() == pb.PbBattleEndStatus_WIN || e.GetStatus() == pb.PbBattleEndStatus_FAIL) && lastBattleType == 10 {
+			r := &pb.PbArenaBattleResult{}
+			if proto.Unmarshal(e.GetData(), r) == nil {
+				s += fmt.Sprintf(" arenaBattleTime=%d score=%d", r.GetBattleTime(), r.GetScore())
+			}
+		}
 		return s
 	}
 	printSprites := func(tag string, sprites []*pb.PbSprite) {
@@ -235,6 +241,38 @@ func main() {
 				sl.GetIdentity(), sl.GetFragment(), sl.GetScore(), sl.GetTake(), sl.GetMultipleScore()))
 		}
 		return strings.Join(parts, ",")
+	}
+	printArenaRanker := func(r *pb.PbArenaRanker) string {
+		if r == nil {
+			return "nil"
+		}
+		return fmt.Sprintf("{rank=%d playerId=%d nick=%q score=%d fighting=%d head=%q serverId=%d image=%d}",
+			r.GetRank(), r.GetPlayerId(), r.GetNick(), r.GetScore(), r.GetFighting(), r.GetHead(), r.GetServerId(), r.GetImage())
+	}
+	printArenaRankers := func(list []*pb.PbArenaRanker) string {
+		out := make([]string, 0, len(list))
+		for _, r := range list {
+			out = append(out, printArenaRanker(r))
+		}
+		return strings.Join(out, ",")
+	}
+	printArenaTop := func(list []*pb.PbArenaTopPlayer) string {
+		out := make([]string, 0, len(list))
+		for _, t := range list {
+			out = append(out, fmt.Sprintf("{rank=%d playerId=%d nick=%q image=%d fighting=%d}",
+				t.GetRank(), t.GetPlayerId(), t.GetNick(), t.GetImage(), t.GetFighting()))
+		}
+		return strings.Join(out, ",")
+	}
+	printArenaFighter := func(f *pb.PbArenaFighter) string {
+		if f == nil {
+			return "nil"
+		}
+		poss := make([]string, 0, len(f.GetHeroPoss()))
+		for _, h := range f.GetHeroPoss() {
+			poss = append(poss, fmt.Sprintf("%d@%d", h.GetIdentity(), h.GetPos()))
+		}
+		return fmt.Sprintf("{nick=%q score=%d fighting=%d heroPoss=[%s]}", f.GetNick(), f.GetScore(), f.GetFighting(), strings.Join(poss, ","))
 	}
 	send := func(m proto.Message) {
 		pid, ok := pbmap.ProtoID(m)
@@ -950,6 +988,52 @@ func main() {
 				fmt.Printf("   ChatToMessage: channel=%d targetId=%d data={id=%d speakerId=%d nick=%q head=%q sex=%d content=%q vip=%d level=%d time=%d}\n",
 					r.GetChannel(), r.GetTargetId(), d.GetId(), d.GetSpeakerId(), d.GetSpeakerNick(), d.GetHead(), d.GetSex(), d.GetContent(), d.GetVipLevel(), d.GetLevel(), d.GetTime())
 			}
+		case 3800001:
+			r := &pb.ArenaTopInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ArenaTopInfoResponse: top_players=[%s]\n", printArenaTop(r.GetTopPlayers()))
+			}
+		case 3800002:
+			r := &pb.ArenaResumeInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ArenaResumeInfoResponse: rank=%d score=%d settleTime=%d\n", r.GetRank(), r.GetScore(), r.GetSettleTime())
+			}
+		case 3800003:
+			r := &pb.ArenaInfoResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ArenaInfoResponse: top=[%s] myRank=%s competitors=[%s] challengeNum=%d buyNum=%d refreshTime=%d\n",
+					printArenaTop(r.GetTopPlayers()), printArenaRanker(r.GetMyRank()), printArenaRankers(r.GetCompetitors()),
+					r.GetChallengeNum(), r.GetBuyNum(), r.GetRefreshTime())
+			}
+		case 3800004:
+			r := &pb.ArenaChallengeResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ArenaChallengeResponse: attacker=%s defender=%s\n",
+					printArenaFighter(r.GetAttacker()), printArenaFighter(r.GetDefender()))
+			}
+		case 3810007:
+			// Java quirk: PlayerToOtherResponseMessage writes ArenaChallengeResponse
+			// data under wrapper.protoId (3810007).
+			r := &pb.ArenaChallengeResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ArenaChallengeResponse(jump): attacker=%s defender=%s\n",
+					printArenaFighter(r.GetAttacker()), printArenaFighter(r.GetDefender()))
+			}
+		case 3800005:
+			r := &pb.ArenaRefreshResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				fmt.Printf("   ArenaRefreshResponse: competitors=[%s]\n", printArenaRankers(r.GetCompetitors()))
+			}
+		case 3800006:
+			r := &pb.ArenaRecordResponse{}
+			if proto.Unmarshal(w.Data, r) == nil {
+				rs := make([]string, 0, len(r.GetRecords()))
+				for _, rec := range r.GetRecords() {
+					rs = append(rs, fmt.Sprintf("{playerId=%d nick=%q head=%q battleTime=%d result=%d score=%d}",
+						rec.GetPlayerId(), rec.GetNick(), rec.GetHead(), rec.GetBattleTime(), rec.GetResult(), rec.GetScore()))
+				}
+				fmt.Printf("   ArenaRecordResponse: type=%d records=[%s]\n", r.GetType(), strings.Join(rs, ","))
+			}
 		case 2400001:
 			r := &pb.ExchangeShopInfoResponse{}
 			if proto.Unmarshal(w.Data, r) == nil {
@@ -1472,7 +1556,7 @@ func main() {
 			if !readOne() {
 				return false
 			}
-			if lastProto == stopProto || lastProto == 100001 {
+			if lastProto == stopProto || lastProto == 100001 || (stopProto == 3800004 && lastProto == 3810007) {
 				return true
 			}
 		}
@@ -1585,6 +1669,8 @@ func main() {
 					params, _ = proto.Marshal(&pb.PbVillageBattleParam{Stage: int32(atoi(3))})
 				} else if bt == 9 {
 					params, _ = proto.Marshal(&pb.PbDungeonBattleParam{AidHero: int32(atoi(3))})
+				} else if bt == 10 {
+					params, _ = proto.Marshal(&pb.PbArenaBattleParam{})
 				} else {
 					params, _ = proto.Marshal(&pb.PbMainlineBattleParam{Stage: int32(atoi(3))})
 				}
@@ -1827,6 +1913,33 @@ func main() {
 			case "chatinfo": // chatinfo:<channel>
 				req = &pb.ChatChannelInfoRequest{Channel: int32(atoi(1))}
 				stop = 3600001
+			case "arenatop":
+				req = &pb.ArenaTopInfoRequest{}
+				stop = 3800001
+			case "arenaresume":
+				req = &pb.ArenaResumeInfoRequest{}
+				stop = 3800002
+			case "arenainfo":
+				req = &pb.ArenaInfoRequest{}
+				stop = 3800003
+			case "arenachallenge": // arenachallenge:<playerId>:<serverId>:<mainHero>:<poslist>
+				pid, _ := strconv.ParseInt(arg(1), 10, 64)
+				req = &pb.ArenaChallengeRequest{
+					PlayerId: pid,
+					ServerId: int32(atoi(2)),
+					MainHero: int32(atoi(3)),
+					PosList:  parsePosList(arg(4)),
+				}
+				stop = 3800004
+			case "arenarefresh":
+				req = &pb.ArenaRefreshRequest{}
+				stop = 3800005
+			case "arenarecord": // arenarecord:<type>
+				req = &pb.ArenaRecordRequest{Type: int32(atoi(1))}
+				stop = 3800006
+			case "friendinfo":
+				req = &pb.FriendInfoRequest{}
+				stop = 3500001
 			case "chatto": // chatto:<channel>:<content>
 				req = &pb.ChatToRequest{Channel: int32(atoi(1)), Content: arg(2)}
 				stop = 3600002

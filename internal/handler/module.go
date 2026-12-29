@@ -398,12 +398,68 @@ func RegisterModules(r *Registry, svc *game.Service) {
 	// channelInfo (3600001)
 	r.Register(&pb.ChatChannelInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
 		req := ctx.Msg().(*pb.ChatChannelInfoRequest)
-		return svc.ChatChannelInfo(context.Background(), ctx.Sess.PlayerID(), req.GetChannel(), req.GetTargetId())
+		resp, err := svc.ChatChannelInfo(context.Background(), ctx.Sess.PlayerID(), ctx.Req.ID, req.GetChannel(), req.GetTargetId())
+		if err != nil || resp == nil {
+			return nil, err
+		}
+		return resp, nil
 	})
 	// chatTo (3600002)
 	r.Register(&pb.ChatToRequest{}, true, func(ctx *Context) (proto.Message, error) {
 		req := ctx.Msg().(*pb.ChatToRequest)
 		return svc.ChatSend(context.Background(), ctx.Sess.PlayerID(), req.GetChannel(), req.GetTargetId(), req.GetContent())
+	})
+
+	// ---------- ArenaHandler (竞技场) ----------
+
+	// topInfo (3800001): async response via cross server.
+	r.Register(&pb.ArenaTopInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ArenaTopInfoRequest)
+		if err := svc.ArenaTopInfo(context.Background(), ctx.Sess.PlayerID(), ctx.Req.ID, req); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	})
+	// resumeInfo (3800002)
+	r.Register(&pb.ArenaResumeInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		if err := svc.ArenaResumeInfo(context.Background(), ctx.Sess.PlayerID(), ctx.Req.ID); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	})
+	// info (3800003)
+	r.Register(&pb.ArenaInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		if err := svc.ArenaInfo(context.Background(), ctx.Sess.PlayerID(), ctx.Req.ID); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	})
+	// challenge (3800004)
+	r.Register(&pb.ArenaChallengeRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		req := ctx.Msg().(*pb.ArenaChallengeRequest)
+		if err := svc.ArenaChallenge(context.Background(), ctx.Sess.PlayerID(), ctx.Req.ID, req); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	})
+	// refresh (3800005)
+	r.Register(&pb.ArenaRefreshRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		if err := svc.ArenaRefresh(context.Background(), ctx.Sess.PlayerID(), ctx.Req.ID); err != nil {
+			return nil, err
+		}
+		return nil, nil
+	})
+	// record (3800006)
+	r.Register(&pb.ArenaRecordRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return svc.ArenaRecord(context.Background(), ctx.Sess.PlayerID())
+	})
+
+	// ---------- FriendHandler ----------
+
+	// info (3500001): @PlayerCmd(forwardTo="cross") but Java never uses
+	// getForwardTo; the handler body is empty (no response).
+	r.Register(&pb.FriendInfoRequest{}, true, func(ctx *Context) (proto.Message, error) {
+		return nil, nil
 	})
 
 	// ---------- ShopHandler (ExchangeShop) ----------

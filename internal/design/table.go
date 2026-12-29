@@ -290,7 +290,10 @@ func parseKeyvs(raw string) []Keyv {
 		if obj == "" {
 			continue
 		}
-		kv := strings.SplitN(obj, "#", 2)
+		// Split on every '#': some design rows have a stray trailing '#' (e.g.
+		// monster 7002001 attribute "202#1419#"); Java's CSV reader takes the
+		// first two tokens, so ignore any extra parts.
+		kv := strings.Split(obj, "#")
 		var v int64
 		if len(kv) > 1 {
 			v = parseInt(strings.TrimSpace(kv[1]))

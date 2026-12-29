@@ -105,6 +105,9 @@ type Tables struct {
 	EvilType                *EvilTypeTable
 	EvilSuit                *EvilSuitTable
 	EvilSoul                *EvilSoulTable
+	ArenaRobot              *ArenaRobotTable
+	ArenaDailyReward        *ArenaRewardTable
+	ArenaSeasonReward       *ArenaRewardTable
 	Maps                    *MapCache
 }
 
@@ -217,6 +220,9 @@ func LoadTables(csvPath string) (*Tables, error) {
 		{"EvilType", func(t *Tables, raw *Table) { t.EvilType = newEvilTypeTable(raw) }},
 		{"EvilSuit", func(t *Tables, raw *Table) { t.EvilSuit = newEvilSuitTable(raw) }},
 		{"EvilSoul", func(t *Tables, raw *Table) { t.EvilSoul = newEvilSoulTable(raw) }},
+		{"ArenaRobot", func(t *Tables, raw *Table) { t.ArenaRobot = newArenaRobotTable(raw) }},
+		{"ArenaDailyReward", func(t *Tables, raw *Table) { t.ArenaDailyReward = newArenaRewardTable(raw) }},
+		{"ArenaSeasonReward", func(t *Tables, raw *Table) { t.ArenaSeasonReward = newArenaRewardTable(raw) }},
 	}
 	for _, l := range loaders {
 		path, err := FindTableFile(csvPath, l.name)

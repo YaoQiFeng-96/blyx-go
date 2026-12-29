@@ -213,10 +213,10 @@ func (s *Service) markChatCd(ctx context.Context, pid int64, channel int32) int6
 // ---------- ChatHandler ----------
 
 // ChatChannelInfo ports ChatHandler.channelInfo (3600001): WORLD returns the
-// in-memory history + chat cd; CROSS writes an RPC to the cross server in Java
-// (not migrated, M6) and returns no response (nil, nil); other channels return
-// CHAT_CHANNEL_MISS(3600002) with the channel as param.
-func (s *Service) ChatChannelInfo(ctx context.Context, pid int64, channel int32, targetID int64) (*pb.ChatChannelInfoResponse, error) {
+// in-memory history + chat cd; CROSS writes a ChatChannelInfoRequest RPC to the
+// cross server and returns no immediate response (nil, nil); other channels
+// return CHAT_CHANNEL_MISS(3600002) with the channel as param.
+func (s *Service) ChatChannelInfo(ctx context.Context, pid int64, msgID int32, channel int32, targetID int64) (*pb.ChatChannelInfoResponse, error) {
 	switch channel {
 	case ChatChannelWorld:
 		s.chat.mu.Lock()
@@ -231,11 +231,42 @@ func (s *Service) ChatChannelInfo(ctx context.Context, pid int64, channel int32,
 		}, nil
 	case ChatChannelCross:
 		// ChatingToCrossService.getChatDatas writes a ChatChannelInfoRequest
-		// to the cross server and returns null; the handler sends no response.
-		slog.Debug("cross chat channel info ignored (cross server not migrated)", "playerID", pid)
+		// to the cross server and returns null; the handler sends no response
+		// (the cross server replies asynchronously).
+		if s.cross == nil {
+			slog.Warn("cross client not configured, drop cross channel info", "playerID", pid)
+			return nil, nil
+		}
+		s.cross.WritePlayer(pid, msgID, int32(pb.ChatChannelInfoRequest_ID), &pb.ChatChannelInfoRequest{
+			Channel:  ChatChannelCross,
+			TargetId: targetID,
+		})
 		return nil, nil
 	default:
 		return nil, bizerr.New(bizerr.ChatChannelMiss, strconv.Itoa(int(channel)))
+	}
+}
+
+// handleCrossChatToRpcResponse ports Game ChatHandler.chatTo(@CrossCmd,
+// ChatToRpcResponse): build ChatToMessage and push to everyone (or only the
+// speaker when doubt).
+func (s *Service) handleCrossChatToRpcResponse(data []byte) {
+	rpc := &pb.ChatToRpcResponse{}
+	if err := proto.Unmarshal(data, rpc); err != nil {
+		slog.Warn("chatTo rpc response unmarshal failed", "err", err)
+		return
+	}
+	msg := &pb.ChatToMessage{
+		Channel:  rpc.GetChannel(),
+		TargetId: rpc.GetTargetId(),
+		ChatData: rpc.GetChatData(),
+	}
+	if rpc.GetDoubt() {
+		if rpc.GetChatData() != nil {
+			s.pushToPlayer(rpc.GetChatData().GetSpeakerId(), msg)
+		}
+	} else {
+		s.pushToAll(msg)
 	}
 }
 
@@ -253,14 +284,47 @@ func (s *Service) ChatSend(ctx context.Context, pid int64, channel int32, target
 			return nil, err
 		}
 	case ChatChannelCross:
-		// ChatingToCrossService.chatTo writes a ChatToRpcRequest to the cross
-		// server; no local push. Cross server not migrated (M6).
-		slog.Debug("cross chat send ignored (cross server not migrated)", "playerID", pid)
+		if err := s.chatToCross(ctx, pid, content); err != nil {
+			return nil, err
+		}
 	default:
 		return nil, bizerr.New(bizerr.ChatChannelMiss, strconv.Itoa(int(channel)))
 	}
 	cd := s.markChatCd(ctx, pid, channel)
 	return &pb.ChatToResponse{Channel: channel, ChatCd: cd}, nil
+}
+
+// chatToCross ports ChatingToCrossService.chatTo: write ChatToRpcRequest to the
+// cross server (no local push; the cross server sends back ChatToRpcResponse).
+func (s *Service) chatToCross(ctx context.Context, pid int64, content string) error {
+	player, err := s.players.GetByID(ctx, pid)
+	if err != nil {
+		return err
+	}
+	if player == nil {
+		return bizerr.New(bizerr.PlayerNotExist, strconv.FormatInt(pid, 10))
+	}
+	if s.cross == nil {
+		slog.Warn("cross client not configured, drop cross chat", "playerID", pid)
+		return nil
+	}
+	req := &pb.ChatToRpcRequest{
+		Channel:  ChatChannelCross,
+		TargetId: 0,
+		ChatData: &pb.PbChatData{
+			SpeakerId:   player.ID,
+			SpeakerNick: player.Nick,
+			Head:        player.Head,
+			Sex:         player.Sex,
+			Content:     content,
+			VipLevel:    player.VipLevel,
+			Level:       player.Level,
+		},
+		Doubt:      false,
+		OriContent: content,
+	}
+	s.cross.Write(int32(pb.ChatToRpcRequest_ID), req)
+	return nil
 }
 
 // chatToWorld ports ChatingToWorldService.chatTo: insert the chat_world row,

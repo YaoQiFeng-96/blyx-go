@@ -87,10 +87,33 @@ func scanPlayer(sc rowScanner) (*Player, error) {
 
 // PlayerRepo provides CRUD for the player table.
 type PlayerRepo struct {
-	db *sql.DB
+	db       *sql.DB
+	onChange func(*Player)
 }
 
 func NewPlayerRepo(db *sql.DB) *PlayerRepo { return &PlayerRepo{db: db} }
+
+// SetOnChange wires a callback fired after every player insert/update (the
+// cross-server PlayerSnapshot Redis sync, Java PlayerService.onUpdate).
+func (r *PlayerRepo) SetOnChange(fn func(*Player)) { r.onChange = fn }
+
+// ListAll returns every player row ordered by id (PlayerService.start).
+func (r *PlayerRepo) ListAll(ctx context.Context) ([]*Player, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+playerColumns+" FROM player ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Player
+	for rows.Next() {
+		p, err := scanPlayer(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
 
 // Count returns the number of player rows (Java PlayerService.getPlayerNum).
 func (r *PlayerRepo) Count(ctx context.Context) (int64, error) {
@@ -147,6 +170,9 @@ func (r *PlayerRepo) Insert(ctx context.Context, p *Player) error {
 		p.LoginIP, p.LoginDeviceType, p.LoginDeviceID, p.LoginVersion,
 		p.CreateIP, p.CreateDeviceType, p.CreateDeviceID, p.CreateChannel, boolStr(p.CreatePay), p.LangType,
 	)
+	if err == nil && r.onChange != nil {
+		r.onChange(p)
+	}
 	return err
 }
 
@@ -166,6 +192,9 @@ func (r *PlayerRepo) Update(ctx context.Context, p *Player) error {
 		p.LoginIP, p.LoginDeviceType, p.LoginDeviceID, p.LoginVersion, p.LangType, boolStr(p.CreatePay),
 		p.ID,
 	)
+	if err == nil && r.onChange != nil {
+		r.onChange(p)
+	}
 	return err
 }
 

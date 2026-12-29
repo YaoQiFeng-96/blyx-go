@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"strconv"
@@ -15,12 +16,15 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/YaoQiFeng-96/blyx-go/internal/config"
+	"github.com/YaoQiFeng-96/blyx-go/internal/crossclient"
 	"github.com/YaoQiFeng-96/blyx-go/internal/design"
 	"github.com/YaoQiFeng-96/blyx-go/internal/game"
 	"github.com/YaoQiFeng-96/blyx-go/internal/gameapi"
 	"github.com/YaoQiFeng-96/blyx-go/internal/gateway"
 	"github.com/YaoQiFeng-96/blyx-go/internal/handler"
 	"github.com/YaoQiFeng-96/blyx-go/internal/logx"
+	"github.com/YaoQiFeng-96/blyx-go/internal/protocol"
+	"github.com/YaoQiFeng-96/blyx-go/internal/redisx"
 	"github.com/YaoQiFeng-96/blyx-go/internal/schedule"
 	"github.com/YaoQiFeng-96/blyx-go/internal/session"
 	"github.com/YaoQiFeng-96/blyx-go/internal/store"
@@ -59,6 +63,14 @@ func main() {
 	slog.Info("map cache loaded", "dir", cfg.MapPath, "files", len(tables.Maps.Files))
 
 	svc := game.NewService(cfg, db, tables)
+
+	// Java PlayerService.start(): expose player snapshots to cross-server in
+	// Redis DB (player:<serverId>:players hash).
+	var redis *redisx.Client
+	if cfg.Redis.Host != "" {
+		redis = redisx.New(cfg.Redis.Host, cfg.Redis.Port, cfg.Redis.Password, cfg.Redis.DB)
+		svc.InitPlayerSnapshotRedis(context.Background(), redis)
+	}
 
 	reg := handler.NewRegistry()
 	handler.RegisterPlayer(reg, svc)
@@ -104,6 +116,26 @@ func main() {
 		}
 	})
 	svc.SetBroadcaster(srv.BroadcastPush)
+	// Cross-server connection (Java CrossContextManager): async player/cross
+	// responses are written directly to the player's gateway session.
+	svc.SetRawSender(func(playerID int64, msgID, protoID int32, payload []byte) bool {
+		sess := srv.OnlineSession(playerID)
+		if sess == nil {
+			return false
+		}
+		data, err := protocol.EncodeWrapper(msgID, protoID, payload)
+		if err != nil {
+			return false
+		}
+		return sess.SendRaw(data) == nil
+	})
+	var crossClient *crossclient.Client
+	if cfg.CrossIP != "" && cfg.CrossPort > 0 {
+		crossClient = crossclient.New(net.JoinHostPort(cfg.CrossIP, strconv.Itoa(cfg.CrossPort)), int32(cfg.GameServerID), cfg.SubServerIDs)
+		svc.SetCrossClient(crossClient)
+		crossClient.SetHandler(svc)
+		crossClient.Start()
+	}
 	// Embedded HTTP API (Java game server server.port): recharge callback,
 	// virtual recharge and recharge product config update.
 	var apiSrv *gameapi.Server
@@ -160,8 +192,14 @@ func main() {
 			slog.Warn("shutdown game api with error", "err", err)
 		}
 	}
+	if crossClient != nil {
+		crossClient.Stop()
+	}
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Warn("shutdown with error", "err", err)
+	}
+	if redis != nil {
+		redis.Close()
 	}
 	slog.Info("bye")
 }

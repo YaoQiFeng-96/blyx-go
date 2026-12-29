@@ -151,6 +151,10 @@ const (
 	ChatHasSensitive int32 = 3600001
 	ChatChannelMiss  int32 = 3600002
 
+	ArenaRefreshCd      int32 = 3800001
+	ArenaCompetitorMiss int32 = 3800002
+	ArenaFighterNull    int32 = 3800003
+
 	AchievementTaskRewardTook int32 = 3700001
 	AchievementTaskUnDone     int32 = 3700002
 	AchievementPointNoMore    int32 = 3700003
@@ -408,6 +412,9 @@ var texts = map[int32]string{
 	EviNoRunning:                     "当前没有正在进行的炼妖",
 	ChatHasSensitive:                 "聊天信息含有敏感信息",
 	ChatChannelMiss:                  "未找到该聊天频道%s",
+	ArenaRefreshCd:                   "刷新还在冷却中",
+	ArenaCompetitorMiss:              "该玩家不在你的挑战列表中",
+	ArenaFighterNull:                 "挑战信息已失效，请重新开始挑战",
 	AchievementTaskRewardTook:        "该成就奖励已经领取",
 	AchievementTaskUnDone:            "该成就还没有达成",
 	AchievementPointNoMore:           "已经没有更多的成就点数奖励",

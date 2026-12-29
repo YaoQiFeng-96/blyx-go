@@ -22,6 +22,7 @@ type RedisConfig struct {
 // (game/config/application.properties).
 type Config struct {
 	GameServerID    int
+	SubServerIDs    []int32 // game.server.merge.ids (non-zero values)
 	PlatformID      int
 	Port            int
 	HTTPPort        int
@@ -35,6 +36,8 @@ type Config struct {
 	MapPath         string
 	CrossIP         string
 	CrossPort       int
+	CrossServerID   int
+	CrossLanguage   string
 	BackstageURL    string
 	BackstageKey    string
 	// 热更文件夹（游戏服 game.fix.* / 后台服 fix.upload.*）
@@ -64,6 +67,7 @@ func Load(path string) (*Config, error) {
 	dir := filepath.Dir(abs)
 	c := &Config{props: props}
 	c.GameServerID = getInt(props, "game.server.id", 1)
+	c.SubServerIDs = parseServerIDs(getStr(props, "game.server.merge.ids", "0,0,0"))
 	c.PlatformID = getInt(props, "game.server.platformid", 1001)
 	c.Port = getInt(props, "game.server.port", 10004)
 	c.HTTPPort = getInt(props, "server.port", 20004)
@@ -77,6 +81,11 @@ func Load(path string) (*Config, error) {
 	c.MapPath = resolveDir(dir, getStr(props, "map.file.path", ""))
 	c.CrossIP = getStr(props, "cross.server.ip", "127.0.0.1")
 	c.CrossPort = getInt(props, "cross.server.port", 41001)
+	if v, ok := props["corss.server.port"]; ok && strings.TrimSpace(v) != "" {
+		c.CrossPort = getInt(props, "corss.server.port", c.CrossPort)
+	}
+	c.CrossServerID = getInt(props, "cross.server.id", 1)
+	c.CrossLanguage = getStr(props, "cross.language", "cn")
 	c.BackstageURL = getStr(props, "backstage.url", "")
 	c.BackstageKey = getStr(props, "backstage.key", "")
 	c.GameFixDesignFolder = getStr(props, "game.fix.design.folder", "/uploadfiles/design/")
@@ -205,6 +214,22 @@ func getInt(props map[string]string, key string, def int) int {
 		return def
 	}
 	return n
+}
+
+func parseServerIDs(raw string) []int32 {
+	var out []int32
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		n, err := strconv.Atoi(part)
+		if err != nil || n <= 0 {
+			continue
+		}
+		out = append(out, int32(n))
+	}
+	return out
 }
 
 func getBool(props map[string]string, key string, def bool) bool {
