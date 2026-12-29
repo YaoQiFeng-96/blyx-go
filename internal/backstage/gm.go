@@ -61,8 +61,10 @@ type gmSendReq struct {
 }
 
 type gmItemCfg struct {
-	ID   int32  `json:"id"`
-	Name string `json:"name"`
+	ID      int32  `json:"id"`
+	Name    string `json:"name"`
+	Kind    int32  `json:"kind,omitempty"`
+	Quality int32  `json:"quality,omitempty"`
 }
 
 func registerGM(s *Server) {
@@ -340,6 +342,12 @@ const gmHTML = `<!DOCTYPE html>
   .item-rows td input { width: 80px; }
   .tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 12px; background: #e5e7eb; }
   .tag.on { background: #d1fae5; color: #065f46; }
+  .item-icon { display: inline-flex; width: 28px; height: 28px; border-radius: 7px; align-items: center; justify-content: center; font-size: 16px; line-height: 1; background: #f3f4f6; border: 1px solid #cbd5e1; vertical-align: middle; }
+  .item-icon.q1 { border-color: #9ca3af; background: #f3f4f6; }
+  .item-icon.q2 { border-color: #34d399; background: #ecfdf5; }
+  .item-icon.q3 { border-color: #60a5fa; background: #eff6ff; }
+  .item-icon.q4 { border-color: #a78bfa; background: #f5f3ff; }
+  .item-icon.q5 { border-color: #fb923c; background: #fff7ed; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -379,8 +387,8 @@ const gmHTML = `<!DOCTYPE html>
     </div>
     <div class="scroll">
       <table>
-        <thead><tr><th>物品ID</th><th>物品名称</th><th>操作</th></tr></thead>
-        <tbody id="itemList"><tr><td colspan="3" class="muted">正在加载物品配置...</td></tr></tbody>
+        <thead><tr><th style="width:48px">图标</th><th>物品ID</th><th>物品名称</th><th>操作</th></tr></thead>
+        <tbody id="itemList"><tr><td colspan="4" class="muted">正在加载物品配置...</td></tr></tbody>
       </table>
     </div>
   </section>
@@ -389,8 +397,8 @@ const gmHTML = `<!DOCTYPE html>
     <h2>3. 发放物品</h2>
     <div class="selected-player" id="selectedPlayer">尚未选择角色，请先在上方搜索并点击一个角色</div>
     <table class="item-rows">
-      <thead><tr><th>物品ID</th><th>物品名称</th><th>数量</th><th>操作</th></tr></thead>
-      <tbody id="sendItems"><tr><td colspan="4" class="muted">尚未添加物品，请点击上方物品列表的“添加”</td></tr></tbody>
+      <thead><tr><th style="width:48px">图标</th><th>物品ID</th><th>物品名称</th><th>数量</th><th>操作</th></tr></thead>
+      <tbody id="sendItems"><tr><td colspan="5" class="muted">尚未添加物品，请点击上方物品列表的“添加”</td></tr></tbody>
     </table>
     <div class="row" style="margin-top:12px">
       <label><input type="radio" name="sendMode" value="bag" checked onchange="toggleMailFields()"> 直接发放到背包</label>
@@ -500,15 +508,27 @@ function selectPlayer(id) {
   });
 }
 
+function kindIcon(kind) {
+  var icons = { 1: '🪙', 2: '💎', 3: '⭐', 4: '🪵', 5: '🔮', 6: '🪨', 7: '👑', 8: '🏅', 9: '🏅', 10: '🏅', 11: '🏅', 12: '🏅', 100: '🧙', 200: '🎁', 300: '⚔️', 400: '🐾', 500: '📦' };
+  return icons[kind] || '📦';
+}
+
+function itemIconHtml(it) {
+  var q = it.quality || 1;
+  if (q < 1) q = 1;
+  if (q > 5) q = 5;
+  return '<span class="item-icon q' + q + '">' + kindIcon(it.kind) + '</span>';
+}
+
 function loadItems() {
   api('api/items').then(function (res) {
     var tb = document.getElementById('itemList');
     if (res.code === 401) { showLogin(); return; }
-    if (res.code !== 0) { tb.innerHTML = '<tr><td colspan="3" class="muted">' + esc(res.message) + '</td></tr>'; return; }
+    if (res.code !== 0) { tb.innerHTML = '<tr><td colspan="4" class="muted">' + esc(res.message) + '</td></tr>'; return; }
     allItems = (res.data && res.data.items) || [];
     renderItems();
   }).catch(function (e) {
-    document.getElementById('itemList').innerHTML = '<tr><td colspan="3" class="muted">加载失败：' + esc(e) + '</td></tr>';
+    document.getElementById('itemList').innerHTML = '<tr><td colspan="4" class="muted">加载失败：' + esc(e) + '</td></tr>';
   });
 }
 
@@ -521,17 +541,22 @@ function renderItems() {
       return String(it.id).indexOf(kw) >= 0 || String(it.name || '').toLowerCase().indexOf(kw) >= 0;
     });
   }
-  if (!list.length) { tb.innerHTML = '<tr><td colspan="3" class="muted">没有匹配的物品</td></tr>'; return; }
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">没有匹配的物品</td></tr>'; return; }
   tb.innerHTML = list.slice(0, 100).map(function (it) {
-    return '<tr><td>' + it.id + '</td><td>' + esc(it.name) + '</td><td><button class="secondary" onclick="addItem(' + it.id + ',\'' + esc((it.name || '').replace(/'/g, "")) + '\')">添加</button></td></tr>';
+    return '<tr><td>' + itemIconHtml(it) + '</td><td>' + it.id + '</td><td>' + esc(it.name) + '</td><td><button class="secondary" onclick="addItem(' + it.id + ')">添加</button></td></tr>';
   }).join('');
 }
 
-function addItem(id, name) {
+function addItem(id) {
   for (var i = 0; i < sendList.length; i++) {
     if (sendList[i].item === id) { return; }
   }
-  sendList.push({ item: id, name: name, num: 1 });
+  var cfg = null;
+  for (var j = 0; j < allItems.length; j++) {
+    if (allItems[j].id === id) { cfg = allItems[j]; break; }
+  }
+  if (!cfg) return;
+  sendList.push({ item: cfg.id, name: cfg.name, kind: cfg.kind, quality: cfg.quality, num: 1 });
   renderSendList();
 }
 
@@ -552,9 +577,9 @@ function clearItems() {
 
 function renderSendList() {
   var tb = document.getElementById('sendItems');
-  if (!sendList.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">尚未添加物品，请点击上方物品列表的“添加”</td></tr>'; return; }
+  if (!sendList.length) { tb.innerHTML = '<tr><td colspan="5" class="muted">尚未添加物品，请点击上方物品列表的“添加”</td></tr>'; return; }
   tb.innerHTML = sendList.map(function (it, idx) {
-    return '<tr><td>' + it.item + '</td><td>' + esc(it.name) + '</td><td><input type="number" min="1" value="' + it.num + '" onchange="changeNum(' + idx + ', this.value)"></td><td><button class="danger" onclick="removeItem(' + idx + ')">移除</button></td></tr>';
+    return '<tr><td>' + itemIconHtml(it) + '</td><td>' + it.item + '</td><td>' + esc(it.name) + '</td><td><input type="number" min="1" value="' + it.num + '" onchange="changeNum(' + idx + ', this.value)"></td><td><button class="danger" onclick="removeItem(' + idx + ')">移除</button></td></tr>';
   }).join('');
 }
 

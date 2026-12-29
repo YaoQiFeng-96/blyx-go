@@ -39,8 +39,10 @@ type giftCodeCfgForm struct {
 }
 
 type itemCfgForm struct {
-	ID   int32  `json:"id"`
-	Name string `json:"name"`
+	ID      int32  `json:"id"`
+	Name    string `json:"name"`
+	Kind    int32  `json:"kind,omitempty"`
+	Quality int32  `json:"quality,omitempty"`
 }
 
 type gameCauseForm struct {
@@ -553,7 +555,7 @@ func (s *Server) handleItemCfgUpdate(w http.ResponseWriter, r *http.Request) {
 	list := make([]itemCfgForm, 0)
 	if tbl != nil {
 		for _, row := range tbl.All() {
-			list = append(list, itemCfgForm{ID: row.ID, Name: row.Name})
+			list = append(list, itemCfgForm{ID: row.ID, Name: row.Name, Kind: row.Kind, Quality: row.Quality})
 		}
 	}
 	data, err := json.Marshal(list)
